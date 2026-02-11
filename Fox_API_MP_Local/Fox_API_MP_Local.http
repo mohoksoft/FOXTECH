@@ -1,0 +1,6 @@
+@Fox_API_MP_Local_HostAddress = http://localhost:5218
+
+GET {{Fox_API_MP_Local_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
