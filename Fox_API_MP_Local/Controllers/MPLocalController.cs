@@ -17,15 +17,19 @@ namespace Fox_API_MP_Local.Controllers
 	public class MPLocalController : ControllerBase
 	{
 		private readonly IWebHostEnvironment? _env;
+		private readonly IEmailService _email;
 		private readonly ILogger<MPLocalController>? _logger;
 		private const string UpdateFolder = "updates";
+		private readonly IFileLogger _filelogger;
 		APIFun _apiFun = new APIFun();
 
 		private readonly SocketManagerN2 _webSocketManager;
 
-		public MPLocalController(SocketManagerN2 webSocketManager)
+		public MPLocalController(SocketManagerN2 webSocketManager, IFileLogger filelogger, IEmailService email)
 		{
 			_webSocketManager = webSocketManager;
+			_filelogger = filelogger;
+			_email = email;
 		}
 
 		[HttpGet("autocheck")]
@@ -171,11 +175,11 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpGet]
 		[Route("loginkasa/{sifraprodavnice}/{sifrakase}/{lozinka}")]
-		public LogInResponse LogInKasa(int robnakuca,int sifraprodavnice, int sifrakase, string lozinka)
+		public LogInResponse LogInKasa(int robnakuca, int sifraprodavnice, int sifrakase, string lozinka)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
-			LogInResponse response = dbtool.LoginKasa(sifraprodavnice,sifrakase, lozinka);
+			LogInResponse response = dbtool.LoginKasa(sifraprodavnice, sifrakase, lozinka);
 
 			return response;
 		}
@@ -358,10 +362,11 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpPost]
 		[Route("snimifrstavku")]
-		public Response SnimiFRStavku([FromBody] FiskalniRacunStavka model)
+		public async Task<Response> SnimiFRStavkuAsync([FromBody] FiskalniRacunStavka model)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
-			Response resp = dbtool.SnimiFRStavku(model);
+			//Response resp = dbtool.SnimiFRStavku(model);
+			Response resp = await dbtool.SnimiFRStavkuAsync(model);
 
 			if (resp.Status == "OK")
 			{
@@ -370,8 +375,17 @@ namespace Fox_API_MP_Local.Controllers
 				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
 				if (resp.Status == "OK")
 				{
-					dbtool.SetujBekapFStavka(model.Broj,model.RBR);
+					dbtool.SetujBekapFStavka(model.Broj, model.RBR, model.Kasa);
+					await _filelogger.LogAsync("Stavka bekapovana: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
 				}
+				else
+				{
+					await _filelogger.LogAsync("Greska pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+				}
+			}
+			else
+			{
+				await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
 			}
 
 			return resp;
@@ -379,22 +393,22 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpPost]
 		[Route("snimifiskalniracun")]
-		public Response SnimiFiskalniRacun([FromBody] FiskalniRacun model)
+		public async Task<Response> SnimiFiskalniRacunAsync([FromBody] FiskalniRacun model)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
-			Response resp = dbtool.SnimiFiskalniRacun(model);
+			//Response resp = dbtool.SnimiFiskalniRacun(model);
+			Response resp = await dbtool.SnimiFiskalniRacunAsync(model);
 
-			if(resp.Status == "OK")
+			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
-
 				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimifiskalniracun/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
 				if (resp.Status == "OK")
 				{
-					dbtool.SetujBekapFracun(model.Broj,model.Kasa);
+					dbtool.SetujBekapFracun(model.Broj, model.Kasa);
 				}
 			}
-			
+
 
 			return resp;
 		}
@@ -426,7 +440,7 @@ namespace Fox_API_MP_Local.Controllers
 				resp = _apiFun.GetAPI(apiUrl).Result;
 				if (resp.Status == "OK")
 				{
-					dbtool.SetujBekapFracun(broj,kasa);
+					dbtool.SetujBekapFracun(broj, kasa);
 				}
 			}
 
@@ -471,24 +485,26 @@ namespace Fox_API_MP_Local.Controllers
 		}
 
 		[HttpGet]
-		[Route("snimivrstuplacanja/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}")]
-		public Response SnimiVrstuPlacanja(int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos)
+		[Route("snimivrstuplacanja/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}/{datum}")]
+		public Response SnimiVrstuPlacanja(int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos, string datum)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
-			Response resp = dbtool.SnimiVrstuPlacanja(sifraprodavnice, kasa, broj, vrstaplacanja, iznos);
+			Response resp = dbtool.SnimiVrstuPlacanja(sifraprodavnice, kasa, broj, vrstaplacanja, iznos, datum);
 
-			if(resp.Status == "OK")
+			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
 
+				datum = Convert.ToDateTime(datum).ToString("yyyy-MM-dd");
+
 				resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze + "/" + sifraprodavnice + "/" + kasa
-							+ "/" + broj + "/" + vrstaplacanja + "/" + iznos).Result;
+							+ "/" + broj + "/" + vrstaplacanja + "/" + iznos + "/" + datum).Result;
 				if (resp.Status == "OK")
 				{
 					dbtool.SetujBekapVrstaPlacanja(sifraprodavnice, broj);
 				}
 			}
-			
+
 
 			return resp;
 		}
@@ -517,7 +533,7 @@ namespace Fox_API_MP_Local.Controllers
 				if (r.Status == "OK")
 				{
 					dbtool.SetujBekapFRStavku(item.Broj, item.Kasa);
-					resp.Add (item);
+					resp.Add(item);
 				}
 
 			}
@@ -560,10 +576,10 @@ namespace Fox_API_MP_Local.Controllers
 					Message = "Novi artikal je dodat u bazu.",
 					Art = model
 				};
-				ArtikalPopis artPopis = new ArtikalPopis 
+				ArtikalPopis artPopis = new ArtikalPopis
 				{
 					SifraArtikla = (short)model.Sifra,
-					Naziv  = model.NazivSrpski,
+					Naziv = model.NazivSrpski,
 					KolicinaPopis = 0,
 					Cena = model.Cena
 				};
@@ -894,7 +910,7 @@ namespace Fox_API_MP_Local.Controllers
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 			Response resp = dbtool.SnimiNalepnicu(model);
 
-			if(resp.Status == "OK")
+			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
 
@@ -952,7 +968,7 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpPost]
 		[Route("snimistavkupopisa/{rezim}/{serverskovreme}")]
-		public Response SnimiStavkuPopisa([FromBody] ArtikalPopis model,string rezim,bool serverskovreme)
+		public Response SnimiStavkuPopisa([FromBody] ArtikalPopis model, string rezim, bool serverskovreme)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 			Response resp = new Response();
@@ -960,7 +976,7 @@ namespace Fox_API_MP_Local.Controllers
 			switch (rezim)
 			{
 				case "Dodavanje":
-					resp = dbtool.DodajStavkuPopisa(model,serverskovreme);
+					resp = dbtool.DodajStavkuPopisa(model, serverskovreme);
 					break;
 				case "Korekcija":
 					resp = dbtool.SnimiStavkuPopisa(model);
@@ -1044,8 +1060,69 @@ namespace Fox_API_MP_Local.Controllers
 			return Ok(result);
 		}
 
-	}
+		[HttpGet]
+		[Route("saljimailpromet/{prodavnica}/{datum}/{email}")]
+		public Response SaljiMailPrometAsync(int prodavnica, string datum, string email)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = new Response();
 
+			List<Promet> dnevniPromet = dbtool.DnevniPromet(prodavnica, datum);
+
+			try
+			{
+				string bodi = Globals.DajPrometHtml(dnevniPromet, datum);
+				_email.SendAsync(email!, "Dnevni promet", bodi);
+				resp.Status = "OK";
+				resp.Message = "Izvestaj poslat na email.";
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+			}
+
+			return resp;
+		}
+
+		[HttpPost("send")]
+		public IActionResult SendMail()
+		{
+			_email.SendAsync(
+				"bikeshop.tg@gmail.com",
+				"API local obaveštenje",
+				@"<html>
+					<body style='font-family: Arial'>
+						<h2 style='color:#2c3e50'>Obaveštenje</h2>
+						<p>Endpoint je upravo pozvan.</p>
+						<a href='https://tvojsajt.rs'
+							style='display:inline-block;
+							padding:10px 15px;
+							background:#3498db;
+							color:white;
+							text-decoration:none;
+							border-radius:5px;'>
+							Otvori aplikaciju
+						</a>
+					</body>
+				</html>"
+			);
+
+			return Ok("Mail poslat");
+		}
+
+		[HttpGet]
+		[Route("setterminzaslanje/{termin}/{mail}")]
+		public Response CheckForUpdates(string termin,string mail)
+		{
+			Response resp = new Response();
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			resp = dbtool.SetujTerminZaPromet(termin,mail);
+
+			return resp;
+		}
+	}
 	public class UpdateVersionInfo
 	{
 		public string? Version { get; set; }

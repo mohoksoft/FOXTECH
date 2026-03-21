@@ -12,6 +12,8 @@
 		public string? Pib { get; set; }
 		public string? MaticniBroj { get; set; }
 		public string? NazivBaze { get; set; }
+		public string? EMailZaPromet { get; set; }
+		public string? TerminZaPromet { get; set; }
 	}
 
 	public class Kasa

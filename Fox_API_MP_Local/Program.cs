@@ -15,11 +15,29 @@ builder.Services.AddSwaggerGen(c =>
 	c.SwaggerDoc("v1", new OpenApiInfo { Title = " Fox MP API local", Version = "v" + Globals.TekucaVerzijaAplikacije });
 	c.ResolveConflictingActions(apiDescriptions => apiDescriptions.First());
 });
-builder.Services.AddSingleton<DailyTaskService>();
+//builder.Services.AddSingleton<DailyTaskService>();
 builder.Services.AddSingleton<SocketManagerN2>();
-builder.Services.AddHostedService(provider => provider.GetRequiredService<DailyTaskService>());
-//builder.Services.AddHostedService<BackgroundTaskService>();
+builder.Services.AddScoped<IFileLogger, FileLogger>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+//builder.Services.AddHostedService(provider => provider.GetRequiredService<DailyTaskService>());
+builder.Services.AddHostedService<DailyTaskService>();
+
+builder.Services.AddCors(options =>
+{
+	options.AddPolicy("CorsPolicy", policy =>
+	{
+		policy
+			.AllowAnyHeader()
+			.AllowAnyMethod()
+			.AllowCredentials()
+			.SetIsOriginAllowed(_ => true); // dev / test
+	});
+});
+
+
+
 builder.Services.AddSignalR();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -44,8 +62,28 @@ app.UseSwaggerUI(c =>
 try
 {
 	DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+	var kolone = new List<ColumnDefinition>
+	{
+		new ColumnDefinition
+		{
+			Name = "EmailZaPromet",
+			DataType = "NVARCHAR(150)"
+		},
+		new ColumnDefinition
+		{
+			Name = "TerminZaPromet",
+			DataType = "TIME",
+			IsNullable = true,
+			DefaultValue = null
+		}
+	};
+
+	dbtool.DaLiKolonePostoje("dbo", "SetovanjaZaProdavnicu", kolone);
+
 	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicu();
 
+	LoggerFile.Log("Stovanja email: " + Globals.setZaProdavnicu.EMailZaPromet + " termin: " + Globals.setZaProdavnicu.TerminZaPromet);
 
 	if (await Globals.PingHostAsync("185.190.153.249", 2000) == false)
 	{
@@ -54,6 +92,7 @@ try
 	}
 	else
 		Globals.KonekcijaAPI = Globals.setZaProdavnicu.IpAdresaWEBServera + "/api";
+
 }
 catch(Exception e)
 {
@@ -61,7 +100,8 @@ catch(Exception e)
 }
 
 app.UseHttpsRedirection();
-
+app.UseRouting();
+app.UseCors("CorsPolicy");
 app.UseAuthorization();
 
 app.MapControllers();

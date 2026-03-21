@@ -2,24 +2,19 @@
 using Fox_API_MP_Local.Responses;
 using Fox_API_MP_Local.Utils;
 using Newtonsoft.Json;
-using System;
-using System.Diagnostics;
-using System.Net.NetworkInformation;
-using System.Reflection;
+
 
 namespace Fox_API_MP_Local
 {
 	public class DailyTaskService : BackgroundService
 	{
-		private const string AppName = "Fox_API_MP_Local";
-		private UpdateService? _updateService;
-		private UpdateInfo? UpdateResult;
+		private readonly IEmailService? _email;
+		private readonly IServiceScopeFactory _scopeFactory;
 
 		private readonly ILogger<DailyTaskService> _logger;
-		private readonly IServiceScopeFactory _scopeFactory;
 		APIFun _apiFun = new APIFun();
 
-		public DailyTaskService(ILogger<DailyTaskService> logger, IServiceScopeFactory scopeFactory)
+		public DailyTaskService(ILogger<DailyTaskService> logger,IServiceScopeFactory scopeFactory)
 		{
 			_logger = logger;
 			_scopeFactory = scopeFactory;
@@ -69,9 +64,9 @@ namespace Fox_API_MP_Local
 
 		private async Task ExecuteDailyTask()
 		{
-			await Task.Run(() =>
+			await Task.Run(async () =>
 			{
-				Worker_DoWork2();
+				await Worker_DoWork2();
 
 				var endTime = DateTime.Now;
 
@@ -79,9 +74,10 @@ namespace Fox_API_MP_Local
 			});
 		}
 
-		public async void Worker_DoWork2()
+		public async Task Worker_DoWork2()
 		{
 			_logger.LogInformation("Background task running at: {time}", DateTimeOffset.Now);
+			LoggerFile.Log("Background task running at: " + DateTimeOffset.Now.ToString());
 
 			//provera neta:
 			// prva adresa ako ne radi onda i druga adresa , ako ne radi ni druga adresa onda greska: nemaneta = true
@@ -98,6 +94,8 @@ namespace Fox_API_MP_Local
 				Globals.KonekcijaAPI = Globals.setZaProdavnicu.IpAdresaWEBServera + "/api";
 
 			_logger.LogInformation("Radna konekcija: {KonekcijaAPI}", Globals.KonekcijaAPI);
+			LoggerFile.Log("Radna konekcija: " + Globals.KonekcijaAPI);
+			LoggerFile.Log("Nema neta: " + nemaneta.ToString());
 
 			if (nemaneta == false)
 			{
@@ -148,7 +146,7 @@ namespace Fox_API_MP_Local
 					}
 					else
 					{
-						if(resp.Message.Contains("Artikal sa tom"))
+						if (resp.Message.Contains("Artikal sa tom"))
 						{
 							dbtool.SetujBekapArtikal(item.Sifra);
 						}
@@ -190,41 +188,50 @@ namespace Fox_API_MP_Local
 					}
 				}
 
-				_logger.LogInformation("Background task completed at: {time}", DateTimeOffset.Now);
+				LoggerFile.Log("Termin mail DailyTask");
 
-				//await CheckForUpdatesAsync(KonekcijaAPI);
+				if ((string.IsNullOrEmpty(Globals.setZaProdavnicu.TerminZaPromet) == false) && (string.IsNullOrEmpty(Globals.setZaProdavnicu.EMailZaPromet) == false))
+				{
+					TimeSpan termin = new TimeSpan();
+					if (DateTime.TryParse(Globals.setZaProdavnicu.TerminZaPromet, out DateTime dt))
+					{
+						termin = dt.TimeOfDay;
+					}
+					else
+					{
+						LoggerFile.Log("*******  Greska u formatu termina ********");
+					}
+					DateTime now = DateTime.Now;
+
+					LoggerFile.Log("Termin mail vreme za slanje: " + termin.ToString() + " timeofday: " + now.TimeOfDay.ToString());
+
+					if (now.TimeOfDay >= termin && now.TimeOfDay <= (termin.Add(TimeSpan.FromMinutes(Globals.VremeBekapaMinuti))))
+					{
+						Globals._lastExecutionDate = now;
+						string datum = DateTime.Now.ToString("yyyy-MM-dd");
+
+						List <Promet> dnevniPromet = dbtool.DnevniPromet(Globals.setZaProdavnicu.Prodavnica, datum);
+
+						string bodi = Globals.DajPrometHtml(dnevniPromet, datum);
+						using (var scope = _scopeFactory.CreateScope())
+						{
+							var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+
+							await emailService.SendAsync(Globals.setZaProdavnicu.EMailZaPromet!, "Dnevni promet", bodi);
+							_logger.LogInformation("Mail sended at: {time}", DateTimeOffset.Now);
+							LoggerFile.Log("--------------  Termin mail poslat u " + now.TimeOfDay.ToString());
+						}
+
+					}
+				}
+
+				_logger.LogInformation("Background task completed at: {time}", DateTimeOffset.Now);
+				LoggerFile.Log("Background task completed at " + DateTimeOffset.Now.TimeOfDay.ToString());
+
 			}
 		}
 
 		
-
-		private async Task CheckForUpdatesAsync(string ApiBaseUrl)
-		{
-			// GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://185.190.153.249:7270/Maloprodaja/api")
-			//ApiBaseUrl = "http://185.190.153.249:7270/Maloprodaja/api"; 
-			_updateService = new UpdateService(ApiBaseUrl, AppName);
-			try
-			{
-				var version = Assembly.GetExecutingAssembly().GetName().Version;
-				Console.WriteLine("Trenutna verzija: " + version!.ToString());
-				UpdateResult = await _updateService.CheckForUpdatesAsync(version!);
-
-				if (UpdateResult.UpdateAvailable)
-				{
-					var success = await _updateService.DownloadAndApplyUpdateAsync(UpdateResult);
-
-					if (success)
-					{
-						Console.WriteLine("Nova verzija instalisana. Restartujte aplikaciju.");
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				Debug.WriteLine($"Provera nove verzije nije uspela: {ex.Message}");
-			}
-
-		}
 
 	}
 }
