@@ -13,4 +13,10 @@
 		public string? Kineski { get; set; }
 		public string? Engleski { get; set; }
 	}
+
+	public class ScriptResponse
+	{
+		public string? Name { get; set; }
+		public string? Script { get; set; }
+	}
 }

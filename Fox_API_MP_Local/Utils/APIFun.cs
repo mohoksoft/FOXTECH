@@ -101,5 +101,50 @@ namespace Fox_API_MP_Local.Utils
 
 			return lp;
 		}
+
+		public async Task<string?> PreuzmiSkriptAsync(string url)
+		{
+			using (HttpClient client = new HttpClient())
+			{
+				try
+				{
+					var response = await client.GetAsync(url);
+
+					if (!response.IsSuccessStatusCode)
+						return null;
+
+					return await response.Content.ReadAsStringAsync();
+				}
+				catch (Exception ex)
+				{
+					Console.WriteLine("Greška: " + ex.Message);
+					return null;
+				}
+			}
+		}
+
+		public async Task<ScriptResponse> GetScript(string apiUrl)
+		{
+			var httpClient = new HttpClient();
+			ScriptResponse lp = new ScriptResponse();
+			HttpResponseMessage response;
+
+			ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };
+
+			httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+			try
+			{
+				response = await httpClient.GetAsync(apiUrl);
+				string content = await response.Content.ReadAsStringAsync();
+				JsonConvert.PopulateObject(content, lp);
+			}
+			catch (Exception ex)
+			{
+				lp.Name = "Error";
+				lp.Script = ex.Message;
+			}
+
+			return lp;
+		}
 	}
 }

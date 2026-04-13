@@ -225,6 +225,10 @@ namespace Fox_API_MP_Local
 					}
 				}
 
+				string r = await dbtool.PokreniMigraciju();
+				_logger.LogInformation($"{r}");
+				LoggerFile.Log(r);
+
 				_logger.LogInformation("Background task completed at: {time}", DateTimeOffset.Now);
 				LoggerFile.Log("Background task completed at " + DateTimeOffset.Now.TimeOfDay.ToString());
 

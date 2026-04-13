@@ -582,7 +582,49 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
-		public List<Promet> DajPrometZaPeriod(int prodavnica, string datumod, string datumdo)
+		public List<PrometPeriod> DajPrometZaPeriod(int prodavnica, string datumod, string datumdo)
+		{
+			List<PrometPeriod> resp = new List<PrometPeriod>();
+
+			try
+			{
+				connection.Open();
+				using (SqlCommand command = new SqlCommand("SELECT * FROM dbo.PregledPrometaUPeriodu('" + datumod + "','" + datumdo + "')", connection))
+				{
+					using (SqlDataReader reader = command.ExecuteReader())
+					{
+						while (reader.Read())
+						{
+							PrometPeriod fr = new PrometPeriod
+							{
+								Prodavnica = prodavnica,
+								Kasa = 0,
+								Sifra = Convert.ToInt32(reader["Sifra"]),
+								NazivSrpski = Convert.ToString(reader["NazivSrpski"]),
+								NazivKineski = Convert.ToString(reader["NazivKineski"]),
+								PredhodnoStanje = Convert.ToDecimal(reader["PredhodnoStanje"]),
+								SumaUlaza = Convert.ToDecimal(reader["SumaUlaza"]),
+								Prodaja = Convert.ToDecimal(reader["Prodaja"]),
+								Stanje = Convert.ToDecimal(reader["Stanje"])
+							};
+							resp.Add(fr);
+						}
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error promet za period: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<Promet> DajPrometZaDan(int prodavnica, string datum)
 		{
 			List<Promet> resp = new List<Promet>();
 
@@ -593,7 +635,7 @@ namespace Fox_API_MP_Local.Utils
 					"SUM(CASE WHEN fr.Fiskalizovano = 0 THEN frs.Iznos ELSE 0 END) AS ZbirNefiskalizovano," +
 					"SUM(frs.Iznos) AS UkupnoNaKasi FROM [FOXTECH_MP].[dbo].[FiskalniRacun] fr " +
 					"JOIN [FOXTECH_MP].[dbo].[FiskalniRacunStavke] frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj " +
-					"WHERE fr.Datum BETWEEN '" + datumod + "' AND '" + datumdo + "' AND frs.Brisanje = 0 GROUP BY  " +
+					"WHERE fr.Datum = '" + datum + "' AND frs.Brisanje = 0 GROUP BY  " +
 					"fr.Prodavnica, fr.Kasa ORDER BY  fr.Prodavnica, fr.Kasa;", connection))
 				{
 					using (SqlDataReader reader = command.ExecuteReader())
@@ -2594,7 +2636,7 @@ namespace Fox_API_MP_Local.Utils
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine($"Error fetching article: {ex.Message}");
+				Console.WriteLine($"Error fetching sticker: {ex.Message}");
 			}
 			finally
 			{
@@ -3693,6 +3735,154 @@ namespace Fox_API_MP_Local.Utils
 				connection.Close();
 			}
 			return resp;
+		}
+
+		public Response GenerisiSerijuKarticaPoeni(int koliko)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "Serija uspesno generisana";
+
+			try
+			{
+				connection.Open();
+				SqlDataReader reader;
+
+				int NoviID = 1;
+				SqlCommand cmd = new SqlCommand("SELECT MAX(ID) AS Poslednji FROM KarticePopust", connection);
+				reader = cmd.ExecuteReader();
+				while (reader.Read())
+				{
+					int test;
+					if (int.TryParse(reader["Poslednji"].ToString(), out test))
+						NoviID = Convert.ToInt32(reader["Poslednji"].ToString()) + 1;
+				}
+
+				for(int n = 0; n < koliko;n++)
+				{
+					string bc = Globals.setZaProdavnicu.Prodavnica.ToString() + " " + Globals.setZaProdavnicu.NazivProdavnice + " " + (NoviID + n).ToString();
+					cmd = new SqlCommand("INSERT INTO KarticePopust VALUES(@ID,@BarCod,@Iznos,@PoeniPrekoIznosa,@PoenNaSvakiIznos,'','true')", connection);
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = 0;
+					cmd.Parameters.Add("@PoeniPrekoIznosa", SqlDbType.Decimal).Value = 0;
+					cmd.Parameters.Add("@PoenNaSvakiIznos", SqlDbType.Decimal).Value = 0;
+					cmd.Parameters.Add("@ID", SqlDbType.Int).Value = NoviID + n;
+					cmd.Parameters.Add("@BarCod", SqlDbType.NVarChar).Value = bc;
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error dicount card: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public List<KarticaPopust> DajKarticePopust()
+		{
+			List<KarticaPopust> resp = new List<KarticaPopust>();
+
+			try
+			{
+				connection.Open();
+				SqlDataReader reader;
+
+				SqlCommand cmd = new SqlCommand("SELECT * FROM KarticePopust", connection);
+				reader = cmd.ExecuteReader();
+				while (reader.Read())
+				{
+					KarticaPopust kp = new KarticaPopust();
+					kp.Id = Convert.ToInt32(reader["ID"]);
+					kp.BarCode = reader["BarCode"].ToString();
+					kp.Iznos = Convert.ToDecimal(reader["Iznos"]);
+					kp.PoeniPrekoIznosa = Convert.ToDecimal(reader["PoeniPrekoIznosa"]);
+					kp.PoenNaSvakiIznos = Convert.ToDecimal(reader["PoenNaSvakiIznos"]);
+					kp.Aktivna = Convert.ToBoolean(reader["Aktivna"]);
+
+					resp.Add(kp);
+				}
+
+
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error dicount card: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response SetujStatusKarticuPopust(int kartica,bool status)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "Status kartice uspesno postavljen";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("UPDATE KarticePopust SET Aktivna = '" + status + "' WHERE ID = " + kartica, connection);
+				cmd.ExecuteNonQuery();
+
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error dicount card: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public async Task<string> PokreniMigraciju()
+		{
+			string resp;
+			APIFun apiFun = new APIFun();
+			ScriptResponse script = await apiFun.GetScript(Globals.KonekcijaAPI + "/tablescript/tekuci");
+
+			if (string.IsNullOrWhiteSpace(script.Script))
+			{
+				resp = "Nema skripta.";
+				return resp;
+			}
+
+			connection.Open();
+			IzvrsiSkriptSaGO(script.Script, connection);
+			connection.Close();
+
+			resp = "Skript izvršen.";
+			return resp;
+		}
+
+		public void IzvrsiSkriptSaGO(string script, SqlConnection connection)
+		{
+			var commands = Regex.Split(script, @"^\s*GO\s*$",
+				RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+			foreach (var cmdText in commands)
+			{
+				if (string.IsNullOrWhiteSpace(cmdText))
+					continue;
+
+				using (SqlCommand cmd = new SqlCommand(cmdText, connection))
+				{
+					cmd.CommandTimeout = 0;
+					cmd.ExecuteNonQuery();
+				}
+			}
 		}
 	}
 }

@@ -301,11 +301,22 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpGet]
 		[Route("dajprometperiod/{sifraprodavnice}/{datumod}/{datumdo}")]
-		public List<Promet> DajPrometPeriod(int sifraprodavnice, string datumod, string datumdo)
+		public List<PrometPeriod> DajPrometPeriod(int sifraprodavnice, string datumod, string datumdo)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
-			List<Promet> resp = dbtool.DajPrometZaPeriod(sifraprodavnice, datumod, datumdo);
+			List<PrometPeriod> resp = dbtool.DajPrometZaPeriod(sifraprodavnice, datumod, datumdo);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("dajprometdan/{sifraprodavnice}/{datum}")]
+		public List<Promet> DajPrometDan(int sifraprodavnice, string datum)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			List<Promet> resp = dbtool.DajPrometZaDan(sifraprodavnice, datum);
 
 			return resp;
 		}
@@ -1119,6 +1130,39 @@ namespace Fox_API_MP_Local.Controllers
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
 			resp = dbtool.SetujTerminZaPromet(termin,mail);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("generisiserijukarticapopust/{koliko}")]
+		public Response GenerisiKarticePoeni(int koliko)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			Response resp = dbtool.GenerisiSerijuKarticaPoeni(koliko);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("dajkarticepopust")]
+		public List<KarticaPopust> DajKarticePoeni()
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			List<KarticaPopust> resp = dbtool.DajKarticePopust();
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("setujstatuskarticepopust/{kartica}/{status}")]
+		public Response SetujStatusKarticuPopust(int kartica,bool status)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			Response resp = dbtool.SetujStatusKarticuPopust(kartica,status);
 
 			return resp;
 		}

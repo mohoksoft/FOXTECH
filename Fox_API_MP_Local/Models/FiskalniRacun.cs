@@ -47,4 +47,17 @@
 		public decimal ZbirNeFiskalizovano { get; set; }
 		public decimal UkupnoZaKasu { get; set; }
 	}
+
+	public class PrometPeriod
+	{
+		public int Prodavnica { get; set; }
+		public int Kasa { get; set; }
+		public int Sifra { get; set; }
+		public string? NazivSrpski { get; set; }
+		public string? NazivKineski { get; set; }
+		public decimal PredhodnoStanje { get; set; }
+		public decimal SumaUlaza { get; set; }
+		public decimal Prodaja { get; set; }
+		public decimal Stanje { get; set; }
+	}
 }
