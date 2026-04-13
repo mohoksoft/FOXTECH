@@ -1,0 +1,32 @@
+﻿Novo u verziji 3.3.7 :
+- Dodat taster za slanje izvestaja prometa. Uputstvo: prvo u podesavanjima uneti email adresu
+  na koju se izvestaj salje. Izvestaj ne moze da se posalje pre nego sto se preko funkcije "Promet"
+  ne izabere datum prometa. Onda je moguce poslati izvestaj.
+- Takodje, dodata je i funkcija termin slanja prometa. U tekst boks se unese vreme kada ce se dnevno slati izvestaj.
+  Format je HH:mm. Kada se to obavi, API servis ce svakog dana u naznaceno vreme da salje izvestaj za taj dan.
+  Ukoliko je potrebno da se deaktivira dnevno slanje, treba obrisati vrednost u tekst boksu i tako snimiti podesavanja.
+  Ova funkcija je nezavisna u odnosu na slanje izvestaja putem tastera u programu.
+  Da bi ove funkcije radile, potrebno je azurirati i API servis, tamo gde nema auto-update-a.
+Novo u verziji 3.3.6 :
+- Aplikacija sada radi i pod Windows 7 OS
+Novo u verziji 3.3.5 :
+- Mogucnost dodavanja stavki na stari broj dokumenta nalepnice
+- Pin iz registrija da otkljucava dugme promet
+- Stampa iz artikala da uzima valutu iz registrija
+- Pamcenje polja lokacija kroz ceo dokument do sledece promene
+Novo u verziji 3.3.4 :
+- U modulu Popis , dodata vrednost popisa.
+Novo u verziji 3.3.3 : 
+- Dodate kolone : Datum , Vreme i ID uredjaja u prikaz stavki popisa.
+- Omoguceno podesavanje sirine i visine bar-code pri stampi nalepnica. 
+  Podrazumevana vrednost za sirinu za nalepnicu tipa "A" je 102 tacke, a visina 32.
+  Treba imati na umu da sirina ne moze biti tacnija od 1mm zbog uklapanja
+  crta za strukturu bar-coda.
+- Valuta za stampu nalepnica tipa "A" se uzima iz registry baze i nalazi se 
+  u grani: FOXTECH_Prodavnica\Settings , pod nazivom : ValutaZaNalepnicu.
+  Podrazumevana vrednost je "RSD".
+
+Novo u verziji 3.3.1 : 
+- Omogucena izmena artikala po svim poljima, ukljucujuci i P. Stopa.
+- Sada se moze menjati artikal bez obzira da li je stampana nalepnica za taj artikal.
+
