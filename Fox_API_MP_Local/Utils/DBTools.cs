@@ -603,9 +603,12 @@ namespace Fox_API_MP_Local.Utils
 								NazivSrpski = Convert.ToString(reader["NazivSrpski"]),
 								NazivKineski = Convert.ToString(reader["NazivKineski"]),
 								PredhodnoStanje = Convert.ToDecimal(reader["PredhodnoStanje"]),
-								SumaUlaza = Convert.ToDecimal(reader["SumaUlaza"]),
-								Prodaja = Convert.ToDecimal(reader["Prodaja"]),
-								Stanje = Convert.ToDecimal(reader["Stanje"])
+								LokacijaPredhodnogSTanja = Convert.ToString(reader["LokacijaPredhodnogSTanja"]),
+                                SumaUlaza = Convert.ToDecimal(reader["SumaUlaza"]),
+								LokacijaStanjaUPeriodu = Convert.ToString(reader["LokacijaStanjaUPeriodu"]),
+                                ProdajaKolicina = Convert.ToDecimal(reader["ProdajaKolicina"]),
+								ProdajaIznos = Convert.ToDecimal(reader["ProdajaIznos"]),
+                                Stanje = Convert.ToDecimal(reader["Stanje"])
 							};
 							resp.Add(fr);
 						}

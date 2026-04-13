@@ -56,8 +56,12 @@
 		public string? NazivSrpski { get; set; }
 		public string? NazivKineski { get; set; }
 		public decimal PredhodnoStanje { get; set; }
-		public decimal SumaUlaza { get; set; }
-		public decimal Prodaja { get; set; }
-		public decimal Stanje { get; set; }
+		public string? LokacijaPredhodnogSTanja { get; set; }
+        public decimal SumaUlaza { get; set; }
+		public string? LokacijaStanjaUPeriodu { get; set; }
+		public decimal SumaIzlaza { get; set; } = 0;
+        public decimal ProdajaKolicina { get; set; }
+		public decimal ProdajaIznos { get; set; }
+        public decimal Stanje { get; set; }
 	}
 }
