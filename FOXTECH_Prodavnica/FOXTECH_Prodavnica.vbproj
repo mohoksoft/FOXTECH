@@ -136,6 +136,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="APIFunkcije.vb" />
+    <Compile Include="artikli\Class1.vb" />
     <Compile Include="Globalne.vb" />
     <Compile Include="NalepnicaPrinter.vb" />
     <Compile Include="NalepnicaRegistry.vb" />
