@@ -172,7 +172,7 @@ Public Class PrometFront
         Dim idColumnNK As New DataGridTextColumn With {
             .Header = Recnik.DajRec("Naziv kineski", Kineski),
             .Binding = New Binding("NazivKineski"),
-            .Width = New DataGridLength(200, DataGridLengthUnitType.Pixel)
+            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel)
         }
         GrdStavke.Columns.Add(idColumnNK)
 
@@ -187,12 +187,19 @@ Public Class PrometFront
         Dim znfColumn As New DataGridTextColumn With {
             .Header = Recnik.DajRec("Predhodno stanje", Kineski),
             .Binding = znfBinding,
-            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
+            .Width = New DataGridLength(120, DataGridLengthUnitType.Pixel),
             .ElementStyle = rightAlignStyle
         }
 
         GrdStavke.Columns.Add(znfColumn)
 
+        Dim lokacijaPredhodnogStanjaColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Lokacija PS", Kineski),
+            .Binding = New Binding("LokacijaPredhodnogStanja"),
+            .Width = New DataGridLength(120, DataGridLengthUnitType.Pixel)
+        }
+
+        GrdStavke.Columns.Add(lokacijaPredhodnogStanjaColumn)
 
         rightAlignStyle.Setters.Add(New Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right))
 
@@ -209,7 +216,15 @@ Public Class PrometFront
 
         GrdStavke.Columns.Add(zfColumn)
 
-        Dim uzkBinding As New Binding("Prodaja") With {
+        Dim lokacijaStanjaUPerioduColumn As New DataGridTextColumn With {
+                .Header = Recnik.DajRec("Lokacija ulaza", Kineski),
+                .Binding = New Binding("LokacijaStanjaUPeriodu"),
+                .Width = New DataGridLength(120, DataGridLengthUnitType.Pixel)
+        }
+
+        GrdStavke.Columns.Add(lokacijaStanjaUPerioduColumn)
+
+        Dim uzkBinding As New Binding("ProdajaKolicina") With {
             .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
         }
 
@@ -221,6 +236,19 @@ Public Class PrometFront
         }
 
         GrdStavke.Columns.Add(uzkColumn)
+
+        Dim uzkBindingIznos As New Binding("ProdajaIznos") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim uzkIznosColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Prodaja iznos", Kineski),
+            .Binding = uzkBindingIznos,
+            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(uzkIznosColumn)
 
         Dim uzpBinding As New Binding("Stanje") With {
             .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)

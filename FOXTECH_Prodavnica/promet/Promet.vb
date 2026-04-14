@@ -13,8 +13,11 @@ Public Class PrometPeriod
     Public Property NazivSrpski As String
     Public Property NazivKineski As String
     Public Property PredhodnoStanje As Decimal
+    Public Property LokacijaPredhodnogStanja As String
     Public Property SumaUlaza As Decimal
-    Public Property Prodaja As Decimal
+    Public Property LokacijaStanjaUPeriodu As String
+    Public Property ProdajaKolicina As Decimal
+    Public Property ProdajaIznos As Decimal
     Public Property Stanje As Decimal
 End Class
 
