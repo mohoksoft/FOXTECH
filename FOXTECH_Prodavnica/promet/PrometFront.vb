@@ -265,6 +265,122 @@ Public Class PrometFront
 
     End Sub
 
+    Private Sub DBGridKoloneProdajaZaPeriod()
+
+        GrdStavke.Columns.Clear()
+        GrdStavke.Visibility = Visibility.Visible
+        GrdStavke.AutoGenerateColumns = False
+        GrdStavke.RowHeight = 20
+
+        Dim idColumnSifra As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Sifra", Kineski),
+            .Binding = New Binding("Sifra"),
+            .Width = New DataGridLength(80, DataGridLengthUnitType.Pixel)
+        }
+        GrdStavke.Columns.Add(idColumnSifra)
+
+        Dim idColumnNazivSrpski As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Naziv srpski", Kineski),
+            .Binding = New Binding("NazivSrpski"),
+            .Width = New DataGridLength(200, DataGridLengthUnitType.Pixel)
+        }
+        GrdStavke.Columns.Add(idColumnNazivSrpski)
+
+        Dim rightAlignStyle As New Style(GetType(TextBlock))
+        rightAlignStyle.Setters.Add(New Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right))
+
+        Dim uzkBinding As New Binding("ProdajaKolicina") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim uzkColumnProdaja As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Kolicina", Kineski),
+            .Binding = uzkBinding,
+            .Width = New DataGridLength(200, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(uzkColumnProdaja)
+
+        Dim uzkBindingIznos As New Binding("ProdajaIznos") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim uzkIznosColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Iznos", Kineski),
+            .Binding = uzkBindingIznos,
+            .Width = New DataGridLength(200, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(uzkIznosColumn)
+
+    End Sub
+
+    Private Sub DBGridKoloneLager()
+
+        GrdStavke.Columns.Clear()
+        GrdStavke.Visibility = Visibility.Visible
+        GrdStavke.AutoGenerateColumns = False
+        GrdStavke.RowHeight = 20
+
+        Dim idColumnSifra As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Sifra", Kineski),
+            .Binding = New Binding("Sifra"),
+            .Width = New DataGridLength(80, DataGridLengthUnitType.Pixel)
+        }
+        GrdStavke.Columns.Add(idColumnSifra)
+
+        Dim idColumnNazivSrpski As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Naziv srpski", Kineski),
+            .Binding = New Binding("NazivSrpski"),
+            .Width = New DataGridLength(200, DataGridLengthUnitType.Pixel)
+        }
+        GrdStavke.Columns.Add(idColumnNazivSrpski)
+
+        Dim rightAlignStyle As New Style(GetType(TextBlock))
+        rightAlignStyle.Setters.Add(New Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right))
+
+        Dim zfBinding As New Binding("SumaUlaza") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim zfColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Suma ulaza", Kineski),
+            .Binding = zfBinding,
+            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(zfColumn)
+
+        Dim uzkBinding As New Binding("ProdajaKolicina") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim uzkColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Prodaja", Kineski),
+            .Binding = uzkBinding,
+            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(uzkColumn)
+
+        Dim uzpBinding As New Binding("Stanje") With {
+            .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        }
+
+        Dim uzpColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Stanje", Kineski),
+            .Binding = uzpBinding,
+            .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
+            .ElementStyle = rightAlignStyle
+        }
+
+        GrdStavke.Columns.Add(uzpColumn)
+    End Sub
+
     Public Sub DatumOdPromenjen(sender As Object, e As SelectionChangedEventArgs)
 
         Dim selectedDate As DateTime? = DatDatumOd.SelectedDate
