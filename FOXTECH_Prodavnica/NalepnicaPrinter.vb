@@ -136,7 +136,7 @@ Public Class NalepnicaPrinter
 
         Next
 
-        If prvaNalepnica < 3 Then
+        If prvaNalepnica < 3 And prvaNalepnica > 0 Then
             CType(pageContent, IAddChild).AddChild(fixedPage)
             doc.Pages.Add(pageContent)
         End If
