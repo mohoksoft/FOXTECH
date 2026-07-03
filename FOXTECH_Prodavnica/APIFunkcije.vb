@@ -1222,7 +1222,7 @@ Module APIFunkcije
         Return lp
     End Function
 
-    Public Async Function SaljiTerminIMail(termin As String, email As String) As Task(Of Response)
+    Public Async Function SaljiTerminIMail(termin As String, email As String, emailzaknjigovodju As String) As Task(Of Response)
         Dim lp As Response = New Response
 
         Dim httpClient = New HttpClient()
@@ -1231,7 +1231,7 @@ Module APIFunkcije
 
         httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
         Try
-            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/setterminzaslanje/" & termin & "/" & email)
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/setterminzaslanje/" & termin & "/" & email & "/" & emailzaknjigovodju)
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
         Catch ex As Exception

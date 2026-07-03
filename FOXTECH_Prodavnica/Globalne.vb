@@ -38,6 +38,7 @@ Module Globalne
     Public DisplayPort As String = "COM1"
     Public TekuciDokument As String
     Public StampaNalepnicaPriUnosu As Boolean = True
+    Public NalepnicaDatum As Boolean = False
     Public DokumentacioniPut As New List(Of String)
     Public KojaNalepnica As String
     Public ValutaZaNalepnicu As String
@@ -54,6 +55,7 @@ Module Globalne
 
     Public EMailZaPromet As String
     Public TerminZaPromet As String
+    Public EMailZaKnjigovodju As String
 
     Structure paramet
         Dim Broj As Long

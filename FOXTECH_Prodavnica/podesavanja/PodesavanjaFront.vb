@@ -106,6 +106,9 @@ Public Class PodesavanjaFront
         .TabIndex = 2
     }
 
+    Public lblEmailZaKnjigovodju As New Label
+    Public txtEMailZaKnjigovodju As New TextBox
+
 
 
 
@@ -192,7 +195,9 @@ Public Class PodesavanjaFront
         SaveSetting(My.Application.Info.Title, "Settings", "PrijavljenaProdavnica", PrijavljenaProdavnica)
         SaveSetting(My.Application.Info.Title, "Settings", "EMailZaPromet", txtEMailZaPromet.Text)
         SaveSetting(My.Application.Info.Title, "Settings", "TerminZaPromet", txtTermin.Text)
+        SaveSetting(My.Application.Info.Title, "Settings", "EMailZaKnjigovodju", txtEMailZaKnjigovodju.Text)
         EMailZaPromet = txtEMailZaPromet.Text
+        EMailZaKnjigovodju = txtEMailZaKnjigovodju.Text
         TerminZaPromet = txtTermin.Text
 
         If OptStikerA.IsChecked = True Then
@@ -205,7 +210,7 @@ Public Class PodesavanjaFront
         SaveSetting(My.Application.Info.Title, "Settings", "PrijavljeniBCPrinter", TxtStampac.Text)
         PrijavljeniBCPrinter = TxtStampac.Text
 
-        Dim r As Response = Await SaljiTerminIMail(TerminZaPromet, EMailZaPromet)
+        Dim r As Response = Await SaljiTerminIMail(TerminZaPromet, EMailZaPromet, EMailZaKnjigovodju)
         MsgBox(Recnik.DajRec("Podešavanja su snimljena", Kineski), MsgBoxStyle.Information, Recnik.DajRec("Informacija", Kineski))
 
     End Sub
@@ -539,7 +544,29 @@ Public Class PodesavanjaFront
         }
         mainPanel.Children.Add(txtTermin)
 
+        lblEmailZaKnjigovodju = New Label With {
+           .Content = Recnik.DajRec("E-mail za knjigovodju:", Kineski),
+           .FontSize = 14,
+           .Foreground = Brushes.White,
+           .Margin = New Thickness(0, 710, 0, 0),
+           .HorizontalAlignment = HorizontalAlignment.Left,
+           .VerticalAlignment = VerticalAlignment.Top
+       }
+        mainPanel.Children.Add(lblEmailZaKnjigovodju)
 
+        txtEMailZaKnjigovodju = New TextBox With {
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Padding = New Thickness(0, 0, 0, 0),
+            .Margin = New Thickness(150, 710, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .Height = 25,
+            .Width = 250,
+            .Name = "txtEMailZaKnjigovodju",
+            .TabIndex = 2
+        }
+        mainPanel.Children.Add(txtEMailZaKnjigovodju)
     End Sub
 
     Public Function GetWindowsScaling() As Integer

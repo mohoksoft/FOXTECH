@@ -371,6 +371,11 @@ Class MainWindow
         BCVisina = GetSetting(My.Application.Info.Title, "Nalepnica", "BCVisina", 80)
         BCSirina = GetSetting(My.Application.Info.Title, "Nalepnica", "BCSirina", 270)
 
+        XDatum = GetSetting(My.Application.Info.Title, "Nalepnica", "XDatum", 55)
+        YDatum = GetSetting(My.Application.Info.Title, "Nalepnica", "YDatum", 80)
+        FontDatum = GetSetting(My.Application.Info.Title, "Nalepnica", "FontDatum", 8)
+        NalepnicaDatum = GetSetting(My.Application.Info.Title, "Nalepnica", "NalepnicaDatum", False)
+
         GapNazivSrpskiLokacija = GetSetting(My.Application.Info.Title, "Nalepnica", "GapNazivSrpskiLokacija", 2)
         GapNazivKineskiCena = GetSetting(My.Application.Info.Title, "Nalepnica", "GapNazivKineskiCena", 2)
 
@@ -442,6 +447,11 @@ Class MainWindow
 
         SaveSetting(My.Application.Info.Title, "Nalepnica", "BCVisina", BCVisina)
         SaveSetting(My.Application.Info.Title, "Nalepnica", "BCSirina", BCSirina)
+
+        SaveSetting(My.Application.Info.Title, "Nalepnica", "XDatum", XDatum)
+        SaveSetting(My.Application.Info.Title, "Nalepnica", "YDatum", YDatum)
+        SaveSetting(My.Application.Info.Title, "Nalepnica", "FontDatum", FontDatum)
+        SaveSetting(My.Application.Info.Title, "Nalepnica", "NalepnicaDatum", NalepnicaDatum)
 
         SaveSetting(My.Application.Info.Title, "Nalepnica", "GapNazivSrpskiLokacija", GapNazivSrpskiLokacija)
         SaveSetting(My.Application.Info.Title, "Nalepnica", "GapNazivKineskiCena", GapNazivKineskiCena)

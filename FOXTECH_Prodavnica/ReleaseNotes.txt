@@ -1,4 +1,14 @@
-﻿Novo u verziji 3.3.7 :
+﻿Novo u verziji 3.4.7 :
+- Dodato upozorenje za poresku stopu o obaveznosti unosa pri unosu novog artikla.
+Novo u verziji 3.4.6 :
+- Ispravljena greska stampanja "RSD" na nalepnici kada se koriguje postojeca.
+  Sada se valuta uvek uzima iz registri kljuca "ValutaZaNalepnicu"
+Novo u verziji 3.4.5 :
+- Resena greska pri ucitavanju iz ODBC Fox Pro tabele.
+Novo u verziji 3.4.4 :
+- Omoguceno slanje excel fajla prometa na e-mail knjigovodje koji se unosi u "Podesavanjima", programa.
+  Mail se salje u terminu kada se salje i dnevni promet. Ako se polje za e-mail ostavi prazno, fajl nece biti poslat.
+Novo u verziji 3.3.7 :
 - Dodat taster za slanje izvestaja prometa. Uputstvo: prvo u podesavanjima uneti email adresu
   na koju se izvestaj salje. Izvestaj ne moze da se posalje pre nego sto se preko funkcije "Promet"
   ne izabere datum prometa. Onda je moguce poslati izvestaj.

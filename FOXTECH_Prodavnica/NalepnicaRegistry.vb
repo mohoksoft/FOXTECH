@@ -16,6 +16,10 @@
     Public XNazivKineski As Integer = 10
     Public YNazivKineski As Integer = 55
 
+    Public XDatum As Integer = 55
+    Public YDatum As Integer = 80
+    Public FontDatum As Integer = 8
+
     Public HorizontalGap As Integer = 137
     Public DeltaGap As Double = 0
     Public VerticalGap As Integer = 70

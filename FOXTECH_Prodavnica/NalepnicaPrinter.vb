@@ -322,6 +322,7 @@ Public Class NalepnicaPrinter
                 AddTextField2(canvas, sticker.NazivKineski, offsetX, offsetY, _labelWidth, sticker.NazivKineski.Poravnanje, MmToDip(SirinaNalepnice_mm) - (sirina + GapNazivKineskiCena))
                 ' dodaj barcode
                 AddBarcode3(canvas, sticker.BarCode, offsetX, offsetY, vrsta, sticker.BarCode.Sirina, sticker.BarCode.Visina)
+                If NalepnicaDatum Then AddTextField2(canvas, sticker.Datum, offsetX, offsetY, _labelWidth, sticker.Datum.Poravnanje)
             Case "B"
                 Dim sirina = AddTextField2(canvas, sticker.Lokacija, offsetX, offsetY, _labelWidth, sticker.Lokacija.Poravnanje)
 

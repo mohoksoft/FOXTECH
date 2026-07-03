@@ -115,7 +115,9 @@ Public Class winImport
                         While reader.Read()
                             Dim art As New Artikal
                             If IsNumeric(reader("sifra_art").ToString.Trim) Then
-                                art.Sifra = Convert.ToInt32(reader("sifra_art").ToString.Trim)
+                                Dim sifra = reader("sifra_art").ToString.Trim
+                                sifra = sifra.Replace(".", " ")
+                                art.Sifra = Convert.ToInt32(sifra.ToString.Trim)
                             Else
                                 art.Sifra = negativ
                                 negativ -= 1

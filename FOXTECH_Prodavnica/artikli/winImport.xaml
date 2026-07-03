@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:FOXTECH_Prodavnica"
         mc:Ignorable="d"
-        Title="winImport" Height="300" Width="535" Background="#FF4F6D7A" Topmost="True" 
+        Title="winImport" Height="300" Width="535" Background="#FF4F6D7A"  
         WindowStyle="ToolWindow" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded">
     <Window.Resources>
         <Style TargetType="Button" x:Key="RoundedButtonStyle">

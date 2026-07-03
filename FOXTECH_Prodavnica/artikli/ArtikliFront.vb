@@ -647,6 +647,16 @@ Public Class ArtikliFront
             Return
         End If
 
+        If TxtPoreskaStopa.Text = "" Then
+            MessageBox.Show(Recnik.DajRec("Poreska stopa je obavezna.", Kineski))
+            TxtPoreskaStopa.Focus()
+            Return
+        ElseIf TxtPoreskaStopa.Text <> "1" And TxtPoreskaStopa.Text <> "2" And TxtPoreskaStopa.Text <> "3" And TxtPoreskaStopa.Text <> "4" Then
+            MessageBox.Show(Recnik.DajRec("Poreska stopa može biti 1, 2, 3 ili 4.", Kineski))
+            TxtPoreskaStopa.Focus()
+            Return
+        End If
+
         Dim art As New Artikal With {
             .Sifra = If(String.IsNullOrEmpty(TxtSifra.Text), 0, Convert.ToInt32(TxtSifra.Text)),
             .NazivKineski = TxtNazivKineski.Text,
@@ -769,15 +779,29 @@ Public Class ArtikliFront
                             sirina = SirinaNalepnice_mm
                             visina = VisinaNalepnice_mm
                             dg = DeltaGap
-                            _sticker = New NalepnicaPrint With {
-                        .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv, .Y = YNaziv, .FontSize = FontNaziv, .Poravnanje = HorizontalAlignment.Left},
+                            If NalepnicaDatum Then
+                                _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv, .Y = YNaziv, .FontSize = FontNaziv, .Poravnanje = HorizontalAlignment.Left},
+                                    .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski, .Y = YNazivKineski, .FontSize = FontNazivKineski, .Poravnanje = HorizontalAlignment.Left},
+                                    .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod, .Y = YBarCod, .FontSize = 10, .Sirina = BCSirina, .Visina = BCVisina, .Poravnanje = HorizontalAlignment.Left},
+                                    .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTTekst, .Y = YBCTekst, .FontSize = FontBCTekst, .Poravnanje = HorizontalAlignment.Left},
+                                    .Lokacija = New Polje With {.Tekst = art.Opis, .X = XLokacija, .Y = YLokacija, .FontSize = FontLokacija, .Poravnanje = HorizontalAlignment.Right},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta, .Y = YValuta, .FontSize = FontValuta, .Poravnanje = HorizontalAlignment.Right},
+                                    .Cena = New Polje With {.Tekst = art.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena, .Y = YCena, .FontSize = FontCena, .Poravnanje = HorizontalAlignment.Right},
+                                    .Datum = New Polje With {.Tekst = Now.ToString("dd-MM-yy"), .X = XDatum, .Y = YDatum, .FontSize = FontDatum, .Poravnanje = HorizontalAlignment.Right}
+                                }
+                            Else
+                                _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv, .Y = YNaziv, .FontSize = FontNaziv, .Poravnanje = HorizontalAlignment.Left},
                                     .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski, .Y = YNazivKineski, .FontSize = FontNazivKineski, .Poravnanje = HorizontalAlignment.Left},
                                     .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod, .Y = YBarCod, .FontSize = 10, .Sirina = BCSirina, .Visina = BCVisina, .Poravnanje = HorizontalAlignment.Left},
                                     .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTTekst, .Y = YBCTekst, .FontSize = FontBCTekst, .Poravnanje = HorizontalAlignment.Left},
                                     .Lokacija = New Polje With {.Tekst = art.Opis, .X = XLokacija, .Y = YLokacija, .FontSize = FontLokacija, .Poravnanje = HorizontalAlignment.Right},
                                     .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta, .Y = YValuta, .FontSize = FontValuta, .Poravnanje = HorizontalAlignment.Right},
                                     .Cena = New Polje With {.Tekst = art.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena, .Y = YCena, .FontSize = FontCena, .Poravnanje = HorizontalAlignment.Right}
-                    }
+                                }
+                            End If
+
                             stikeri.Add(_sticker, TxtBrojKomada.Text)
                         Case "B"
                             gap = HorizontalGap_B
@@ -785,7 +809,7 @@ Public Class ArtikliFront
                             visina = VisinaNalepnice_mm_B
                             dg = DeltaGap_B
                             _sticker = New NalepnicaPrint With {
-                        .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_B, .Y = YNaziv_B, .FontSize = FontNaziv_B, .Poravnanje = HorizontalAlignment.Left},
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_B, .Y = YNaziv_B, .FontSize = FontNaziv_B, .Poravnanje = HorizontalAlignment.Left},
                                     .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski_B, .Y = YNazivKineski_B, .FontSize = FontNazivKineski_B, .Poravnanje = HorizontalAlignment.Left},
                                     .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod_B, .Y = YBarCod_B, .FontSize = 10, .Sirina = BCSirina_B, .Visina = BCVisina_B, .Poravnanje = HorizontalAlignment.Left},
                                     .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTTekst_B, .Y = YBCTekst_B, .FontSize = FontBCTekst_B, .Poravnanje = HorizontalAlignment.Left},
@@ -904,7 +928,7 @@ Public Class ArtikliFront
                         BarCodStampac.PrintQRCodeAndText(art.NazivSrpski, art.BarCod, "Arial", FontNaziv, xGap + XBarCod, yGap + YBarCod, xGap + XNaziv, yGap + YNaziv, 90, 110, 30, False, False)
                         BarCodStampac.PrintText(art.BarCod, "Arial", FontBCTekst, xGap + XBCTTekst, yGap + YBCTekst, 120, False)
                         BarCodStampac.PrintText(art.Opis, "Arial", FontLokacija, xGap + XLokacija, yGap + YLokacija, 43, System.Drawing.StringAlignment.Far, False, False)
-                        BarCodStampac.PrintText("RSD", "Arial", FontValuta, xGap + XValuta, yGap + YValuta, 120, False)
+                        BarCodStampac.PrintText(ValutaZaNalepnicu, "Arial", FontValuta, xGap + XValuta, yGap + YValuta, 120, False)
                         Dim sirina As Integer = BarCodStampac.PrintText(art.Cena.ToString("F2", CultureInfo.InvariantCulture), "Arial", FontCena,
                                                                                              xGap + XCena, yGap + YCena, 80, System.Drawing.StringAlignment.Far, False, False)
                         Dim kSirina As Integer = 130 - sirina

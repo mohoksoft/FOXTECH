@@ -1,9 +1,9 @@
 {
-  "Version": "3.3.8",
+  "Version": "3.4.7",
   "ReleaseNotes": "Fixed critical bugs\nImproved performance",
-  "PublishedDate": "2026-04-16T14:24:41",
-  "FileSize": 737280,
-  "Checksum": "45b252b4907cc5b25bfe2f4bf2a616664776acd5394b8fae4d8bfe7c71aa26d1",
+  "PublishedDate": "2026-07-01T16:53:29",
+  "FileSize": 743936,
+  "Checksum": "bcedd978e58515a1c8c8b1d973d061abaa4b128bbd15d9caa7f15d951079b6a1",
   "IsMandatory": false,
   "MinSupportedVersion": "1.0.0"
 }
