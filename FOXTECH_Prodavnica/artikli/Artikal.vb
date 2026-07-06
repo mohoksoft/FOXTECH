@@ -24,7 +24,8 @@ Public Class ArtikalPopis
     Public Property Datum As Date
     Public Property Vreme As DateTime
     Public Property IDUredjaja As Integer
-    Public Property Cena As Double
+    Public Property Cena As Decimal
+
 
 End Class
 
