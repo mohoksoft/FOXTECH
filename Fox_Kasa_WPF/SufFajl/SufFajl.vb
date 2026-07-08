@@ -6,7 +6,7 @@ Public Module SufFajl
         Dim sf As New Suf
         Dim fileContent As String = ""
         Dim _cancellationTokenSource As New CancellationTokenSource
-        Dim _watcherTask As Task(Of String)
+        'Dim _watcherTask As Task(Of String)
 
         'If File.Exists(Fajl) = False Then
         '    sf.Status = "Error: Fajl ne postoji"
@@ -14,11 +14,12 @@ Public Module SufFajl
         'End If
         Try
             'timeout 3 sekunde
-            _watcherTask = Task.Run(Function()
-                                        Return FileWatcherReader.WaitForCompleteFileAsync(Fajl, SufTimOut).GetAwaiter().GetResult()
-                                    End Function, _cancellationTokenSource.Token)
+            '_watcherTask = Task.Run(Function()
+            '                            Return FileWatcherReader.WaitForCompleteFileAsync(Fajl, SufTimOut).GetAwaiter().GetResult()
+            '                        End Function, _cancellationTokenSource.Token)
 
-            fileContent = Await _watcherTask
+            'fileContent = Await _watcherTask
+            fileContent = Await FileWatcherReader.WaitForCompleteFileAsync(Fajl, SufTimOut)
 
             If fileContent Is Nothing Then
                 sf.Status = "Error: Fajl nije kompletan ili nije pronadjen"

@@ -69,8 +69,7 @@ Module FSWatcher
                     Try
                         Return Await tcs.Task
                     Catch ex As OperationCanceledException
-                        Throw New TimeoutException(
-                        $"Isteklo vreme čekanja ({timeoutSeconds}s) za kompletiranje fajla: {filePath}")
+                        Throw New TimeoutException($"Isteklo vreme čekanja ({timeoutSeconds}s) za kompletiranje fajla: {filePath}")
                         'MsgBox("Greška pri fiskalizaciji!", MsgBoxStyle.Critical, "Greška")
                     End Try
                 End Using
