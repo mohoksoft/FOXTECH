@@ -777,16 +777,18 @@ Public Class winFiskalizacija
 
         Cursor = Cursors.Wait
         If Await SnimiPFR() = "OK" Then
+            Fiskalizacija = False
+            Parametri.Refundacija = False
+
+            Displej.BrisiDisplej()
+
+            Close()
+        Else
+            File.Delete(LokacijaSufOutFajla)
+            MsgBox("Greška u fiskalizaciji!", MsgBoxStyle.Exclamation)
 
         End If
         Cursor = Cursors.Arrow
-
-        Fiskalizacija = False
-        Parametri.Refundacija = False
-
-        Displej.BrisiDisplej()
-
-        Close()
 
     End Sub
     Private Sub CmdOdustajanje_Click(sender As Object, e As RoutedEventArgs)

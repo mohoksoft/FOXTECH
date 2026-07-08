@@ -4,6 +4,7 @@ Imports System.Threading
 Public Module SufFajl
     Public Async Function DajPodatkeIzFajlaAsync(Fajl As String) As Task(Of Suf)
         Dim sf As New Suf
+        Dim fileContent As String = ""
         Dim _cancellationTokenSource As New CancellationTokenSource
         Dim _watcherTask As Task(Of String)
 
@@ -11,17 +12,23 @@ Public Module SufFajl
         '    sf.Status = "Error: Fajl ne postoji"
         '    Return sf
         'End If
+        Try
+            'timeout 3 sekunde
+            _watcherTask = Task.Run(Function()
+                                        Return FileWatcherReader.WaitForCompleteFileAsync(Fajl, SufTimOut).GetAwaiter().GetResult()
+                                    End Function, _cancellationTokenSource.Token)
 
-        'timeout 3 sekunde
-        _watcherTask = Task.Run(Function()
-                                    Return FileWatcherReader.WaitForCompleteFileAsync(Fajl, SufTimOut).GetAwaiter().GetResult()
-                                End Function, _cancellationTokenSource.Token)
+            fileContent = Await _watcherTask
 
-        Dim fileContent = Await _watcherTask
-        If fileContent Is Nothing Then
+            If fileContent Is Nothing Then
+                sf.Status = "Error: Fajl nije kompletan ili nije pronadjen"
+                Return sf
+            End If
+        Catch ex As TimeoutException
             sf.Status = "Error: Fajl nije kompletan ili nije pronadjen"
             Return sf
-        End If
+        End Try
+
 
         Dim linesList As List(Of String) = fileContent.Split(New String() {Environment.NewLine}, StringSplitOptions.None).ToList()
 
