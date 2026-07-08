@@ -2434,6 +2434,14 @@ Module APIFunkcije
             cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
             cmd.ExecuteNonQuery()
 
+            Dim vp As New Suf With {
+                .Prodavnica = prodavnica,
+                .Kasa = kasa,
+                .Broj = broj,
+                .Refundacija = True
+            }
+            Application.ApiSender.Enqueue(vp)
+
         Catch e As SqlException
             lp.Status = "Error"
             lp.Message = e.Message

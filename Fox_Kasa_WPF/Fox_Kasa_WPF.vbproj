@@ -215,6 +215,7 @@
     <Compile Include="utils\Lista.vb" />
     <Compile Include="utils\POSDisplay.vb" />
     <Compile Include="utils\PrinterDrawingHelper.vb" />
+    <Compile Include="utils\RazniApdejti.vb" />
     <Compile Include="utils\TasterZaFront.vb" />
     <Compile Include="utils\TranslatedWords.vb" />
     <Compile Include="winFiskalizacija.xaml.vb">
