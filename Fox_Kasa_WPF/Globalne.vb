@@ -39,6 +39,7 @@ Module Globalne
 
     Public AnyDeskPath As String
     Public LokacijaSufOutFajla As String
+    Public LokacijaSufInFajla As String
 
     Public Cena1Din As Boolean
     Public Vaucer As Boolean

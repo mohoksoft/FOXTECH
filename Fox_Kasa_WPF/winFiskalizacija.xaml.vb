@@ -784,7 +784,7 @@ Public Class winFiskalizacija
 
             Close()
         Else
-            File.Delete(LokacijaSufOutFajla)
+            File.Delete(LokacijaSufInFajla)
             MsgBox("Greška u fiskalizaciji!", MsgBoxStyle.Exclamation)
 
         End If

@@ -99,10 +99,11 @@ Class MainWindow
 
         AnyDeskPath = GetSetting(My.Application.Info.Title, "Settings", "AnyDeskPath", "C:\Program Files (x86)\AnyDesk\AnyDesk.exe")
         LokacijaSufOutFajla = GetSetting(My.Application.Info.Title, "Settings", "LokacijaSufOutFajla", "C:\Fis4InMid\Transfer\suf.out")
+        LokacijaSufInFajla = GetSetting(My.Application.Info.Title, "Settings", "LokacijaSufInFajla", "C:\Fis4InMid\Transfer\suf.in")
 
         Cena1Din = GetSetting(My.Application.Info.Title, "Settings", "Cena1Din", False)
         Vaucer = GetSetting(My.Application.Info.Title, "Settings", "Vaucer", False)
-        SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 3)
+        SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 5)
 
         If POSUredjajPrikljucen Then
             CmdKrajDanaPOS.Visibility = Visibility.Visible
@@ -155,6 +156,7 @@ Class MainWindow
 
         SaveSetting(My.Application.Info.Title, "Settings", "AnyDeskPath", AnyDeskPath)
         SaveSetting(My.Application.Info.Title, "Settings", "LokacijaSufOutFajla", LokacijaSufOutFajla)
+        SaveSetting(My.Application.Info.Title, "Settings", "LokacijaSufInFajla", LokacijaSufInFajla)
 
         SaveSetting(My.Application.Info.Title, "Settings", "Cena1Din", Cena1Din)
         SaveSetting(My.Application.Info.Title, "Settings", "Vaucer", Vaucer)
