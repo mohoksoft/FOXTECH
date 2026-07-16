@@ -67,19 +67,24 @@ try
 	{
 		new ColumnDefinition
 		{
-			Name = "EmailZaPromet",
+			Name = "EmailZaKnjigovodju",
 			DataType = "NVARCHAR(150)"
-		},
-		new ColumnDefinition
-		{
-			Name = "TerminZaPromet",
-			DataType = "TIME",
-			IsNullable = true,
-			DefaultValue = null
 		}
 	};
 
 	dbtool.DaLiKolonePostoje("dbo", "SetovanjaZaProdavnicu", kolone);
+
+	var kolone2 = new List<ColumnDefinition>
+	{
+		new ColumnDefinition
+		{
+			Name = "Refundacija",
+			DataType = "BIT",
+			DefaultValue = "0"
+		}
+	};
+
+	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacunPFR", kolone2);
 
 	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicu();
 

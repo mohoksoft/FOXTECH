@@ -14,6 +14,7 @@
 		public string? NazivBaze { get; set; }
 		public string? EMailZaPromet { get; set; }
 		public string? TerminZaPromet { get; set; }
+		public string? EMailZaKnjigovodju { get; set; }
 	}
 
 	public class Kasa

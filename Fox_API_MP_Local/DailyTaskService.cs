@@ -2,6 +2,7 @@
 using Fox_API_MP_Local.Responses;
 using Fox_API_MP_Local.Utils;
 using Newtonsoft.Json;
+using System.Globalization;
 
 
 namespace Fox_API_MP_Local
@@ -109,7 +110,7 @@ namespace Fox_API_MP_Local
 					if (resp.Status == "OK")
 					{
 						_logger.LogInformation("Fiskalni račun snimljen: {Id}", item.Broj);
-						dbtool.SetujBekapFracun(item.Broj,item.Kasa);
+						dbtool.SetujBekapFracun(item.Broj, item.Kasa);
 					}
 					else
 					{
@@ -159,16 +160,20 @@ namespace Fox_API_MP_Local
 
 				foreach (var item in vps)
 				{
+					string datumVreme = item.Datum!;
+					datumVreme = Convert.ToDateTime(datumVreme).ToString("yyyy-MM-dd");
 					Response resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze + "/" + item.Prodavnica + "/" + item.Kasa
-							+ "/" + item.Broj + "/" + item.VrstaPlacanja + "/" + item.Iznos).Result;
+							+ "/" + item.Broj + "/" + item.VrstaPlacanja + "/" + item.Iznos + "/" + datumVreme).Result;
 					if (resp.Status == "OK")
 					{
 						_logger.LogInformation("Vrsta placanja za racun snimljena: {Id}", item.Broj);
-						dbtool.SetujBekapVrstaPlacanja(item.Prodavnica, item.Broj);
+						dbtool.SetujBekapVrstaPlacanja(item.Prodavnica, item.Broj,item.Kasa,item.VrstaPlacanja);
+						LoggerFile.Log("Vrsta placanja za racun snimljena: " + item.Broj);
 					}
 					else
 					{
 						_logger.LogError("Greška pri snimanju : {Message}", resp.Message);
+						LoggerFile.Log("Greška pri snimanju VP : " + resp.Message);
 					}
 				}
 
@@ -190,7 +195,7 @@ namespace Fox_API_MP_Local
 
 				LoggerFile.Log("Termin mail DailyTask");
 
-				if ((string.IsNullOrEmpty(Globals.setZaProdavnicu.TerminZaPromet) == false) && (string.IsNullOrEmpty(Globals.setZaProdavnicu.EMailZaPromet) == false))
+				if (string.IsNullOrEmpty(Globals.setZaProdavnicu.TerminZaPromet) == false)
 				{
 					TimeSpan termin = new TimeSpan();
 					if (DateTime.TryParse(Globals.setZaProdavnicu.TerminZaPromet, out DateTime dt))
@@ -210,7 +215,11 @@ namespace Fox_API_MP_Local
 						Globals._lastExecutionDate = now;
 						string datum = DateTime.Now.ToString("yyyy-MM-dd");
 
-						List <Promet> dnevniPromet = dbtool.DnevniPromet(Globals.setZaProdavnicu.Prodavnica, datum);
+						List<Promet> dnevniPromet = dbtool.DnevniPromet(Globals.setZaProdavnicu.Prodavnica, datum);
+
+						List<PrometZaKnjigovodju> knjigoPromet = dbtool.DnevniPrometZaKnjigovodju(datum);
+						ExcelFile ef = new ExcelFile();
+						byte[] excelByte = ef.KreirajExcel(knjigoPromet);
 
 						string bodi = Globals.DajPrometHtml(dnevniPromet, datum);
 						using (var scope = _scopeFactory.CreateScope())
@@ -218,8 +227,15 @@ namespace Fox_API_MP_Local
 							var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
 
 							await emailService.SendAsync(Globals.setZaProdavnicu.EMailZaPromet!, "Dnevni promet", bodi);
-							_logger.LogInformation("Mail sended at: {time}", DateTimeOffset.Now);
-							LoggerFile.Log("--------------  Termin mail poslat u " + now.TimeOfDay.ToString());
+							_logger.LogInformation("Mail promet sended at: {time}", DateTimeOffset.Now);
+							LoggerFile.Log("--------------  Termin promet mail poslat u " + now.TimeOfDay.ToString());
+
+							if (string.IsNullOrEmpty(Globals.setZaProdavnicu.EMailZaKnjigovodju) == false)
+							{
+								await emailService.SendPromet(Globals.setZaProdavnicu.EMailZaKnjigovodju!, "Promet za knjigovođu", excelByte);
+								_logger.LogInformation("Mail knjigopromet sended at: {time}", DateTimeOffset.Now);
+								LoggerFile.Log("--------------  Termin promet za knjigovodju mail poslat u " + now.TimeOfDay.ToString());
+							}
 						}
 
 					}
@@ -234,8 +250,6 @@ namespace Fox_API_MP_Local
 
 			}
 		}
-
-		
 
 	}
 }

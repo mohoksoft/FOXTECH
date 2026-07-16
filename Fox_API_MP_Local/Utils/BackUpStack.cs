@@ -30,14 +30,11 @@ namespace Fox_API_MP_Local.Utils
 
 	public class FRVrstaPlacanja
 	{
-		public bool BackUpOK { get; set; }
-		public int RobnaKuca { get; set; }
 		public int Prodavnica { get; set; }
 		public int Kasa { get; set; }
-		public string? PFR { get; set; }
 		public int Broj { get; set; }
 		public int VrstaPlacanja { get; set; }
 		public double Iznos { get; set; }
-		public DateTime? DatumVreme { get; set; }
+		public string? Datum { get; set; }
 	}
 }

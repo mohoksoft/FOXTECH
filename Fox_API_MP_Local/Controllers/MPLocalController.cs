@@ -1,12 +1,19 @@
-﻿using Fox_API_MP_Local.AutoUpdate;
+﻿using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.VariantTypes;
+using FluentFTP;
+using Fox_API_MP_Local.AutoUpdate;
 using Fox_API_MP_Local.Models;
 using Fox_API_MP_Local.Responses;
 using Fox_API_MP_Local.Utils;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using MimeKit;
 using Newtonsoft.Json;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 
@@ -18,6 +25,7 @@ namespace Fox_API_MP_Local.Controllers
 	{
 		private readonly IWebHostEnvironment? _env;
 		private readonly IEmailService _email;
+		private readonly IServiceScopeFactory _scopeFactory;
 		private readonly ILogger<MPLocalController>? _logger;
 		private const string UpdateFolder = "updates";
 		private readonly IFileLogger _filelogger;
@@ -25,11 +33,12 @@ namespace Fox_API_MP_Local.Controllers
 
 		private readonly SocketManagerN2 _webSocketManager;
 
-		public MPLocalController(SocketManagerN2 webSocketManager, IFileLogger filelogger, IEmailService email)
+		public MPLocalController(SocketManagerN2 webSocketManager, IFileLogger filelogger, IEmailService email, IServiceScopeFactory scopeFactory)
 		{
 			_webSocketManager = webSocketManager;
 			_filelogger = filelogger;
 			_email = email;
+			_scopeFactory = scopeFactory;
 		}
 
 		[HttpGet("autocheck")]
@@ -495,27 +504,76 @@ namespace Fox_API_MP_Local.Controllers
 			return resp;
 		}
 
-		[HttpGet]
-		[Route("snimivrstuplacanja/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}/{datum}")]
-		public Response SnimiVrstuPlacanja(int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos, string datum)
+		[HttpPost]
+		[Route("snimivrstuplacanja")]
+		public async Task<Response> SnimiVrstuPlacanjaAsync([FromBody] FRVrstaPlacanja model)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = await dbtool.SnimiFRVrstuPlacanjaAsync(model);
+
+			if (resp.Status == "OK")
+			{
+				APIFun _apiFun = new APIFun();
+
+				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
+				if (resp.Status == "OK")
+				{
+					dbtool.SetujBekapVrstaPlacanja(model.Prodavnica, model.Broj,model.Kasa,model.VrstaPlacanja);
+				}
+			}
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("snimivrstuplacanja/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}/{datum}")]
+		public Response SnimiVP(int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos, string datum)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			datum = Globals.ParseDatumString(datum);
 			Response resp = dbtool.SnimiVrstuPlacanja(sifraprodavnice, kasa, broj, vrstaplacanja, iznos, datum);
 
 			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
 
-				datum = Convert.ToDateTime(datum).ToString("yyyy-MM-dd");
-
 				resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze + "/" + sifraprodavnice + "/" + kasa
 							+ "/" + broj + "/" + vrstaplacanja + "/" + iznos + "/" + datum).Result;
 				if (resp.Status == "OK")
 				{
-					dbtool.SetujBekapVrstaPlacanja(sifraprodavnice, broj);
+					dbtool.SetujBekapVrstaPlacanja(sifraprodavnice, broj, kasa, vrstaplacanja);
 				}
 			}
 
+			return resp;
+		}
+
+		[HttpPost]
+		[Route("snimipfrbroj")]
+		public async Task<Response> SnimiPFRBroj([FromBody] Suf model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = await dbtool.SnimiPFRFiskalnogAsync(model);
+
+			if (resp.Status == "OK")
+			{
+				APIFun _apiFun = new APIFun();
+
+				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimipfrbroj/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
+				if (resp.Status == "OK")
+				{
+					dbtool.SetujBekapPFR(model.Prodavnica, model.Kasa, model.Broj);
+					await _filelogger.LogAsync("PFR bekapovan: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+				}
+				else
+				{
+					await _filelogger.LogAsync("Greska pri slanju PFR na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+				}
+			}
+			else
+			{
+				await _filelogger.LogAsync("PFR baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+			}
 
 			return resp;
 		}
@@ -1096,11 +1154,40 @@ namespace Fox_API_MP_Local.Controllers
 			return resp;
 		}
 
+		[HttpGet]
+		[Route("saljiprometknjigovodstvo/{prodavnica}/{datum}/{email}")]
+		public async Task<Response> SaljiPrometKnjigovodstvoAsync(int prodavnica, string datum, string email)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = new Response();
+			try
+			{
+				List<PrometZaKnjigovodju> knjigoPromet = dbtool.DnevniPrometZaKnjigovodju(datum);
+				ExcelFile ef = new ExcelFile();
+				byte[] excelByte = ef.KreirajExcel(knjigoPromet);
+
+				using (var scope = _scopeFactory.CreateScope())
+				{
+					var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+
+					await emailService.SendPromet(email!, $"Promet za knjigovođu {datum}", excelByte);
+					LoggerFile.Log("--------------  Termin promet za knjigovodju mail poslat u " + DateTime.Now.TimeOfDay.ToString());
+				}
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+			}
+
+			return resp;
+		}
+
 		[HttpPost("send")]
 		public IActionResult SendMail()
 		{
 			_email.SendAsync(
-				"bikeshop.tg@gmail.com",
+				"razvojmohok@gmail.com",
 				"API local obaveštenje",
 				@"<html>
 					<body style='font-family: Arial'>
@@ -1116,20 +1203,20 @@ namespace Fox_API_MP_Local.Controllers
 							Otvori aplikaciju
 						</a>
 					</body>
-				</html>"
+				</html>", "C:\\Users\\nkaba\\AppData\\Local\\Temp\\Promet_20260711_182407.txt"
 			);
 
 			return Ok("Mail poslat");
 		}
 
 		[HttpGet]
-		[Route("setterminzaslanje/{termin}/{mail}")]
-		public Response CheckForUpdates(string termin,string mail)
+		[Route("setterminzaslanje/{termin}/{mail}/{emailzaknjigovodju}")]
+		public Response CheckForUpdates(string termin,string mail,string emailzaknjigovodju)
 		{
 			Response resp = new Response();
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
-			resp = dbtool.SetujTerminZaPromet(termin,mail);
+			resp = dbtool.SetujTerminZaPromet(termin,mail, emailzaknjigovodju);
 
 			return resp;
 		}
@@ -1166,6 +1253,24 @@ namespace Fox_API_MP_Local.Controllers
 
 			return resp;
 		}
+
+		[HttpGet]
+		[Route("dajexcelzaknjigovodju/{datum}")]
+		public IActionResult Export(string datum)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			List<PrometZaKnjigovodju> lista = dbtool.DnevniPrometZaKnjigovodju(datum);
+
+			List<PrometZaKnjigovodju> knjigoPromet = dbtool.DnevniPrometZaKnjigovodju(datum);
+			ExcelFile ef = new ExcelFile();
+			byte[] fajl = ef.KreirajExcel(knjigoPromet);
+
+			// Replace the following line in the Export method:
+			// return File(fajl);
+
+			// With the following, specifying content type and file name:
+			return File(fajl, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Promet_{datum}.xlsx");
+		}
 	}
 	public class UpdateVersionInfo
 	{
@@ -1190,5 +1295,15 @@ namespace Fox_API_MP_Local.Controllers
 		public DateTime PublishedDate { get; set; }
 		public long FileSize { get; set; }
 		public string? Checksum { get; set; }
+	}
+
+	public class EmailRequest
+	{
+		public string ToEmail { get; set; } = string.Empty;
+		//public string Subject { get; set; } = string.Empty;
+		public string Body { get; set; } = string.Empty;
+
+		// Supports single or multiple file uploads
+		public List<IFormFile>? Attachments { get; set; }
 	}
 }

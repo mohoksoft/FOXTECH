@@ -1,13 +1,17 @@
 ﻿
+using DocumentFormat.OpenXml.Drawing.Charts;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Fox_API_MP_Local.Models;
 using Fox_API_MP_Local.Responses;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using System;
 using System.Data;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
 namespace Fox_API_MP_Local.Utils
 {
@@ -129,7 +133,7 @@ namespace Fox_API_MP_Local.Utils
 				cmd.ExecuteNonQuery();
 
 				cmd = new SqlCommand("INSERT INTO SetovanjaZaProdavnicu VALUES(@Prodavnica,@NazivProdavnice,@Vlasnik,@NazivVlasnika,"
-					+ "@IPAdresaWEBServera,@Mesto,@Adresa,@PIB,@MaticniBroj)", connection);
+					+ "@IPAdresaWEBServera,@Mesto,@Adresa,@PIB,@MaticniBroj,@NazivBaze,@EMailZaPromet,@TerminZaPromet,@EMailZaKnjigovodju)", connection);
 
 				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sets.Prodavnica;
 				cmd.Parameters.Add("@NazivProdavnice", SqlDbType.NVarChar).Value = sets.NazivProdavnice;
@@ -140,6 +144,10 @@ namespace Fox_API_MP_Local.Utils
 				cmd.Parameters.Add("@Adresa", SqlDbType.NVarChar).Value = sets.Adresa;
 				cmd.Parameters.Add("@PIB", SqlDbType.NVarChar).Value = sets.Pib;
 				cmd.Parameters.Add("@MaticniBroj", SqlDbType.NVarChar).Value = sets.MaticniBroj;
+				cmd.Parameters.Add("@NazivBaze", SqlDbType.NVarChar).Value = sets.NazivBaze;
+				cmd.Parameters.Add("@EMailZaPromet", SqlDbType.NVarChar).Value = sets.EMailZaPromet;
+				cmd.Parameters.Add("@TerminZaPromet", SqlDbType.NVarChar).Value = sets.TerminZaPromet;
+				cmd.Parameters.Add("@EMailZaKnjigovodju", SqlDbType.NVarChar).Value = sets.EMailZaKnjigovodju;
 
 				cmd.ExecuteNonQuery();
 			}
@@ -180,6 +188,7 @@ namespace Fox_API_MP_Local.Utils
 							resp.NazivBaze = reader["NazivBaze"].ToString();
 							resp.EMailZaPromet = reader["EmailZaPromet"].ToString();
 							resp.TerminZaPromet = reader["TerminZaPromet"].ToString();
+							resp.EMailZaKnjigovodju = reader["EmailZaKnjigovodju"].ToString();
 						}
 					}
 				}
@@ -585,11 +594,14 @@ namespace Fox_API_MP_Local.Utils
 		public List<PrometPeriod> DajPrometZaPeriod(int prodavnica, string datumod, string datumdo)
 		{
 			List<PrometPeriod> resp = new List<PrometPeriod>();
-
+			SqlCommand command;
 			try
 			{
 				connection.Open();
-				using (SqlCommand command = new SqlCommand("SELECT * FROM dbo.PregledPrometaUPeriodu('" + datumod + "','" + datumdo + "')", connection))
+				using (command = new SqlCommand("SELECT * FROM dbo.PregledPrometaUPeriodu(@od,@do)", connection))
+					command.Parameters.AddWithValue("@od", datumod);
+					command.Parameters.AddWithValue("@do", datumdo);
+
 				{
 					using (SqlDataReader reader = command.ExecuteReader())
 					{
@@ -1210,6 +1222,150 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
+		public async Task<Response> SnimiPFRFiskalnogAsync(Suf sufPFR)
+		{
+			var resp = new Response
+			{
+				Status = "OK",
+				Message = "Vrsta placanja snimljena"
+			};
+
+			await connection.OpenAsync();
+
+			await using var transaction = await connection.BeginTransactionAsync();
+
+			try
+			{
+				var mergeSql = @"
+MERGE FiskalniRacunPFR AS target
+USING (VALUES (
+    @Prodavnica, @Kasa, @Broj, @Field,@Ferror, @InvoiceNumber, @sdcDateTime, @invoiceCounter, @verificationUrl, @Status,
+    @Iznos,@Bekap, @Refundacija
+)) AS source (
+    Prodavnica, Kasa, Broj, Field,error, InvoiceNumber, sdcDateTime, invoiceCounter, verificationUrl, Status,
+    Iznos,Bekap, Refundacija
+)
+ON target.Prodavnica = source.Prodavnica
+AND target.Kasa = source.Kasa
+AND target.Broj = source.Broj
+
+WHEN MATCHED THEN
+    UPDATE SET
+        Refundacija = source.Refundacija
+
+WHEN NOT MATCHED THEN
+    INSERT (
+        Prodavnica, Kasa, Broj, Field, error, InvoiceNumber, sdcDateTime, invoiceCounter, verificationUrl, Status,
+        Iznos, Bekap,Refundacija
+    )
+    VALUES (
+        source.Prodavnica, source.Kasa, source.Broj, source.field, source.error, source.InvoiceNumber, source.sdcDateTime, source.invoiceCounter, source.verificationUrl, source.Status,
+        source.Iznos, 0,0
+    );";
+
+				await using (var cmd = new SqlCommand(mergeSql, connection, (SqlTransaction)transaction))
+				{
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa;
+					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj;
+					cmd.Parameters.Add("@Field", SqlDbType.NVarChar).Value = sufPFR.@field ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@Ferror", SqlDbType.NVarChar).Value = sufPFR.ferror ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@InvoiceNumber", SqlDbType.NVarChar).Value = sufPFR.InvoiceNumber ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@sdcDateTime", SqlDbType.NVarChar).Value = sufPFR.sdcDateTime ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@invoiceCounter", SqlDbType.NVarChar).Value = sufPFR.invoiceCounter ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@verificationUrl", SqlDbType.NVarChar).Value = sufPFR.verificationUrl ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@Status", SqlDbType.NVarChar).Value = sufPFR.Status ?? (object)DBNull.Value;
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = sufPFR.Iznos;
+					cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = false;
+					cmd.Parameters.Add("@Refundacija", SqlDbType.Bit).Value = sufPFR.Refundacija;
+
+					await cmd.ExecuteNonQueryAsync();
+				}
+
+				await transaction.CommitAsync();
+			}
+			catch (Exception ex)
+			{
+				await transaction.RollbackAsync();
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+			}
+			finally
+			{
+				await connection.CloseAsync();
+			}
+
+			return resp;
+		}
+
+		//public async Task<Response> SnimiPFRFiskalnogAsync(Suf sufPFR)
+		//{
+		//	var lp = new Response();
+		//	lp.Status = "OK";
+		//	lp.Message = "PFR broj snimljen!";
+
+		//	try
+		//	{
+		//		await connection.OpenAsync();
+		//		var cmd = new SqlCommand(@"INSERT INTO FiskalniRacunPFR VALUES(@Prodavnica,@Kasa,@Broj,@Field,@Ferror,@InvoiceNumber,@sdcDateTime,
+		//                              @invoiceCounter,@verificationUrl,@Status,@Iznos,@BackUp)", connection);
+		//		cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica;
+		//		cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa;
+		//		cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj;
+		//		cmd.Parameters.Add("@Field", SqlDbType.NVarChar).Value = sufPFR.@field;
+		//		cmd.Parameters.Add("@Ferror", SqlDbType.NVarChar).Value = sufPFR.ferror;
+		//		cmd.Parameters.Add("@InvoiceNumber", SqlDbType.NVarChar).Value = sufPFR.InvoiceNumber;
+		//		cmd.Parameters.Add("@sdcDateTime", SqlDbType.NVarChar).Value = sufPFR.sdcDateTime;
+		//		cmd.Parameters.Add("@invoiceCounter", SqlDbType.NVarChar).Value = sufPFR.invoiceCounter;
+		//		cmd.Parameters.Add("@verificationUrl", SqlDbType.NVarChar).Value = sufPFR.verificationUrl;
+		//		cmd.Parameters.Add("@Status", SqlDbType.NVarChar).Value = sufPFR.Status;
+		//		cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = sufPFR.Iznos;
+		//		cmd.Parameters.Add("@BackUp", SqlDbType.Bit).Value = false;
+
+		//		cmd.ExecuteNonQuery();
+
+		//	}
+		//	catch (Exception ex)
+		//	{
+		//		lp.Status = "Error";
+		//		lp.Message = ex.Message;
+		//	}
+		//	finally
+		//	{
+		//		await connection.CloseAsync();
+		//	}
+
+		//	return lp;
+		//}
+
+		public async Task<Response> AzurirajPFRFiskalnogAsync(Suf sufPFR)
+		{
+			var lp = new Response();
+			lp.Status = "OK";
+			lp.Message = "PFR broj ažuriran!";
+			try
+			{
+				await connection.OpenAsync();
+				var cmd = new SqlCommand(@"UPDATE FiskalniRacunPFR SET Refundacija = 1 WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj)", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica;
+				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa;
+				cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj;
+
+				cmd.ExecuteNonQuery();
+
+			}
+			catch (Exception ex)
+			{
+				lp.Status = "Error";
+				lp.Message = ex.Message;
+			}
+			finally
+			{
+				await connection.CloseAsync();
+			}
+
+			return lp;
+		}
 
 		public Response SnimiFiskalniRacun(FiskalniRacun zaglavlje)
 		{
@@ -1333,7 +1489,7 @@ namespace Fox_API_MP_Local.Utils
 					cmd.Parameters.AddWithValue("@Prodavnica", zaglavlje.Prodavnica);
 					cmd.Parameters.AddWithValue("@Kasa", zaglavlje.Kasa);
 					cmd.Parameters.AddWithValue("@Broj", zaglavlje.Broj);
-					cmd.Parameters.AddWithValue("@Datum", ParseDatum(zaglavlje.Datum!));
+					cmd.Parameters.AddWithValue("@Datum", Globals.ParseDatumString(zaglavlje.Datum!));
 					cmd.Parameters.AddWithValue("@VrstaRacuna", zaglavlje.VrstaRacuna);
 					cmd.Parameters.AddWithValue("@Transakcija", zaglavlje.Transakcija);
 					cmd.Parameters.AddWithValue("@ReferentniDokument", zaglavlje.ReferentniDokument ?? (object)DBNull.Value);
@@ -1342,7 +1498,7 @@ namespace Fox_API_MP_Local.Utils
 					cmd.Parameters.AddWithValue("@Identifikacija", zaglavlje.Identifikacija ?? (object)DBNull.Value);
 					cmd.Parameters.AddWithValue("@VremeFiskalizacije", zaglavlje.VremeFiskalizacije);
 					cmd.Parameters.AddWithValue("@Fiskalizovano", zaglavlje.Fiskalizovano);
-					cmd.Parameters.AddWithValue("@Bekap", zaglavlje.Bekap);
+					cmd.Parameters.AddWithValue("@Bekap", false);
 
 					await cmd.ExecuteNonQueryAsync();
 				}
@@ -1364,32 +1520,131 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
-		public DateTime ParseDatum(string input)
+		public Response SnimiVrstuPlacanja(FRVrstaPlacanja vp)
 		{
-			string[] formats =
+			Response resp = new Response();
+
+			resp.Status = "OK";
+			resp.Message = "Vrsta placanja snimljena";
+
+			try
 			{
-				"dd.MM.yyyy",
-				"dd.MM.yyyy.",
-				"d.M.yy",
-				"d.M.yy.",
-				"MM.dd.yyyy",
-				"M.d.yy",
-				"yyyy-MM-dd",
-				"dd-MM-yyyy",
-				"dd/MM/yyyy",
-				"d/M/yy",
-				"MM/dd/yyyy",
-				"M/d/yy",
-				"dd-MMM-yyyy",
-				"dd-MMM-yyyy.",
+				SqlDataReader reader;
+
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("SELECT * FROM FiskalniRacunVrstePlacanja WHERE Prodavnica = " + vp.Prodavnica
+					+ " AND Kasa = " + vp.Kasa + " AND Broj = " + vp.Broj + " AND VrstaPlacanja = " + vp.VrstaPlacanja, connection);
+				reader = cmd.ExecuteReader();
+
+				if (reader.HasRows)
+				{
+					cmd = new SqlCommand("UPDATE FidkalniRacunVrstePlacanja SET Iznos = @Iznos WHERE Prodavnica = " + vp.Prodavnica +
+						" AND Kasa = " + vp.Kasa + " AND Broj = " + vp.Broj + " AND VrstaPlacanja = " + vp.VrstaPlacanja, connection);
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = vp.Iznos;
+					cmd.ExecuteNonQuery();
+				}
+				else
+				{
+					cmd = new SqlCommand("INSERT INTO FiskalniRacunVrstePlacanja VALUES(@Prodavnica,@Kasa,@Broj,@VrstaPlacanja,@Iznos,@Datum,@Bekap)", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = vp.Prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = vp.Kasa;
+					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = vp.Broj;
+					cmd.Parameters.Add("@VrstaPlacanja", SqlDbType.Int).Value = vp.VrstaPlacanja;
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = vp.Iznos;
+					cmd.Parameters.Add("@Datum", SqlDbType.Date).Value = vp.Datum;
+					cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = false;
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+				LoggerFile.Log("Snimanje vrste placanja greska: " + e.Message);
+			}
+			catch (Exception e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+				LoggerFile.Log("Snimanje vrste placanja greska: " + e.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public async Task<Response> SnimiFRVrstuPlacanjaAsync(FRVrstaPlacanja vrstaPlacanja)
+		{
+			var resp = new Response
+			{
+				Status = "OK",
+				Message = "Vrsta placanja snimljena"
 			};
 
-			if (DateTime.TryParseExact(input, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+			await connection.OpenAsync();
+
+			await using var transaction = await connection.BeginTransactionAsync();
+
+			try
 			{
-				return result.Date;
+				var mergeSql = @"
+MERGE FiskalniRacunVrstePlacanja AS target
+USING (VALUES (
+    @Prodavnica, @Kasa, @Broj, @VrstaPlacanja,
+    @Iznos, @Datum
+)) AS source (
+    Prodavnica, Kasa, Broj, VrstaPlacanja,
+    Iznos, Datum
+)
+ON target.Prodavnica = source.Prodavnica
+AND target.Kasa = source.Kasa
+AND target.Broj = source.Broj
+AND target.VrstaPlacanja = source.VrstaPlacanja
+
+WHEN MATCHED THEN
+    UPDATE SET
+        Iznos = source.Iznos,
+        Datum = source.Datum
+
+WHEN NOT MATCHED THEN
+    INSERT (
+        Prodavnica, Kasa, Broj, VrstaPlacanja,
+        Iznos, Datum, Bekap
+    )
+    VALUES (
+        source.Prodavnica, source.Kasa, source.Broj, source.VrstaPlacanja,
+        source.Iznos, source.Datum, 0
+    );";
+
+				await using (var cmd = new SqlCommand(mergeSql, connection, (SqlTransaction)transaction))
+				{
+					cmd.Parameters.AddWithValue("@Prodavnica", vrstaPlacanja.Prodavnica);
+					cmd.Parameters.AddWithValue("@Kasa", vrstaPlacanja.Kasa);
+					cmd.Parameters.AddWithValue("@Broj", vrstaPlacanja.Broj);
+					cmd.Parameters.AddWithValue("@VrstaPlacanja", vrstaPlacanja.VrstaPlacanja);
+					cmd.Parameters.AddWithValue("@Iznos", vrstaPlacanja.Iznos);
+					cmd.Parameters.AddWithValue("@Datum", Globals.ParseDatumString(vrstaPlacanja.Datum!));
+
+					await cmd.ExecuteNonQueryAsync();
+				}
+
+				await transaction.CommitAsync();
+			}
+			catch (Exception ex)
+			{
+				await transaction.RollbackAsync();
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+			}
+			finally
+			{
+				await connection.CloseAsync();
 			}
 
-			throw new Exception($"Neispravan format datuma: {input}");
+			return resp;
 		}
 
 
@@ -1412,26 +1667,35 @@ namespace Fox_API_MP_Local.Utils
 
 				if (reader.HasRows)
 				{
-					cmd = new SqlCommand("DELETE FROM FiskalniRacunVrstePlacanja WHERE Prodavnica = " + prodavnica
-					+ " AND Kasa = " + kasa + " AND Broj = " + broj + " AND VrstaPlacanja = " + vrstaplacanja, connection);
+					cmd = new SqlCommand("UPDATE FidkalniRacunVrstePlacanja SET Iznos = @Iznos WHERE Prodavnica = " + prodavnica + 
+						" AND Kasa = " + kasa + " AND Broj = " + broj + " AND VrstaPlacanja = " + vrstaplacanja);
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = iznos;
 					cmd.ExecuteNonQuery();
 				}
-
-				cmd = new SqlCommand("INSERT INTO FiskalniRacunVrstePlacanja VALUES(@Prodavnica,@Kasa,@Broj,@VrstaPlacanja,@Iznos,@Datum,@Bekap)", connection);
-				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
-				cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj;
-				cmd.Parameters.Add("@VrstaPlacanja", SqlDbType.Int).Value = vrstaplacanja;
-				cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = iznos;
-				cmd.Parameters.Add("@Datum", SqlDbType.DateTime).Value = Convert.ToDateTime(Convert.ToDateTime(datum).ToString("yyyy-MM-dd"));
-				cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = false;
-				cmd.ExecuteNonQuery();
-
+				else
+				{
+					cmd = new SqlCommand("INSERT INTO FiskalniRacunVrstePlacanja VALUES(@Prodavnica,@Kasa,@Broj,@VrstaPlacanja,@Iznos,@Datum,@Bekap)", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj;
+					cmd.Parameters.Add("@VrstaPlacanja", SqlDbType.Int).Value = vrstaplacanja;
+					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = iznos;
+					cmd.Parameters.Add("@Datum", SqlDbType.Date).Value = Globals.ParseDatumString(datum);
+					cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = false;
+					cmd.ExecuteNonQuery();
+				}
 			}
 			catch (SqlException e)
 			{
 				resp.Status = "Error";
 				resp.Message = e.Message;
+				LoggerFile.Log("Snimanje vrste placanja greska: " + e.Message);
+			}
+			catch (Exception e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+				LoggerFile.Log("Snimanje vrste placanja greska: " + e.Message);
 			}
 			finally
 			{
@@ -1451,7 +1715,7 @@ namespace Fox_API_MP_Local.Utils
 					"SUM(CASE WHEN fr.Fiskalizovano = 0 THEN frs.Iznos ELSE 0 END) AS ZbirNefiskalizovano," +
 					"SUM(frs.Iznos) AS UkupnoNaKasi FROM [FOXTECH_MP].[dbo].[FiskalniRacun] fr " +
 					"JOIN [FOXTECH_MP].[dbo].[FiskalniRacunStavke] frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj " +
-					"WHERE fr.Datum = '" + ParseDatum(datum) + "' AND frs.Brisanje = 0 GROUP BY  " +
+					"WHERE fr.Datum = '" + Globals.ParseDatumString(datum) + "' AND frs.Brisanje = 0 GROUP BY  " +
 					"fr.Prodavnica, fr.Kasa ORDER BY  fr.Prodavnica, fr.Kasa;", connection))
 				{
 					using (SqlDataReader reader = command.ExecuteReader())
@@ -1474,6 +1738,60 @@ namespace Fox_API_MP_Local.Utils
 			catch (Exception ex)
 			{
 				Console.WriteLine($"Error dnevni promet: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<PrometZaKnjigovodju> DnevniPrometZaKnjigovodju(string datum)
+		{
+			List<PrometZaKnjigovodju> resp = new List<PrometZaKnjigovodju>();
+
+			try
+			{
+				connection.Open();
+				//using (SqlCommand command = new SqlCommand("SELECT dbo.FiskalniRacun.Datum, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.SifraArtikla, " +
+				//	"dbo.Lager.BarCod, dbo.FiskalniRacunStavke.NazivArtikla, dbo.FiskalniRacunStavke.Kolicina, " +
+				//	"dbo.FiskalniRacunStavke.ProdajnaCena FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunStavke ON dbo.FiskalniRacun.Prodavnica = " +
+				//	"dbo.FiskalniRacunStavke.Prodavnica AND dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunStavke.Kasa AND dbo.FiskalniRacun.Broj = " +
+				//	"dbo.FiskalniRacunStavke.Broj INNER JOIN dbo.Lager ON dbo.FiskalniRacunStavke.Prodavnica = dbo.Lager.Prodavnica AND " +
+				//	"dbo.FiskalniRacunStavke.SifraArtikla = dbo.Lager.SifraArtikla WHERE(dbo.FiskalniRacun.Datum = '" + Globals.ParseDatumString(datum) + "') AND(dbo.FiskalniRacunStavke.Brisanje = 0) " +
+				//	"ORDER BY dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.NazivArtikla; ", connection))
+				using (SqlCommand command = new SqlCommand("SELECT dbo.FiskalniRacun.Datum, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.SifraArtikla, " +
+					"dbo.Lager.BarCod, dbo.FiskalniRacunStavke.NazivArtikla, SUM(dbo.FiskalniRacunStavke.Kolicina) AS Kolicina, " +
+					"dbo.FiskalniRacunStavke.ProdajnaCena FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunStavke ON dbo.FiskalniRacun.Prodavnica = " +
+					"dbo.FiskalniRacunStavke.Prodavnica AND dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunStavke.Kasa AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunStavke.Broj " +
+					"INNER JOIN dbo.Lager ON dbo.FiskalniRacunStavke.Prodavnica = dbo.Lager.Prodavnica AND dbo.FiskalniRacunStavke.SifraArtikla = dbo.Lager.SifraArtikla " +
+					"WHERE(dbo.FiskalniRacunStavke.Brisanje = 0) AND(dbo.FiskalniRacun.Datum = '" + Globals.ParseDatumString(datum) + "') " +
+					"GROUP BY dbo.FiskalniRacun.Datum, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.SifraArtikla, dbo.Lager.BarCod, dbo.FiskalniRacunStavke.NazivArtikla, " +
+					"dbo.FiskalniRacunStavke.ProdajnaCena ORDER BY dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.NazivArtikla", connection))
+				{
+					using (SqlDataReader reader = command.ExecuteReader())
+					{
+						while (reader.Read())
+						{
+							PrometZaKnjigovodju fr = new PrometZaKnjigovodju
+							{
+								Datum = Convert.ToDateTime(reader["Datum"]),
+								Kasa = Convert.ToInt32(reader["Kasa"]),
+								Sifra = Convert.ToInt32(reader["SifraArtikla"]),
+								BarCod = Convert.ToString(reader["BarCod"]),
+								Naziv = Convert.ToString(reader["NazivArtikla"]),
+								Kolicina = Convert.ToDecimal(reader["Kolicina"]),
+								ProdajnaCena = Convert.ToDecimal(reader["ProdajnaCena"])
+							};
+							resp.Add(fr);
+						}
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error promet za knjigovodju: {ex.Message}");
 			}
 			finally
 			{
@@ -2798,6 +3116,7 @@ namespace Fox_API_MP_Local.Utils
 								Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
 								Kasa = Convert.ToInt32(reader["Kasa"]),
 								Broj = Convert.ToInt32(reader["Broj"]),
+								RBR = Convert.ToInt32(reader["Rbr"]),
 								SifraArtikla = Convert.ToInt32(reader["SifraArtikla"]),
 								NazivArtikla = reader["NazivArtikla"].ToString(),
 								JedinicaMere = reader["JedinicaMere"].ToString(),
@@ -2969,6 +3288,32 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
+		public Response SetujBekapPFR(int prdavnica, int kasa, int broj)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "PFR bekapovan";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("UPDATE FiskalniRacunPFR SET Bekap = 'true' WHERE Prodavnica = " + prdavnica + " AND Kasa = " + kasa + " AND Broj = " + broj, connection);
+				cmd.ExecuteNonQuery();
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
 		public List<Artikal> DajBekapArtikle(int prodavnica)
 		{
 			List<Artikal> resp = new List<Artikal>();
@@ -3067,8 +3412,7 @@ namespace Fox_API_MP_Local.Utils
 					fvp.Broj = Convert.ToInt32(reader["Broj"]);
 					fvp.VrstaPlacanja = Convert.ToInt32(reader["VrstaPlacanja"]);
 					fvp.Iznos = Convert.ToDouble(reader["Iznos"]);
-					fvp.DatumVreme = Convert.ToDateTime(reader["Datum"]);
-					fvp.BackUpOK = Convert.ToBoolean(reader["Bekap"]);
+					fvp.Datum = reader["Datum"].ToString();
 
 					resp.Add(fvp);
 				}
@@ -3084,7 +3428,7 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
-		public Response SetujBekapVrstaPlacanja(int prodavnica, int broj)
+		public Response SetujBekapVrstaPlacanja(int prodavnica, int broj, int kasa,int vrstaplacanja)
 		{
 			Response resp = new Response();
 			resp.Status = "OK";
@@ -3094,7 +3438,8 @@ namespace Fox_API_MP_Local.Utils
 			{
 				connection.Open();
 
-				SqlCommand cmd = new SqlCommand("UPDATE FiskalniRacunVrstePlacanja SET Bekap = 'true' WHERE Broj = " + broj + " AND Prodavnica = " + prodavnica, connection);
+				SqlCommand cmd = new SqlCommand("UPDATE FiskalniRacunVrstePlacanja SET Bekap = 'true' WHERE Broj = " + broj + 
+					" AND Prodavnica = " + prodavnica + " AND Kasa = " + kasa + " AND VrstaPlacanja = " + vrstaplacanja, connection);
 				cmd.ExecuteNonQuery();
 			}
 			catch (SqlException e)
@@ -3687,7 +4032,7 @@ namespace Fox_API_MP_Local.Utils
 			}
 		}
 
-		public Response SetujTerminZaPromet(string termin,string mail)
+		public Response SetujTerminZaPromet(string termin,string mail,string emailzaknjigovodju)
 		{
 			Response resp = new Response();
 			resp.Status = "OK";
@@ -3703,7 +4048,7 @@ namespace Fox_API_MP_Local.Utils
 				}
 				else
 				{
-					cmd = new SqlCommand("UPDATE SetovanjaZaProdavnicu SET TerminZaPromet = @Termin, EmailZaPromet = @Mail", connection);
+					cmd = new SqlCommand("UPDATE SetovanjaZaProdavnicu SET TerminZaPromet = @Termin, EmailZaPromet = @Mail, EMailZaKnjigovodju = @EKnjigo", connection);
 					bool isValidTime = TimeSpan.TryParse(termin, out TimeSpan time);
 					if (isValidTime)
 					{
@@ -3714,6 +4059,7 @@ namespace Fox_API_MP_Local.Utils
 						cmd.Parameters.Add("@Termin", SqlDbType.DateTime).Value = DateTime.Now;
 					}
 					cmd.Parameters.Add("@Mail", SqlDbType.NVarChar).Value = mail;
+					cmd.Parameters.Add("@EKnjigo", SqlDbType.NVarChar).Value = emailzaknjigovodju;
 				}
 
 				cmd.ExecuteNonQuery();
@@ -3856,15 +4202,15 @@ namespace Fox_API_MP_Local.Utils
 			APIFun apiFun = new APIFun();
 			ScriptResponse script = await apiFun.GetScript(Globals.KonekcijaAPI + "/tablescript/tekuci");
 
-			if (string.IsNullOrWhiteSpace(script.Script))
+			if (string.IsNullOrWhiteSpace(script.Script) || script.Name!.Contains("Error"))
 			{
 				resp = "Nema skripta.";
 				return resp;
 			}
 
-			connection.Open();
+			await connection.OpenAsync();
 			IzvrsiSkriptSaGO(script.Script, connection);
-			connection.Close();
+			await connection.CloseAsync();
 
 			resp = "Skript izvršen.";
 			return resp;

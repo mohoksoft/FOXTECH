@@ -64,4 +64,15 @@
 		public decimal ProdajaIznos { get; set; }
         public decimal Stanje { get; set; }
 	}
+
+	public class PrometZaKnjigovodju
+	{
+		public DateTime Datum { get; set; }
+		public int Kasa { get; set; }
+		public int Sifra { get; set; }
+		public string? BarCod { get; set; }
+		public string? Naziv {  get; set; }
+		public decimal Kolicina { get; set; }
+		public decimal ProdajnaCena { get; set; }
+	}
 }
