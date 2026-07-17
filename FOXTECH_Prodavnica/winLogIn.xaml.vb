@@ -16,6 +16,7 @@ Public Class winLogIn
         ValutaZaNalepnicu = GetSetting(My.Application.Info.Title, "Settings", "ValutaZaNalepnicu", "RSD")
         LozinkaPromet = GetSetting(My.Application.Info.Title, "Settings", "LozinkaPromet", "123")
         EMailZaPromet = GetSetting(My.Application.Info.Title, "Settings", "EMailZaPromet", "")
+        EMailZaKnjigovodju = GetSetting(My.Application.Info.Title, "Settings", "EMailZaKnjigovodju", "")
         TerminZaPromet = GetSetting(My.Application.Info.Title, "Settings", "TerminZaPromet", "")
 
         Await CheckForUpdatesAsync()

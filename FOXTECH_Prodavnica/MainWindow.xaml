@@ -177,11 +177,19 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/Fiskalizacija.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Mail promet" x:Name="tbSend" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                        <TextBlock Text="Mail promet" x:Name="tbSend" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="89"/>
                     </StackPanel>
                 </Button>
 
-                <Button x:Name="cmdPopis" Margin="10,465,8,0"  ToolTip="Popis robe u magacinu" Style="{StaticResource RoundedButtonStyle}" 
+                <Button x:Name="cmdSendKnjigo" Margin="10,465,8,0"  ToolTip="Slanje prometa na knjigovodstvo" Style="{StaticResource RoundedButtonStyle}" 
+                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/Fiskalizacija.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Mail knjigo." x:Name="tbSendKnjigo" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdPopis" Margin="10,529,8,0"  ToolTip="Popis robe u magacinu" Style="{StaticResource RoundedButtonStyle}" 
                     Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/Popis.png" Width="32" Height="32" HorizontalAlignment="Left" />
@@ -189,7 +197,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </StackPanel>
                 </Button>
 
-                <Button x:Name="cmdVauceri" Margin="10,518,8,0"  ToolTip="Vaučeri i poklon kartice" Style="{StaticResource RoundedButtonStyle}" 
+                <Button x:Name="cmdVauceri" Margin="10,582,8,0"  ToolTip="Vaučeri i poklon kartice" Style="{StaticResource RoundedButtonStyle}" 
                     Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/Popis.png" Width="32" Height="32" HorizontalAlignment="Left" />
@@ -197,7 +205,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </StackPanel>
                 </Button>
 
-                <Button x:Name="cmdPodesavanja" Margin="10,571,8,0"  ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
+                <Button x:Name="cmdPodesavanja" Margin="10,635,8,0"  ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
                     Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/SETTINGS.png" Width="32" Height="32" HorizontalAlignment="Left" />

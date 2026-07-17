@@ -173,6 +173,26 @@ Class MainWindow
         MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
     End Sub
 
+    Private Async Sub cmdSendKnjigo_Click(sender As Object, e As RoutedEventArgs) Handles cmdSendKnjigo.Click
+        If PrometOdradjen = False Then
+            MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+            Exit Sub
+        End If
+
+        Cursor = Cursors.Wait
+
+        Dim selectedDate As DateTime? = promet.DatDatumOd.SelectedDate
+        Dim r As Response = Await SaljiPrometZaKnjigovodjuMail(PrijavljenaProdavnica, selectedDate, EMailZaKnjigovodju)
+
+        If r.Status = "OK" Then
+            MessageBox.Show(Recnik.DajRec("Promet uspešno poslat knjigovodstvu.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+        Else
+            MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Error)
+        End If
+
+        Cursor = Cursors.Arrow
+    End Sub
+
     Private Async Sub cmdPopis_Click(sender As Object, e As RoutedEventArgs) Handles cmdPopis.Click
         TekuciDokument = "Popis"
         DokumentacioniPut.Add(TekuciDokument)
@@ -215,6 +235,7 @@ Class MainWindow
         pf.TxtUserName.Text = UserName
         pf.TxtPassword.Password = Password
         pf.txtEMailZaPromet.Text = EMailZaPromet
+        pf.txtEMailZaKnjigovodju.Text = EMailZaKnjigovodju
         pf.txtTermin.Text = TerminZaPromet
         PrometOdradjen = False
     End Sub

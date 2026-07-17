@@ -1222,6 +1222,25 @@ Module APIFunkcije
         Return lp
     End Function
 
+    Public Async Function SaljiPrometZaKnjigovodjuMail(prodavnica As Integer, datum As String, email As String) As Task(Of Response)
+        Dim lp As Response = New Response
+
+        Dim httpClient = New HttpClient()
+        Dim response As HttpResponseMessage
+
+        httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        Try
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/saljiprometknjigovodstvo/" & prodavnica & "/" & datum & "/" & email)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, lp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+
+        Return lp
+    End Function
+
     Public Async Function SaljiTerminIMail(termin As String, email As String, emailzaknjigovodju As String) As Task(Of Response)
         Dim lp As Response = New Response
 
