@@ -216,11 +216,11 @@ namespace Fox_API_MP_Local.Controllers
 
 		[HttpGet]
 		[Route("dajsetovanjazaprodavnicu")]
-		public SetovanjaZaProdavnicu GetSets()
+		public  SetovanjaZaProdavnicu GetSetsAsync()
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
-			SetovanjaZaProdavnicu resp = dbtool.DajSetovanjaZaProdavnicu();
+			SetovanjaZaProdavnicu resp = dbtool.DajSetovanjaZaProdavnicuAsync();
 
 			return resp;
 		}
@@ -387,12 +387,15 @@ namespace Fox_API_MP_Local.Controllers
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 			//Response resp = dbtool.SnimiFRStavku(model);
 			Response resp = await dbtool.SnimiFRStavkuAsync(model);
+			string url = "";
 
 			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
 
-				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
+				url = Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze ;
+
+				resp = _apiFun.PostAPI(url, JsonConvert.SerializeObject(model)).Result;
 				if (resp.Status == "OK")
 				{
 					dbtool.SetujBekapFStavka(model.Broj, model.RBR, model.Kasa);
@@ -400,19 +403,19 @@ namespace Fox_API_MP_Local.Controllers
 				}
 				else
 				{
-					await _filelogger.LogAsync("Greska pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+					await _filelogger.LogAsync("Greska 88 pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa);
 				}
 			}
 			else
 			{
-				await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
+				await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa);
 			}
 
 			return resp;
 		}
 
-		[HttpPost]
 		[Route("snimifiskalniracun")]
+		[HttpPost]
 		public async Task<Response> SnimiFiskalniRacunAsync([FromBody] FiskalniRacun model)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
@@ -514,6 +517,7 @@ namespace Fox_API_MP_Local.Controllers
 			if (resp.Status == "OK")
 			{
 				APIFun _apiFun = new APIFun();
+				resp.Status = "";
 
 				resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(model)).Result;
 				if (resp.Status == "OK")

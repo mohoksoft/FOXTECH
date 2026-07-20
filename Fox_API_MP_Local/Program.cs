@@ -1,6 +1,7 @@
 using Fox_API_MP_Local;
 using Fox_API_MP_Local.Models;
 using Fox_API_MP_Local.Utils;
+using Microsoft.Data.SqlClient;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,8 +35,6 @@ builder.Services.AddCors(options =>
 	});
 });
 
-
-
 builder.Services.AddSignalR();
 
 var app = builder.Build();
@@ -61,6 +60,22 @@ app.UseSwaggerUI(c =>
 
 try
 {
+	for (int i = 0; i < 30; i++)
+	{
+		try
+		{
+			using SqlConnection con = new SqlConnection(Globals.DajKonekcijuZaGlavnuBazu());
+
+			con.Open();
+
+			break;
+		}
+		catch
+		{
+			await Task.Delay(5000);
+		}
+	}
+
 	DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
 	var kolone = new List<ColumnDefinition>
@@ -86,18 +101,24 @@ try
 
 	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacunPFR", kolone2);
 
-	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicu();
+	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicuAsync();
 
 	LoggerFile.Log("Stovanja email: " + Globals.setZaProdavnicu.EMailZaPromet + " termin: " + Globals.setZaProdavnicu.TerminZaPromet);
 
+	Globals.KonekcijaAPI = "http://185.190.153.249:7270/Maloprodaja/api";
+
 	if (await Globals.PingHostAsync("185.190.153.249", 2000) == false)
 	{
-		if (await Globals.PingHostAsync("89.216.26.169", 2000) == true)
-			Globals.KonekcijaAPI = Globals.setZaProdavnicu.IpAdresaWEBServera + "/api";
+		if (await Globals.PingHostAsync("89.216.26.169", 2000) == false)
+		{
+			LoggerFile.Log("Oba pinga neuspešna.");
+		}
+		else
+		{
+			Globals.KonekcijaAPI = "http://89.216.26.169:7270/Maloprodaja/api";
+		}
 	}
-	else
-		Globals.KonekcijaAPI = Globals.setZaProdavnicu.IpAdresaWEBServera + "/api";
-
+	LoggerFile.Log("URL: " + Globals.setZaProdavnicu.IpAdresaWEBServera + " , " + Globals.setZaProdavnicu.NazivBaze);
 }
 catch(Exception e)
 {

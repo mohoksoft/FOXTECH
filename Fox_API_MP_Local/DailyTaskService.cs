@@ -87,12 +87,14 @@ namespace Fox_API_MP_Local
 			if (await Globals.PingHostAsync("185.190.153.249", 2000) == false)
 			{
 				if (await Globals.PingHostAsync("89.216.26.169", 2000) == false)
-					nemaneta = true;
+				{
+					LoggerFile.Log("Oba pinga neuspešna.");
+				}
 				else
-					Globals.KonekcijaAPI = "http://89.216.26.169:7270/maloprodaja/api";
+				{
+					Globals.KonekcijaAPI = "http://89.216.26.169:7270/Maloprodaja/api";
+				}
 			}
-			else
-				Globals.KonekcijaAPI = Globals.setZaProdavnicu.IpAdresaWEBServera + "/api";
 
 			_logger.LogInformation("Radna konekcija: {KonekcijaAPI}", Globals.KonekcijaAPI);
 			LoggerFile.Log("Radna konekcija: " + Globals.KonekcijaAPI);
@@ -123,15 +125,18 @@ namespace Fox_API_MP_Local
 
 				foreach (var item in FRStavke)
 				{
-					Response resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(item)).Result;
+					string url = Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze ;
+					Response resp = _apiFun.PostAPI(url, JsonConvert.SerializeObject(item)).Result;
 					if (resp.Status == "OK")
 					{
 						_logger.LogInformation("Fiskalna stavka snimljena: {Id}", brojac++);
 						dbtool.SetujBekapFRStavku(item.Broj, item.Kasa);
+						LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url);
 					}
 					else
 					{
 						_logger.LogError("Greška pri snimanju fiskalne stavke: {Message}", resp.Message);
+						LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " --- " + resp.Message);
 					}
 				}
 

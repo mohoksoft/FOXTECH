@@ -163,13 +163,38 @@ namespace Fox_API_MP_Local.Utils
 			return resp;
 		}
 
-		public SetovanjaZaProdavnicu DajSetovanjaZaProdavnicu()
+		public SetovanjaZaProdavnicu DajSetovanjaZaProdavnicuAsync()
+		{
+			Exception lastEx = null!;
+
+			for (int i = 0; i < 10; i++)
+			{
+				try
+				{
+					return UcitajSetovanja();
+				}
+				catch (Exception ex)
+				{
+					lastEx = ex;
+
+					LoggerFile.Log($"Pokusaj {i + 1}/10 neuspesan: {ex.Message}");
+
+					Thread.Sleep(5000);
+				}
+			}
+
+			throw new Exception("Nije moguce ucitati setovanja iz baze.", lastEx);
+		}
+
+		private SetovanjaZaProdavnicu UcitajSetovanja()
 		{
 			SetovanjaZaProdavnicu resp = new SetovanjaZaProdavnicu();
 
 			try
 			{
+				
 				connection.Open();
+
 				using (SqlCommand command = new SqlCommand("SELECT * From SetovanjaZaProdavnicu", connection))
 				{
 					using (SqlDataReader reader = command.ExecuteReader())
@@ -1040,7 +1065,7 @@ namespace Fox_API_MP_Local.Utils
 				{
 
 					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
-						+ "@PDVTarifa,@Kolicina,@Rabat,@Cena,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,@Bekap)", connection);
+						+ "@PDVTarifa,@Kolicina,@Rabat,@Cena,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,0)", connection);
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;
@@ -1056,7 +1081,6 @@ namespace Fox_API_MP_Local.Utils
 					cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = stavka.Iznos;
 					cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = stavka.VremeUnosa;
 					cmd.Parameters.Add("@Brisanje", SqlDbType.Bit).Value = stavka.Brisanje;
-					cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = stavka.Bekap;
 					cmd.ExecuteNonQuery();
 				}
 			}
@@ -1177,7 +1201,7 @@ namespace Fox_API_MP_Local.Utils
 						using (SqlCommand cmdInsert = new SqlCommand(
 							@"INSERT INTO FiskalniRacunStavke
 								VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,
-									@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos, @VremeUnosa,@Brisanje,@Bekap)", connection))
+									@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos, @VremeUnosa,@Brisanje,0)", connection))
 						{
 							cmdInsert.Parameters.AddWithValue("@Prodavnica", stavka.Prodavnica);
 							cmdInsert.Parameters.AddWithValue("@Kasa", stavka.Kasa);
@@ -1202,7 +1226,6 @@ namespace Fox_API_MP_Local.Utils
 								cmdInsert.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = DateTime.Now;
 							}
 							cmdInsert.Parameters.AddWithValue("@Brisanje", stavka.Brisanje);
-							cmdInsert.Parameters.AddWithValue("@Bekap", stavka.Bekap);
 
 							await cmdInsert.ExecuteNonQueryAsync();
 						}
@@ -1481,7 +1504,7 @@ WHEN NOT MATCHED THEN
                 source.Prodavnica, source.Kasa, source.Broj, source.Datum, source.VrstaRacuna,
                 source.Transakcija, source.ReferentniDokument, source.ReferentnoVreme,
                 source.VrstaIdentifikacije, source.Identifikacija,
-                source.VremeFiskalizacije, source.Fiskalizovano, source.Bekap
+                source.VremeFiskalizacije, source.Fiskalizovano, 0
             );";
 
 				await using (var cmd = new SqlCommand(mergeSql, connection, (SqlTransaction)transaction))
