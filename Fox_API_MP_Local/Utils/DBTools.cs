@@ -639,12 +639,13 @@ namespace Fox_API_MP_Local.Utils
 								Sifra = Convert.ToInt32(reader["Sifra"]),
 								NazivSrpski = Convert.ToString(reader["NazivSrpski"]),
 								NazivKineski = Convert.ToString(reader["NazivKineski"]),
-								PredhodnoStanje = Convert.ToDecimal(reader["PredhodnoStanje"]),
-								LokacijaPredhodnogSTanja = Convert.ToString(reader["LokacijaPredhodnogSTanja"]),
-                                SumaUlaza = Convert.ToDecimal(reader["SumaUlaza"]),
-								LokacijaStanjaUPeriodu = Convert.ToString(reader["LokacijaStanjaUPeriodu"]),
-                                ProdajaKolicina = Convert.ToDecimal(reader["ProdajaKolicina"]),
-								ProdajaIznos = Convert.ToDecimal(reader["ProdajaIznos"]),
+                                UlazPrePerioda = Convert.ToDecimal(reader["UlazPrePerioda"]),
+                                LokacijaPrePerioda = Convert.ToString(reader["LokacijaPrePerioda"]),
+                                ProdajaPrePerioda = Convert.ToDecimal(reader["ProdajaPrePerioda"]),
+                                UlazUPeriodu = Convert.ToDecimal(reader["UlazUPeriodu"]),
+                                LokacijaUPeriodu = Convert.ToString(reader["LokacijaUPeriodu"]),
+                                ProdajaUPeriodu = Convert.ToDecimal(reader["ProdajaUPeriodu"]),
+                                IznosUPeriodu = Convert.ToDecimal(reader["IznosUPeriodu"]),
                                 Stanje = Convert.ToDecimal(reader["Stanje"])
 							};
 							resp.Add(fr);

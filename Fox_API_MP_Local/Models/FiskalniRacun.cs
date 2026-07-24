@@ -55,13 +55,14 @@
 		public int Sifra { get; set; }
 		public string? NazivSrpski { get; set; }
 		public string? NazivKineski { get; set; }
-		public decimal PredhodnoStanje { get; set; }
-		public string? LokacijaPredhodnogSTanja { get; set; }
-        public decimal SumaUlaza { get; set; }
-		public string? LokacijaStanjaUPeriodu { get; set; }
+		public decimal UlazPrePerioda { get; set; }
+		public string? LokacijaPrePerioda { get; set; }
+        public decimal ProdajaPrePerioda { get; set; }
+        public decimal UlazUPeriodu { get; set; }
+		public string? LokacijaUPeriodu { get; set; }
 		public decimal SumaIzlaza { get; set; } = 0;
-        public decimal ProdajaKolicina { get; set; }
-		public decimal ProdajaIznos { get; set; }
+        public decimal ProdajaUPeriodu { get; set; }
+		public decimal IznosUPeriodu { get; set; }
         public decimal Stanje { get; set; }
 	}
 
