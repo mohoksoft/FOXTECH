@@ -2054,6 +2054,112 @@ Module APIFunkcije
 #End Region
 
 
+#Region "Kupci"
+    Public Function DajKupca(prodavnica As Integer, pib As Long) As Kupci
+        Dim lp As Kupci = New Kupci
+
+        Try
+            Using veza As SqlConnection = New SqlConnection(connString)
+                veza.Open()
+                Using command As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKomitenti WHERE Prodavnica = @Prodavnica AND PIB = @PIB", veza)
+                    command.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    command.Parameters.Add("@PIB", SqlDbType.BigInt).Value = pib
+                    command.Parameters.Add("@StatusKupac", SqlDbType.Bit).Value = True
+                    command.Parameters.Add("@Pasivan", SqlDbType.Bit).Value = False
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        If reader.Read() Then
+                            lp.Prodavnica = Convert.ToInt32(reader("Prodavnica"))
+                            lp.Sifra = Convert.ToInt32(reader("Sifra"))
+                            lp.Naziv = reader("Naziv").ToString()
+                            lp.Adresa = reader("Adresa").ToString()
+                            lp.Mesto = reader("Mesto").ToString()
+                            lp.PIB = reader("PIB").ToString()
+                            lp.StatusKupac = Convert.ToBoolean(reader("StatusKupac"))
+                            lp.StatusDobavljac = Convert.ToBoolean(reader("StatusDobavljac"))
+                            lp.Pasivan = Convert.ToBoolean(reader("Pasivan"))
+                            lp.Bekap = Convert.ToBoolean(reader("Bekap"))
+                        End If
+                    End Using
+                End Using
+            End Using
+
+        Catch ex As Exception
+            Console.WriteLine($"Error fetching article {ex.Message}")
+        End Try
+
+        Return lp
+    End Function
+
+    Public Function SnimiKupca(kupac As Kupci) As Response
+        Dim resp As New Response With {
+        .Status = "OK",
+        .Message = "Kupac je snimljen!"
+    }
+
+        Try
+            Using Veza As New SqlConnection(connString)
+                Veza.Open()
+
+                ' 🔸 Proveri da li već postoji
+                Using cmdProvera As New SqlCommand("Select 1 FROM SifarnikKomitenti WHERE Prodavnica = @Prodavnica And PIB = @PIB", Veza)
+
+                    cmdProvera.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = kupac.Prodavnica
+                    cmdProvera.Parameters.Add("@PIB", SqlDbType.BigInt).Value = kupac.PIB
+
+                    Dim postoji As Object = cmdProvera.ExecuteScalar()
+                    If postoji IsNot Nothing Then
+                        resp.Status = "pib"
+                        resp.Message = "Kupac sa tim PIB-om već postoji."
+                        Return resp
+                    End If
+                End Using
+
+                ' 🔸 Ubaci novi zapis
+                Dim NovaSifra As Integer = 1
+                Dim cmd As New SqlCommand("SELECT MAX(Sifra) AS Poslednji FROM SifarnikKomitenti", Veza)
+                Dim reader As SqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    Dim test As Integer
+                    If Integer.TryParse(reader("Poslednji").ToString(), test) Then
+                        NovaSifra = Convert.ToInt32(reader("Poslednji").ToString()) + 1
+                    End If
+                End While
+
+
+                Dim sqlInsert As String = "INSERT INTO SifarnikKomitenti (Prodavnica, Sifra, Naziv, Adresa, Mesto, PIB, StatusKupac, StatusDobavljac, Pasivan, Bekap)
+                        VALUES (@Prodavnica, @Sifra, @Naziv, @Adresa, @Mesto, @PIB, @StatusKupac, @StatusDobavljac, @Pasivan, @Bekap)"
+
+                Using cmdInsert As New SqlCommand(sqlInsert, Veza)
+                    cmdInsert.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = kupac.Prodavnica
+                    cmdInsert.Parameters.Add("@Sifra", SqlDbType.Int).Value = NovaSifra
+                    cmdInsert.Parameters.Add("@Naziv", SqlDbType.NVarChar).Value = kupac.Naziv
+                    cmdInsert.Parameters.Add("@Adresa", SqlDbType.NVarChar).Value = kupac.Adresa
+                    cmdInsert.Parameters.Add("@Mesto", SqlDbType.NVarChar).Value = kupac.Mesto
+                    cmdInsert.Parameters.Add("@PIB", SqlDbType.BigInt).Value = kupac.PIB
+                    cmdInsert.Parameters.Add("@StatusKupac", SqlDbType.Bit).Value = kupac.StatusKupac
+                    cmdInsert.Parameters.Add("@StatusDobavljac", SqlDbType.Bit).Value = kupac.StatusDobavljac
+                    cmdInsert.Parameters.Add("@Pasivan", SqlDbType.Bit).Value = kupac.Pasivan
+                    cmdInsert.Parameters.Add("@Bekap", SqlDbType.Bit).Value = kupac.Bekap
+
+                    cmdInsert.ExecuteNonQuery()
+                End Using
+            End Using
+
+        Catch ex As SqlException
+            resp.Status = "Error"
+            resp.Message = "SQL greška: " & ex.Message
+            Return resp
+        Catch ex As Exception
+            resp.Status = "Error"
+            resp.Message = "Neočekivana greška: " & ex.Message
+            Return resp
+        End Try
+
+        Return resp
+    End Function
+
+#End Region
+
 
 #Region "Ostalo"
 
@@ -2124,7 +2230,7 @@ Module APIFunkcije
             End Using
 
         Catch ex As Exception
-            Console.WriteLine($"Error fetching : {ex.Message}")
+            Console.WriteLine($"Error fetching  {ex.Message}")
         Finally
             Veza.Close()
         End Try
@@ -2278,7 +2384,7 @@ Module APIFunkcije
             Try
                 Veza.Open()
                 Using command As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasa WHERE Prodavnica =@sifraprodavnice 
-                                                    AND Kasa =@sifrakase AND Lozinka =@lozinka", Veza)
+                                                    And Kasa =@sifrakase And Lozinka =@lozinka", Veza)
                     command.Parameters.AddWithValue("@sifraprodavnice", prodavnica)
                     command.Parameters.AddWithValue("@sifrakase", kasa)
                     command.Parameters.AddWithValue("@lozinka", lozinka)
@@ -2290,18 +2396,18 @@ Module APIFunkcije
                             'lp.NivoPristupa = Convert.ToInt32(reader("NivoPristupa"))
                             reader.Close()
 
-                            'Dim cmd As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasa WHERE RobnaKuca = @robnakuca AND Prodavnica =@sifraprodavnice 
+                            'Dim cmd As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasa WHERE RobnaKuca = @robnakuca And Prodavnica =@sifraprodavnice 
                             '                            AND Kasa =@sifrakase", Veza)
                             'cmd.Parameters.AddWithValue("@sifraprodavnice", prodavnica)
                             'cmd.Parameters.AddWithValue("@sifrakase", kasa)
                             'Dim reader2 As SqlDataReader = cmd.ExecuteReader()
 
                         Else
-                            lp.Status = "Error"
-                            lp.Message = "Invalid credentials"
-                        End If
-                    End Using
+                    lp.Status = "Error"
+                    lp.Message = "Invalid credentials"
+                    End If
                 End Using
+            End Using
 
             Catch ex As Exception
                 lp.Status = "Error"

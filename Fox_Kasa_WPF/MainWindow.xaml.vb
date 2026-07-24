@@ -105,6 +105,8 @@ Class MainWindow
         Vaucer = GetSetting(My.Application.Info.Title, "Settings", "Vaucer", False)
         SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 5)
 
+        Valuta = GetSetting(My.Application.Info.Title, "Settings", "Valuta", "RSD")
+
         If POSUredjajPrikljucen Then
             CmdKrajDanaPOS.Visibility = Visibility.Visible
         Else
@@ -161,6 +163,8 @@ Class MainWindow
         SaveSetting(My.Application.Info.Title, "Settings", "Cena1Din", Cena1Din)
         SaveSetting(My.Application.Info.Title, "Settings", "Vaucer", Vaucer)
         SaveSetting(My.Application.Info.Title, "Settings", "SufTimOut", SufTimOut)
+
+        SaveSetting(My.Application.Info.Title, "Settings", "Valuta", Valuta)
 
     End Sub
 
@@ -1588,6 +1592,26 @@ Class MainWindow
         Using command As New SqlCommand(createTableSQL, Veza)
             command.ExecuteNonQuery()
         End Using
+
+        Dim createTableSQLKupci As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKomitenti' AND schema_id = SCHEMA_ID('dbo'))
+            BEGIN
+                CREATE TABLE [dbo].[SifarnikKomitenti](
+	                        [Prodavnica] [int] NULL,
+	                        [Sifra] [int] NULL,
+	                        [Naziv] [nvarchar](250) NULL,
+	                        [Adresa] [nvarchar](250) NULL,
+	                        [Mesto] [nvarchar](250) NULL,
+	                        [PIB] [nvarchar](50) NULL,
+                            [StatusKupac] [bit] NULL,
+                            [StatusDobavljac] [bit] NULL,
+                            [Pasivan] [bit] NULL,
+	                        [Bekap] [bit] NULL)
+            END"
+
+        Using command As New SqlCommand(createTableSQLKupci, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
         Veza.Close()
     End Sub
 

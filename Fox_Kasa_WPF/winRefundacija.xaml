@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Fox_Kasa_WPF"
         mc:Ignorable="d"
-        Title="REFUNDACIJA" Background="#FF4F6D7A" Height="700" Width="1000" WindowStartupLocation="CenterScreen" 
+        Title="REFUNDACIJA" Background="#FF4F6D7A" Height="700" Width="1100" WindowStartupLocation="CenterScreen" 
                  WindowStyle="ToolWindow" ResizeMode="NoResize" Loaded="Window_Loaded">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -68,7 +68,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn x:Name="Broj" Header="Broj" Binding="{Binding Broj}" Width="1*"/>
                 <DataGridTextColumn x:Name="PFR" Header="PFR" Binding="{Binding InvoiceNumber}" Width="3*"/>
-                <!--<DataGridTextColumn x:Name="Datum" Header="Datum" Binding="{Binding sdcDateTime}" Width="2*"/>-->
+                <DataGridTextColumn x:Name="Datum" Header="Datum" Binding="{Binding sdcDateTime}" Width="2*"/>
                 <DataGridTextColumn x:Name="Iznos" Header="Iznos" Binding="{Binding Iznos, StringFormat={}{0:N2}}" Width="1.5*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
@@ -78,7 +78,7 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn x:Name="URL" Header="URL" Binding="{Binding verificationUrl}" Width="6*" >
+                <DataGridTextColumn x:Name="URL" Header="URL" Binding="{Binding verificationUrl}" Width="5*" >
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="TextAlignment" Value="Right"/>

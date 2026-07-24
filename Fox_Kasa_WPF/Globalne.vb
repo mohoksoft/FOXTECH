@@ -41,6 +41,8 @@ Module Globalne
     Public LokacijaSufOutFajla As String
     Public LokacijaSufInFajla As String
 
+    Public Valuta As String
+
     Public Cena1Din As Boolean
     Public Vaucer As Boolean
 

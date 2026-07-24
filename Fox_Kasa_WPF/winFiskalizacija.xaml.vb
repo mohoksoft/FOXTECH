@@ -48,6 +48,14 @@ Public Class winFiskalizacija
         TxtSifraIdentifikacije.Text = FRacun.VrstaIdentifikacije
 
         TxtIdentifikacija.Text = FRacun.Identifikacija
+        If TxtIdentifikacija.Text <> "" Then
+            Dim kupac As Kupci = DajKupca(PrijavljenaProdavnica, TxtIdentifikacija.Text)
+            If kupac IsNot Nothing Then
+                TxtNazivKupca.Text = kupac.Naziv
+                TxtAdresa.Text = kupac.Adresa
+                TxtMesto.Text = kupac.Mesto
+            End If
+        End If
 
         If Parametri.Refundacija Then
             TxtReferentniDokument.Text = Parametri.RefundacijaReferentniDokument
@@ -58,6 +66,7 @@ Public Class winFiskalizacija
             TxtReferentnoVreme.Text = FRacun.ReferentnoVreme
         End If
 
+        cmdFiskalniRacun.IsEnabled = True
 
         TxtGotovina.Text = "0.00"
         TxtKartica.Text = "0.00"
@@ -180,11 +189,13 @@ Public Class winFiskalizacija
     Private Sub TxtGotovina_KeyDown(sender As Object, e As KeyEventArgs)
 
         If e.Key = Key.Enter And IsNumeric(TxtGotovina.Text) Then
-            If CmbTransakcija.SelectedValue = 2 And TxtGotovina.Text > 0 Then
+            If CmbTransakcija.SelectedValue = 2 Then
                 Refundacija()
+            Else
+                IzracunajPovracaj()
             End If
 
-            IzracunajPovracaj()
+            TxtGotovina.Text = FormatNumber(TxtGotovina.Text, 2,,, TriState.True)
             TxtKartica.Focus()
             TxtKartica.SelectAll()
         End If
@@ -202,21 +213,18 @@ Public Class winFiskalizacija
 
         If e.Key = Key.Enter And IsNumeric(TxtKartica.Text) Then
 
-            'If TxtKartica.Text > CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) Then
-            '    TxtKartica.Text = CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text)
-            '    If TxtKartica.Text < 0 Then TxtKartica.Text = 0
-            '    IzracunajPovracaj()
-            'End If
-
-            If TxtKartica.Text > CDbl(TxtUkupno.Text) Then
-                TxtKartica.Text = TxtUkupno.Text
-                IzracunajPovracaj()
+            If CmbTransakcija.SelectedValue = 2 Then
+                Refundacija()
             Else
-                'TxtKartica.Text = CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text)
-                'If TxtKartica.Text < 0 Then TxtKartica.Text = 0
-                IzracunajPovracaj()
+                If TxtKartica.Text > CDbl(TxtUkupno.Text) Then
+                    TxtKartica.Text = TxtUkupno.Text
+                    IzracunajPovracaj()
+                Else
+                    IzracunajPovracaj()
+                End If
             End If
 
+            TxtKartica.Text = FormatNumber(TxtKartica.Text, 2,,, TriState.True)
             TxtCek.Focus()
             TxtCek.SelectAll()
         End If
@@ -234,14 +242,18 @@ Public Class winFiskalizacija
 
         If e.Key = Key.Enter And IsNumeric(TxtCek.Text) Then
 
-            If TxtCek.Text > CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text) Then
-                TxtCek.Text = CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text)
-                If TxtCek.Text < 0 Then TxtCek.Text = 0
-                IzracunajPovracaj()
+            If CmbTransakcija.SelectedValue = 2 Then
+                Refundacija()
+            Else
+                If TxtCek.Text > CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text) Then
+                    TxtCek.Text = CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text)
+                    If TxtCek.Text < 0 Then TxtCek.Text = 0
+                    IzracunajPovracaj()
+                End If
             End If
 
+            TxtCek.Text = FormatNumber(TxtCek.Text, 2,,, TriState.True)
             cmdFiskalniRacun.Focus()
-            'cmdFiskalniRacun_Click(sender, e)
         End If
 
     End Sub
@@ -390,6 +402,37 @@ Public Class winFiskalizacija
         If CmbIdentifikacije.SelectedIndex > -1 Then TxtSifraIdentifikacije.Text = CmbIdentifikacije.SelectedValue
 
     End Sub
+
+    Private Sub TxtIdentifikacija_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+        If e.Key = Key.Enter Then
+            e.Handled = True
+
+            Dim kupac As Kupci = DajKupca(PrijavljenaProdavnica, TxtIdentifikacija.Text)
+            If kupac IsNot Nothing Then
+                TxtNazivKupca.Text = kupac.Naziv
+                TxtAdresa.Text = kupac.Adresa
+                TxtMesto.Text = kupac.Mesto
+            Else
+                MsgBox("Kupac sa unetom identifikacijom ne postoji!", MsgBoxStyle.Exclamation)
+                TxtNazivKupca.Text = ""
+                TxtAdresa.Text = ""
+                TxtMesto.Text = ""
+            End If
+        End If
+    End Sub
+    Private Sub TxtNazivKupca_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+        If e.Key = Key.Enter Then TxtAdresa.Focus()
+
+    End Sub
+
+    Private Sub TxtAdresa_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+        If e.Key = Key.Enter Then TxtMesto.Focus()
+    End Sub
+
+    Private Sub TxtMesto_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+        If e.Key = Key.Enter Then CmdSnimiKupca.Focus()
+    End Sub
+
 #End Region
 
 
@@ -466,11 +509,10 @@ Public Class winFiskalizacija
 
         Dim Suma As Double
         Suma = CDbl(TxtUkupno.Text) - (CDbl(TxtGotovina.Text) + CDbl(TxtKartica.Text) + CDbl(TxtCek.Text) + CDbl(TxtVaucer.Text) + CDbl(TxtVirman.Text) + CDbl(TxtIPS.Text) + CDbl(TxtOstalo.Text) + CDbl(TxtAvans.Text))
+        TxtPovracaj.Text = FormatNumber(Suma, 2,,, TriState.True)
+
         If Suma <> 0 Then
             MsgBox("Proverite unete vrednosi za plaćanja", MsgBoxStyle.Exclamation)
-            Exit Sub
-        Else
-            TxtPovracaj.Text = FormatNumber(Suma, 2,,, TriState.True)
         End If
 
     End Sub
@@ -699,6 +741,35 @@ Public Class winFiskalizacija
         Return podaci.Status
     End Function
 
+    Function SnimiNovogKupca(Prodavnica As Integer, Naziv As String, Adresa As String, Mesto As String, PIB As String,
+                               StatusKupac As Boolean, StatusDobavljac As Boolean, Pasivan As Boolean, Bekap As Boolean) As Response
+
+        Dim kupac As New Kupci
+        kupac.Prodavnica = Prodavnica
+        kupac.Naziv = Naziv
+        kupac.Adresa = Adresa
+        kupac.Mesto = Mesto
+        kupac.PIB = PIB
+        kupac.StatusKupac = StatusKupac
+        kupac.StatusDobavljac = StatusDobavljac
+        kupac.Pasivan = Pasivan
+        kupac.Bekap = Bekap
+
+        Dim resp As New Response
+        resp = SnimiKupca(kupac)
+
+        If resp.Status = "OK" Then
+            'Application.ApiSender.Enqueue(kupac)
+
+        ElseIf resp.Status = "pib" Then
+            MsgBox(resp.Message, MsgBoxStyle.Exclamation)
+        Else
+            MsgBox("Greška prilikom snimanja kupca!", MsgBoxStyle.Exclamation)
+        End If
+
+        Return resp
+    End Function
+
 #End Region
 
 #Region "Tasteri"
@@ -706,28 +777,25 @@ Public Class winFiskalizacija
         Dim resp As New Response
 
         Fiskalizacija = True
+        cmdFiskalniRacun.IsEnabled = False
 
         If CmbTransakcija.SelectedValue = 2 Then
             If TxtPovracaj.Text <> 0 Then
                 MsgBox("Proverite unete vrednosi za plaćanja", MsgBoxStyle.Exclamation)
+                cmdFiskalniRacun.IsEnabled = True
                 Exit Sub
             End If
         End If
 
         If IzracunajPovracaj() = TxtUkupno.Text * -1 Then
-            '    Dim Gotovina As Double = 0
-            '    Gotovina = TxtUkupno.Text - TxtKartica.Text - TxtCek.Text - TxtVaucer.Text - TxtVirman.Text - TxtIPS.Text - TxtOstalo.Text - TxtAvans.Text
-            'TxtGotovina.Text = FormatNumber(Gotovina, 2,,, TriState.False)
             TxtGotovina.Text = FormatNumber(TxtUkupno.Text, 2,,, TriState.False)
         End If
 
         If IzracunajPovracaj() < 0 Then
             MsgBox("Greška u naplati!", MsgBoxStyle.Exclamation)
-            'ActiveControl = TxtGotovina
-            '[Select]()
-            'Activate()
             TxtGotovina.Focus()
             TxtGotovina.SelectAll()
+            cmdFiskalniRacun.IsEnabled = True
             Exit Sub
         End If
 
@@ -786,7 +854,7 @@ Public Class winFiskalizacija
         Else
             File.Delete(LokacijaSufInFajla)
             MsgBox("Greška u fiskalizaciji!", MsgBoxStyle.Exclamation)
-
+            cmdFiskalniRacun.IsEnabled = True
         End If
         Cursor = Cursors.Arrow
 
@@ -806,6 +874,17 @@ Public Class winFiskalizacija
         Me.Topmost = False
         StampajPrilog80mm()
         Me.Topmost = True
+    End Sub
+
+    Private Sub CmdSnimiKupca_Click(sender As Object, e As RoutedEventArgs)
+
+        Dim resp As New Response
+        resp = SnimiNovogKupca(PrijavljenaProdavnica, TxtNazivKupca.Text, TxtAdresa.Text, TxtMesto.Text, TxtIdentifikacija.Text, True, False, False, False)
+
+        If resp.Status = "Error" Then
+            MsgBox("Greška prilikom snimanja kupca!", MsgBoxStyle.Exclamation)
+        End If
+
     End Sub
 
 #End Region
@@ -918,7 +997,7 @@ Public Class winFiskalizacija
             dc.DrawLine(pen, New Point(x, y), New Point(x + 750, y))
 
             y += 20
-            CrtajTekst("UKUPNO   (RSD): ", 14, pixelsPerDip, dc, 550, y, True)
+            CrtajTekst("UKUPNO   (" & Valuta & "): ", 14, pixelsPerDip, dc, 550, y, True)
             CrtajTekst(FormatNumber(TxtUkupno.Text, 2,,, TriState.True), 14, pixelsPerDip, dc, 760, y, True, FlowDirection.RightToLeft)
             y += 40
             'CrtajTekst("PFR broj: " & PFRBrojKase & " " & Parametri.BrojFiskalnogRacuna, 14, pixelsPerDip, dc, 50, y, True)
@@ -1018,7 +1097,7 @@ Public Class winFiskalizacija
         dc.DrawLine(pen, New Point(50, y), New Point(800, y))
 
         y += 20
-        CrtajTekst("UKUPNO   (RSD): ", 14, pixelsPerDip, dc, 550, y, True)
+        CrtajTekst("UKUPNO   (" & Valuta & "): ", 14, pixelsPerDip, dc, 550, y, True)
         CrtajTekst(FormatNumber(TxtUkupno.Text, 2,,, TriState.True), 14, pixelsPerDip, dc, 760, y, True, FlowDirection.RightToLeft)
         y += 40
         'CrtajTekst("PFR broj: " & PFRBrojKase & " " & Parametri.BrojFiskalnogRacuna, 14, pixelsPerDip, dc, 50, y, True)
@@ -1150,7 +1229,7 @@ Public Class winFiskalizacija
             PDH.DrawLineMM(dc, 3, y, 72, y, pen)
 
             y += 5
-            PDH.DrawTextMM(dc, "UKUPNO   (RSD): ", "Arial", 14, 8, y, SirinaPapira, "left", pixelsPerDip)
+            PDH.DrawTextMM(dc, "UKUPNO   (" & Valuta & "): ", "Arial", 14, 8, y, SirinaPapira, "left", pixelsPerDip)
             PDH.DrawTextMM(dc, FormatNumber(TxtUkupno.Text, 2,,, TriState.True), "Arial", 14, 0, y, SirinaPapira, "right", pixelsPerDip)
 
             y += 15
@@ -1260,14 +1339,17 @@ Public Class winFiskalizacija
         y += 50
 
         CrtajTekst(SetProdavnice.NazivProdavnice, 20, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst(TxtNazivKupca.Text, 20, pixelsPerDip, dc, 450, y, True)
 
         y += 30
 
-        CrtajTekst("PIB: " & SetProdavnice.PIB & ", Žiro račun: " & SetProdavnice.MaticniBroj, 16, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst("PIB: " & SetProdavnice.PIB, 16, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst(TxtAdresa.Text, 16, pixelsPerDip, dc, 450, y, True)
 
         y += 30
 
-        CrtajTekst("PIB kupca: " & TxtIdentifikacija.Text, 16, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst("Žiro račun: " & SetProdavnice.MaticniBroj, 16, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst(TxtMesto.Text & "  PIB: " & TxtIdentifikacija.Text, 16, pixelsPerDip, dc, 450, y, True)
 
         y += 50
 
@@ -1278,6 +1360,8 @@ Public Class winFiskalizacija
 
         CrtajTekst("Mesto i datum izdavanja: " & SetProdavnice.Mesto & ", " & Format(Parametri.DatumFiskalnogRacuna, "dd-MM-yyyy"), 14, pixelsPerDip, dc, 50, y, True)
     End Sub
+
+
 #End Region
 
 

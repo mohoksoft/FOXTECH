@@ -290,21 +290,21 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 <TextBlock Text="FOXTECH Kasa" x:Name="lblCurrentFunc" FontSize="24"  FontWeight="Bold" Foreground="#D6E5EA" 
                         Grid.Column="0" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="5,0,0,5" />
 
-                <TextBlock Text="Kasa" x:Name="tblKasa" FontSize="16" Foreground="Black" 
+                <TextBlock Text="Kasa" x:Name="tblKasa" FontSize="16" FontWeight="Bold" Foreground="Black" 
                         Grid.Column="2" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="5,0,0,0" />
-                <TextBlock Text="Broj" x:Name="tblBroj" FontSize="16" Foreground="Black" 
+                <TextBlock Text="Broj" x:Name="tblBroj" FontSize="16" FontWeight="Bold" Foreground="Black" 
                         Grid.Column="3" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="5,0,0,0" />
-                <TextBlock Text="Datum" x:Name="tblDatum" FontSize="16" Foreground="Black" 
+                <TextBlock Text="Datum" x:Name="tblDatum" FontSize="16" FontWeight="Bold" Foreground="Black" 
                         Grid.Column="4" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="5,0,0,0" />
 
                 <CheckBox x:Name="chkFiskalizovano" FontSize="16" Width="15" Height="15" Margin="30,0,0,0"
                         Grid.Column="3" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsEnabled="False"  />
 
-                <TextBox x:Name="txtKasa" FontSize="16" MinWidth="80" Height="27" Margin="1,1,1,1"
+                <TextBox x:Name="txtKasa" FontSize="16" FontWeight="Bold" MinWidth="80" Height="27" Margin="1,1,1,1"
                         Grid.Column="2" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
-                <TextBox x:Name="txtBroj" FontSize="16" MinWidth="90" Height="27" Margin="1,1,1,1" PreviewKeyDown="txtBroj_PreviewKeyDown"
+                <TextBox x:Name="txtBroj" FontSize="16" FontWeight="Bold" MinWidth="90" Height="27" Margin="1,1,1,1" PreviewKeyDown="txtBroj_PreviewKeyDown"
                         Grid.Column="3" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left"  />
-                <TextBox x:Name="txtDatum" FontSize="16" Width="120" Height="27" Margin="1,1,1,1"
+                <TextBox x:Name="txtDatum" FontSize="16" FontWeight="Bold" Width="120" Height="27" Margin="1,1,1,1"
                         Grid.Column="4" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
 
                 <Button x:Name="CmdPredhodniFR"  ToolTip="Listanje unazad" Background="white" Margin="0,0,1,0"
@@ -470,19 +470,19 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Grid.ColumnDefinitions>
 
                     <Label x:Name="lblSifraArtikla" Grid.Column="0" Padding="0" Content="Artikal" VerticalAlignment="Bottom" HorizontalContentAlignment="Left" 
-                        FontSize="16" Margin="5,0,0,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,0,5"/>
                     <Label x:Name="lblNazivArtikla" Grid.Column="1" Padding="0" Content="Naziv artikla" VerticalAlignment="Bottom" HorizontalContentAlignment="Left" 
-                        FontSize="16" Margin="5,0,0,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,0,5"/>
                     <Label x:Name="lblJM" Grid.Column="2" Padding="0" Content="J.mere" VerticalAlignment="Bottom" HorizontalContentAlignment="Center" 
-                        FontSize="16" Margin="5,0,0,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,0,5"/>
                     <Label x:Name="lblKolicina" Grid.Column="3" Padding="0" Content="Kolicina" VerticalAlignment="Bottom" HorizontalContentAlignment="Right" 
-                        FontSize="16" Margin="5,0,10,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,10,5"/>
                     <Label x:Name="lblCena" Grid.Column="4" Padding="0" Content="Cena" VerticalAlignment="Bottom" HorizontalContentAlignment="Right" 
-                        FontSize="16" Margin="5,0,10,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,10,5"/>
                     <Label x:Name="lblRabat" Grid.Column="5" Padding="0" Content="Rabat %" VerticalAlignment="Bottom" HorizontalContentAlignment="Right" 
-                        FontSize="16" Margin="5,0,10,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,10,5"/>
                     <Label x:Name="lblIznos" Grid.Column="6" Padding="0" Content="Iznos" VerticalAlignment="Bottom" HorizontalContentAlignment="Right" 
-                        FontSize="16" Margin="5,0,10,5"/>
+                        FontSize="16" FontWeight="Bold" Margin="5,0,10,5"/>
                 </Grid>
             </Grid>
 
@@ -504,20 +504,20 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         <ColumnDefinition Width="15*" />
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="txtSifraArtikla" Grid.Row="1" Grid.Column="0" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16" 
-                            Background="#e6a0a0" HorizontalContentAlignment="Left"
+                            FontWeight="Bold" Background="#e6a0a0" HorizontalContentAlignment="Left"
                             TextChanged="txtSifraArtikla_TextChanged" GotFocus="txtSifraArtikla_GotFocus" LostFocus="txtSifraArtikla_LostFocus" />
                     <TextBox x:Name="TxtNazivArtikla" Grid.Row="1" Grid.Column="1" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Left"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Left"/>
                     <TextBox x:Name="txtJM" Grid.Row="1" Grid.Column="2" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Center"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Center"/>
                     <TextBox x:Name="txtKolicina" Grid.Row="1" Grid.Column="3" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Right" PreviewKeyDown="txtKolicina_PreviewKeyDown"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Right" PreviewKeyDown="txtKolicina_PreviewKeyDown"/>
                     <TextBox x:Name="TxtCena" Grid.Row="1" Grid.Column="4" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Right"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Right"/>
                     <TextBox x:Name="TxtRabat" Grid.Row="1" Grid.Column="5" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Right"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Right"/>
                     <TextBox x:Name="TxtIznos" Grid.Row="1" Grid.Column="6" Height="30" VerticalAlignment="Top" Margin="5,0,5,0" FontSize="16"
-                          HorizontalContentAlignment="Right"/>
+                            FontWeight="Bold" HorizontalContentAlignment="Right"/>
                 </Grid>
             </Grid>
         </Grid>
@@ -684,9 +684,9 @@ BorderThickness="{TemplateBinding BorderThickness}">
             <Grid Grid.Column="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="1*" />
-                    <ColumnDefinition Width="1*" />
-                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="0.8*" />
+                    <ColumnDefinition Width="0.9*" />
+                    <ColumnDefinition Width="2.3*" />
                 </Grid.ColumnDefinitions>
 
                 <Grid Grid.Column="0" Margin="5">
@@ -737,7 +737,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
 
                     <TextBlock Text="Rabat na sve" x:Name="TxtRabatNaSve" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="5"/>
 
-                    <TextBox x:Name="TxtRabatNaCeoRacun" FontSize="16" Margin="10,0,0,0" PreviewKeyDown="TxtRabatNaCeoRacun_PreviewKeyDown"
+                    <TextBox x:Name="TxtRabatNaCeoRacun" FontSize="16" FontWeight="Bold" Margin="10,0,0,0" PreviewKeyDown="TxtRabatNaCeoRacun_PreviewKeyDown"
                          Width="100" Height="27" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 </Grid>
 
@@ -750,7 +750,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     <TextBlock Text="UKUPNO" x:Name="lblUkupno" FontSize="22"  VerticalAlignment="Center" HorizontalAlignment="Right"
                     Margin="5" Grid.Column="0"/>
 
-                    <TextBox Grid.Column="1" x:Name="TxtUkupno" Text="{Binding Ukupno}" FontSize="28"  Background="#e6a0a0"
+                    <TextBox Grid.Column="1" x:Name="TxtUkupno" Text="{Binding Ukupno}" FontSize="28" FontWeight="Bold" Background="#e6a0a0"
                     TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="5"/>
 
                     <!--<Label x:Name="lblUkupno" Content="UKUPNO" FontSize="24" Grid.Column="5"
@@ -769,7 +769,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 <TextBlock Text="Vaučer" x:Name="TblVaucer" FontSize="16" Margin="20,0,0,0"
                            HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Hidden"/>
 
-                <TextBox x:Name="TxtVaucer" FontSize="16" Margin="20,0,0,0" PreviewKeyDown="TxtVaucer_PreviewKeyDown"
+                <TextBox x:Name="TxtVaucer" FontSize="16" FontWeight="Bold" Margin="20,0,0,0" PreviewKeyDown="TxtVaucer_PreviewKeyDown"
                     Width="100" Height="27" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Left" Visibility="Hidden"/>
             </Grid>
         </Grid>

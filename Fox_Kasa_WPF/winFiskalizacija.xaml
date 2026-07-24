@@ -197,64 +197,73 @@ BorderThickness="{TemplateBinding BorderThickness}">
         <!-- Desna gornja -->
         <Border Grid.Column="1" Grid.Row="0" Background="#FF4F6D7A" Margin="5,0,5,5" >
             <Grid  >
-                <ComboBox x:Name="CmbVrstaRacuna" FontSize="20" Margin="320,90,0,0" Background="White" SelectionChanged="CmbVrstaRacuna_SelectionChanged"
+                <ComboBox x:Name="CmbVrstaRacuna" FontSize="20" Margin="320,40,0,0" Background="White" SelectionChanged="CmbVrstaRacuna_SelectionChanged"
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
-                <TextBox x:Name="TxtSifraVrsteRacuna" FontSize="20" Margin="250,90,0,0" Background="LightSteelBlue"
-                            Width="60" Height="35" Grid.Column="0" Grid.Row="0" 
-                            VerticalAlignment="Top" HorizontalAlignment="Left" />
-                <Label x:Name="LblVrstaRacuna" Content="VRSTA RAČUNA" FontSize="18" 
-                            Margin="46,95,0,0" Padding="0" Foreground="White" 
-                            Grid.Column="0"  Height="25" 
-                            HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="190" />
+                <TextBox x:Name="TxtSifraVrsteRacuna" FontSize="20" Margin="250,40,0,0" Background="LightSteelBlue"
+                            Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <Label x:Name="LblVrstaRacuna" Content="VRSTA RAČUNA" FontSize="18" Margin="46,45,0,0" Padding="0" Foreground="White" 
+                            Grid.Column="0" Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="190" />
 
-                <ComboBox x:Name="CmbTransakcija" FontSize="20" Margin="320,140,0,0" Background="White" SelectionChanged="CmbTransakcija_SelectionChanged"
+                <ComboBox x:Name="CmbTransakcija" FontSize="20" Margin="320,90,0,0" Background="White" SelectionChanged="CmbTransakcija_SelectionChanged"
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
-                <TextBox x:Name="TxtSifraTransakcije" FontSize="20" Margin="250,140,0,0" Background="LightSteelBlue"
-                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" 
-                        VerticalAlignment="Top" HorizontalAlignment="Left" />
-                <Label x:Name="LblTransakcija" Content="TRANSAKCIJA" FontSize="18" 
-                        Margin="46,145,0,0" Padding="0" Foreground="White" 
-                        Grid.Column="0"  Height="25" 
-                        HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="183" />
+                <TextBox x:Name="TxtSifraTransakcije" FontSize="20" Margin="250,90,0,0" Background="LightSteelBlue"
+                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <Label x:Name="LblTransakcija" Content="TRANSAKCIJA" FontSize="18" Margin="46,95,0,0" Padding="0" Foreground="White" 
+                        Grid.Column="0"  Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="183" />
 
-                <TextBox x:Name="TxtReferentniDokument" FontSize="20" Margin="97,230,0,0" Background="White"
-                     Width="423" Height="35" Grid.Column="0" Grid.Row="0" 
-                     VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <TextBox x:Name="TxtReferentniDokument" FontSize="20" Margin="97,170,0,0" Background="White"
+                     Width="423" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
 
-                <Label x:Name="LblReferentniDokument" Content="REFERENTNI DOKUMENT" FontSize="18" 
-                     Margin="97,200,0,0" Padding="0" Foreground="White" 
-                     Grid.Column="0"  Height="25" 
-                     HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <Label x:Name="LblReferentniDokument" Content="REFERENTNI DOKUMENT" FontSize="18" Margin="97,140,0,0" Padding="0" Foreground="White" 
+                     Grid.Column="0"  Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" />
 
-                <TextBox x:Name="TxtReferentnoVreme" FontSize="20" Margin="97,310,0,0" Background="White"
-                        Width="423" Height="35" Grid.Column="0" Grid.Row="0" 
-                        VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <TextBox x:Name="TxtReferentnoVreme" FontSize="20" Margin="97,240,0,0" Background="White"
+                        Width="423" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
 
-                <Label x:Name="LblReferentnoVreme" Content="REFERENTNO VREME" FontSize="18" 
-                        Margin="97,280,0,0" Padding="0" Foreground="White" 
-                        Grid.Column="0"  Height="26" 
-                        HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <Label x:Name="LblReferentnoVreme" Content="REFERENTNO VREME" FontSize="18" Margin="97,210,0,0" Padding="0" Foreground="White" 
+                        Grid.Column="0"  Height="26" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" />
 
-                <ComboBox x:Name="CmbIdentifikacije" FontSize="20" Margin="320,380,0,0" Background="White" SelectionChanged="CmbIdentifikacije_SelectionChanged"
+                <TextBlock x:Name="LblVrstaIdentifikacije" Text="VRSTA IDENTIFIKACIJE" FontSize="18" Foreground="White" Margin="10,305,0,0" 
+                           TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" Width="226" />
+                <ComboBox x:Name="CmbIdentifikacije" FontSize="20" Margin="320,300,0,0" Background="White" SelectionChanged="CmbIdentifikacije_SelectionChanged"
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
-                <TextBox x:Name="TxtSifraIdentifikacije" FontSize="20" Margin="250,380,0,0" Background="LightSteelBlue"
-                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" 
-                        VerticalAlignment="Top" HorizontalAlignment="Left" />
-                <TextBlock x:Name="LblVrstaIdentifikacije" Text="VRSTA IDENTIFIKACIJE" FontSize="18" 
-                        Foreground="White" Margin="10,386,0,0" TextWrapping="Wrap" TextAlignment="Right"
-                        VerticalAlignment="Top" HorizontalAlignment="Left" Width="226" />
+                <TextBox x:Name="TxtSifraIdentifikacije" FontSize="20" Margin="250,300,0,0" Background="LightSteelBlue"
+                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
 
-                <TextBox x:Name="TxtIdentifikacija" FontSize="20" Margin="250,430,0,0" Background="White"
-                        Width="270" Height="35" Grid.Column="0" Grid.Row="0" 
-                        VerticalAlignment="Top" HorizontalAlignment="Left" />
 
-                <Label x:Name="LblPIBiliJMBG" Content="PIB ili JMBG" FontSize="18" 
-                        Margin="46,435,0,0" Padding="0" Foreground="White" 
-                        Grid.Column="0"  Height="25" 
-                        HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="190" />
+                <TextBox x:Name="TxtIdentifikacija" FontSize="20" Margin="250,350,0,0" Background="White" PreviewKeyDown="TxtIdentifikacija_PreviewKeyDown"
+                        Width="270" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+
+                <Label x:Name="LblPIBiliJMBG" Content="PIB ili JMBG" FontSize="18" Margin="46,355,0,0" Padding="0" Foreground="White" 
+                        Grid.Column="0"  Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="190" />
+
+                <TextBox x:Name="TxtNazivKupca" FontSize="20" Margin="97,400,0,0" Background="White" PreviewKeyDown="TxtNazivKupca_PreviewKeyDown"
+                        Width="423" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <Label x:Name="LblNazivKupca" Content="Naziv" FontSize="18" Margin="0,405,0,0" Padding="0" Foreground="White" 
+                        Grid.Column="0"  Height="26" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="90" />
+
+                <TextBox x:Name="TxtAdresa" FontSize="20" Margin="97,450,0,0" Background="White" PreviewKeyDown="TxtAdresa_PreviewKeyDown"
+                            Width="423" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <Label x:Name="LblAdresa" Content="Adresa" FontSize="18" Margin="0,455,0,0" Padding="0" Foreground="White" 
+                            Grid.Column="0"  Height="26" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="90"/>
+
+                <TextBox x:Name="TxtMesto" FontSize="20" Margin="97,500,0,0" Background="White" PreviewKeyDown="TxtMesto_PreviewKeyDown"
+                            Width="250" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <Label x:Name="LblMesto" Content="Mesto" FontSize="18" Margin="0,505,0,0" Padding="0" Foreground="White" 
+                            Grid.Column="0"  Height="26" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="90"/>
+
+                <Button x:Name="CmdSnimiKupca" ToolTip="Snimi kupca" Click="CmdSnimiKupca_Click"
+                            Margin="370,500,0,0" Height="40" Cursor="Hand" Style="{StaticResource RoundedButtonStyle}"
+                            Background="#FF4F6D7A" Foreground="White"  VerticalAlignment="Top" HorizontalAlignment="Left" Width="150" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="150">
+                        <Image Source="/icons/ok_.png" Width="35" Height="35" HorizontalAlignment="Left" Margin="5,0,0,0"/>
+                        <TextBlock Text="SNIMI KUPCA" x:Name="tbSnimiKupca" Foreground="white" FontSize="14" Margin="10,0,0,0"  
+                            Width="100" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Button>
 
             </Grid>
         </Border>
