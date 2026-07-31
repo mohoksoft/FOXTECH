@@ -1,6 +1,10 @@
 ﻿Imports System.IO
+Imports System.IO.Compression
 Imports System.Net
 Imports System.Net.Http
+Imports System.Reflection
+Imports System.Text
+Imports Fox_Kasa_WPF.UpdateApp
 Imports Newtonsoft.Json
 
 Module UpdateApp
@@ -40,6 +44,7 @@ Module UpdateApp
                 Dim tempDir = Path.Combine(Path.GetTempPath(), $"{_appName}_Update")
                 Directory.CreateDirectory(tempDir)
                 Dim tempFile = Path.Combine(tempDir, $"{_appName}.exe")
+                'Dim tempFile = Path.Combine(tempDir, $"{_appName}.zip")
 
                 Using response = Await _httpClient.GetAsync(_apiBaseUrl & updateInfo.DownloadUrl, HttpCompletionOption.ResponseHeadersRead)
                     Using stream = Await response.Content.ReadAsStreamAsync()
@@ -74,10 +79,12 @@ Module UpdateApp
                 '}
 
                 ApplicationUpdater.ApplyUpdate(tempFile)
+                'ExtractToDirectoryWithOverwrite(tempFile, Path.GetDirectoryName(tempFile))
 
                 Return True
-            Catch
+            Catch ex As Exception
                 ' Clean up if something went wrong
+                Console.WriteLine(ex.Message)
                 Directory.Delete(Path.Combine(Path.GetTempPath(), $"{_appName}_Update"), True)
                 Throw
             End Try
@@ -146,6 +153,49 @@ Module UpdateApp
             End Try
         End Sub
 
+        Public Sub DownloadFile(Username As String, Password As String, fileName As String)
+            Dim ftp = "ftp://185.190.153.249:21"
+            Dim ftpFolder = "/Razvoj/"
+            Try
+                Dim request As FtpWebRequest = CType(WebRequest.Create(ftp & ftpFolder & fileName), FtpWebRequest)
+                request.Method = WebRequestMethods.Ftp.DownloadFile
+
+                request.Credentials = New NetworkCredential(Username, Password)
+                request.UsePassive = False
+                request.UseBinary = True
+                request.EnableSsl = False
+
+                If File.Exists(My.Application.Info.DirectoryPath & "\" & fileName) Then File.Delete(My.Application.Info.DirectoryPath & "\" & fileName)
+
+                Dim response As FtpWebResponse = CType(request.GetResponse(), FtpWebResponse)
+                Using responseStream As Stream = response.GetResponseStream()
+                    Using fileStream As Stream = New FileStream(My.Application.Info.DirectoryPath & "\" & fileName, FileMode.CreateNew)
+                        responseStream.CopyTo(fileStream)
+                    End Using
+                End Using
+            Catch ex As WebException
+                Throw New Exception(TryCast(ex.Response, FtpWebResponse).StatusDescription)
+            End Try
+        End Sub
+
+        Public Shared Sub ExtractToDirectoryWithOverwrite(ByVal sourceArchiveFileName As String, ByVal destinationDirectoryName As String, ByVal Optional entryNameEncoding As Encoding = Nothing)
+            Using archive As ZipArchive = ZipFile.Open(sourceArchiveFileName, ZipArchiveMode.Read, entryNameEncoding)
+
+                For Each entry As ZipArchiveEntry In archive.Entries
+                    Dim destinationPath As String = Path.Combine(destinationDirectoryName, entry.FullName)
+                    Dim destinationDirectory As String = Path.GetDirectoryName(destinationPath)
+
+                    If Not Directory.Exists(destinationDirectory) Then
+                        Directory.CreateDirectory(destinationDirectory)
+                    End If
+
+                    If Not String.IsNullOrEmpty(Path.GetFileName(destinationPath)) Then
+                        entry.ExtractToFile(destinationPath, overwrite:=True)
+                    End If
+                Next
+            End Using
+        End Sub
+
 
         'Private Function CalculateFileChecksum(filePath As String) As String
         '    Using sha256 = sha256.Create()
@@ -156,6 +206,8 @@ Module UpdateApp
         '        End Using
         '    End Using
         'End Function
+
+
     End Class
 
     ' Update to match the API response:
@@ -195,10 +247,10 @@ Module UpdateApp
 
                 ' Step 3: Prepare restart command
                 Dim startInfo = New ProcessStartInfo With {
-    .FileName = currentExePath,
-    .UseShellExecute = True,
-    .Arguments = "--updated" ' Optional flag to handle post-update
-}
+                                                            .FileName = currentExePath,
+                                                            .UseShellExecute = True,
+                                                            .Arguments = "--updated" ' Optional flag to handle post-update
+                                                          }
 
                 ' Step 4: Start new version and exit current
                 Process.Start(startInfo)

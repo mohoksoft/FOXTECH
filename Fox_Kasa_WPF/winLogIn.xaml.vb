@@ -1,11 +1,12 @@
 ﻿Imports System.Data.SqlClient
+Imports System.IO
 Imports System.Reflection
 Imports Fox_Kasa_WPF.UpdateApp
 
 Public Class winLogIn
-    Private ApiBaseUrl As String = KonekcijaAPI
-    Private Const AppName As String = "Fox_Kasa_WPF"
-    Private _updateService As UpdateService = New UpdateService(ApiBaseUrl, AppName)
+    'Private ApiBaseUrl As String = KonekcijaAPI
+    'Private Const AppName As String = "Fox_Kasa_WPF"
+    'Private _updateService As UpdateService = New UpdateService(ApiBaseUrl, AppName)
 
     Private Async Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
         KonekcijaAPI = GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://192.168.1.11:7040/MPLocal")
@@ -19,7 +20,7 @@ Public Class winLogIn
         Kineski = GetSetting(My.Application.Info.Title, "Settings", "Kineski", False)
         PrijavljenaKasaLozinka = GetSetting(My.Application.Info.Title, "Settings", "PrijavljenaKasaLozinka", "")
         DisplayPort = GetSetting(My.Application.Info.Title, "Settings", "DisplayPort", "COM1")
-        Await CheckForUpdatesAsync()
+        'Await CheckForUpdatesAsync()
 
         connString = $"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Database=FOXTECH_MP;MultipleActiveResultSets=true"
 
@@ -152,57 +153,74 @@ Public Class winLogIn
     End Sub
 
 #Region "Update APplication"
-    Private Async Function CheckForUpdatesAsync() As Task
+    'Private Async Function CheckForUpdatesAsync() As Task
 
-        ApiBaseUrl = "http://185.190.153.249:7270/Maloprodaja/api" 'GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://185.190.153.249:7270/Maloprodaja/api")
-        _updateService = New UpdateService(ApiBaseUrl, AppName)
-        Try
-            Dim version As Version = Assembly.GetExecutingAssembly().GetName().Version
-            UpdateResult = Await _updateService.CheckForUpdatesAsync(version)
+    '    ApiBaseUrl = "http://185.190.153.249:7270/Maloprodaja/api" 'GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://185.190.153.249:7270/Maloprodaja/api")
+    '    _updateService = New UpdateService(ApiBaseUrl, AppName)
+    '    Try
+    '        Dim version As Version = Assembly.GetExecutingAssembly().GetName().Version
+    '        UpdateResult = Await _updateService.CheckForUpdatesAsync(version)
 
-            If UpdateResult.UpdateAvailable Then
-                ' Show update dialog
-                Dim dialog = New winUpdate()
-                If dialog.ShowDialog() = True Then
-                    ' User accepted the update
-                    Dim progressDialog = New winProgress()
-                    progressDialog.Show()
+    '        If UpdateResult.UpdateAvailable Then
 
-                    Dim progress = New Progress(Of Double)(Sub(p) progressDialog.ProgressValue = p)
-                    Try
-                        '_updateService.DownloadReleaseNotes("ftp_user", "Dimitrije32!", AppName)
-                        Dim success = Await _updateService.DownloadAndApplyUpdateAsync(UpdateResult, progress)
+    '            ' Show update dialog
+    '            Dim dialog = New winUpdate()
+    '            If dialog.ShowDialog() = True Then
+    '                If File.Exists("Update_Agent.exe") = False Then
+    '                    _updateService.DownloadFile("ftp_user", "Dimitrije32!", "Update_Agent.exe")
+    '                End If
 
-                        If success Then
-                            progressDialog.Close()
-                            MessageBox.Show(Recnik.DajRec("Nova verzija instalisana. Restartujte aplikaciju.", Kineski))
-                            'App.Current.Shutdown();
-                        End If
-                    Catch ex As Exception
-                        progressDialog.Close()
-                        MessageBox.Show(Recnik.DajRec($"Greska: {ex.Message}", Kineski))
-                        Debug.WriteLine(Recnik.DajRec($"Greska prilikom instalacije nove verzije: {ex.Message}", Kineski))
-                    End Try
-                ElseIf UpdateResult.IsMandatory Then
-                    MessageBox.Show(Recnik.DajRec("Ovo azuriranje je obavezno. Aplikacija ce se zatvoriti.", Kineski))
-                    End
-                End If
-            End If
-        Catch ex As Exception
-            ' Log error but don't prevent app from running
-            Debug.WriteLine(Recnik.DajRec($"Provera nove verzije nije uspela: {ex.Message}", Kineski))
-        End Try
+    '                Dim startInfo = New ProcessStartInfo With {
+    '                                                            .FileName = "Update_Agent.exe",
+    '                                                            .UseShellExecute = True,
+    '                                                            .Arguments = "--updated" ' Optional flag to handle post-update
+    '                                                          }
 
-        'Dim login = New FrmLogIn()
-        ''If login.ShowDialog() = DialogResult.OK Then
-        '    ' If login successful, show main form
-        '    Dim main = New FrmLogIn()
-        '    main.Show()
-        'Else
-        '    End ' Exit app if login failed
-        'End If
+    '                ' Step 4: Start update_agent
+    '                Process.Start(startInfo)
 
-    End Function
+
+    '                ' User accepted the update
+    '                'Dim progressDialog = New winProgress()
+    '                'progressDialog.Show()
+
+    '                'Dim progress = New Progress(Of Double)(Sub(p) progressDialog.ProgressValue = p)
+    '                'Try
+    '                '    '_updateService.DownloadReleaseNotes("ftp_user", "Dimitrije32!", AppName)
+    '                '    Dim success = Await _updateService.DownloadAndApplyUpdateAsync(UpdateResult, progress)
+
+    '                '    If success Then
+    '                '        progressDialog.Close()
+    '                '        MessageBox.Show(Recnik.DajRec("Nova verzija instalisana. Restartujte aplikaciju.", Kineski))
+    '                '        'App.Current.Shutdown();
+    '                '    End If
+    '                'Catch ex As Exception
+    '                '    progressDialog.Close()
+    '                '    MessageBox.Show(Recnik.DajRec($"Greska: {ex.Message}", Kineski))
+    '                '    Debug.WriteLine(Recnik.DajRec($"Greska prilikom instalacije nove verzije: {ex.Message}", Kineski))
+    '                'End Try
+    '            ElseIf UpdateResult.IsMandatory Then
+    '                MessageBox.Show(Recnik.DajRec("Ovo azuriranje je obavezno. Aplikacija ce se zatvoriti.", Kineski))
+    '                End
+    '            End If
+    '        End If
+    '    Catch ex As Exception
+    '        ' Log error but don't prevent app from running
+    '        Debug.WriteLine(Recnik.DajRec($"Provera nove verzije nije uspela: {ex.Message}", Kineski))
+    '    End Try
+
+    '    'Dim login = New FrmLogIn()
+    '    ''If login.ShowDialog() = DialogResult.OK Then
+    '    '    ' If login successful, show main form
+    '    '    Dim main = New FrmLogIn()
+    '    '    main.Show()
+    '    'Else
+    '    '    End ' Exit app if login failed
+    '    'End If
+
+    'End Function
 
 #End Region
+
+
 End Class

@@ -1,6 +1,7 @@
 ﻿Imports System.Data
 Imports System.Data.SqlClient
 Imports System.Globalization
+Imports System.IO
 Imports System.IO.Ports
 Imports System.Net.Http.Headers
 Imports System.Printing
@@ -35,16 +36,22 @@ Class MainWindow
 
     Dim artBC_Sifra As New Artikal
 
+    Private ApiBaseUrl As String = KonekcijaAPI
+    Private Const AppName As String = "Fox_Kasa_WPF"
+    Private _updateService As UpdateService = New UpdateService(ApiBaseUrl, AppName)
+
     Sub New()
         InitializeComponent()
     End Sub
 
 #Region "FRM"
-    Private Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
+    Private Async Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
         If IsAlreadyRunning() Then
             MessageBox.Show(Recnik.DajRec("Aplikacija je vec pokrenuta.", Kineski), "FOXTECH Kasa", MessageBoxButton.OK, MessageBoxImage.Exclamation)
             End
         End If
+
+        Await CheckForUpdatesAsync()
 
         'Dim lFont As Font
         Dim version As Version = Assembly.GetExecutingAssembly().GetName().Version
@@ -634,6 +641,73 @@ Class MainWindow
 
         Return lista
     End Function
+
+    Private Async Function CheckForUpdatesAsync() As Task
+
+        ApiBaseUrl = "http://185.190.153.249:7270/Maloprodaja/api" 'GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://185.190.153.249:7270/Maloprodaja/api")
+        _updateService = New UpdateService(ApiBaseUrl, AppName)
+        Try
+            Dim version As Version = Assembly.GetExecutingAssembly().GetName().Version
+            UpdateResult = Await _updateService.CheckForUpdatesAsync(version)
+
+            If UpdateResult.UpdateAvailable Then
+
+                ' Show update dialog
+                Dim dialog = New winUpdate()
+                If dialog.ShowDialog() = True Then
+                    If File.Exists("Update_Agent.exe") = False Then
+                        _updateService.DownloadFile("ftp_user", "Dimitrije32!", "Update_Agent.exe")
+                    End If
+
+                    Dim startInfo = New ProcessStartInfo With {
+                                                                .FileName = "Update_Agent.exe",
+                                                                .UseShellExecute = True,
+                                                                .Arguments = "--updated" ' Optional flag to handle post-update
+                                                              }
+
+                    ' Step 4: Start update_agent
+                    Process.Start(startInfo)
+
+
+                    ' User accepted the update
+                    'Dim progressDialog = New winProgress()
+                    'progressDialog.Show()
+
+                    'Dim progress = New Progress(Of Double)(Sub(p) progressDialog.ProgressValue = p)
+                    'Try
+                    '    '_updateService.DownloadReleaseNotes("ftp_user", "Dimitrije32!", AppName)
+                    '    Dim success = Await _updateService.DownloadAndApplyUpdateAsync(UpdateResult, progress)
+
+                    '    If success Then
+                    '        progressDialog.Close()
+                    '        MessageBox.Show(Recnik.DajRec("Nova verzija instalisana. Restartujte aplikaciju.", Kineski))
+                    '        'App.Current.Shutdown();
+                    '    End If
+                    'Catch ex As Exception
+                    '    progressDialog.Close()
+                    '    MessageBox.Show(Recnik.DajRec($"Greska: {ex.Message}", Kineski))
+                    '    Debug.WriteLine(Recnik.DajRec($"Greska prilikom instalacije nove verzije: {ex.Message}", Kineski))
+                    'End Try
+                ElseIf UpdateResult.IsMandatory Then
+                    MessageBox.Show(Recnik.DajRec("Ovo azuriranje je obavezno. Aplikacija ce se zatvoriti.", Kineski))
+                    End
+                End If
+            End If
+        Catch ex As Exception
+            ' Log error but don't prevent app from running
+            Debug.WriteLine(Recnik.DajRec($"Provera nove verzije nije uspela: {ex.Message}", Kineski))
+        End Try
+
+        'Dim login = New FrmLogIn()
+        ''If login.ShowDialog() = DialogResult.OK Then
+        '    ' If login successful, show main form
+        '    Dim main = New FrmLogIn()
+        '    main.Show()
+        'Else
+        '    End ' Exit app if login failed
+        'End If
+
+    End Function
 #End Region
 
 
@@ -900,7 +974,7 @@ Class MainWindow
                 Dim cellInfo As DataGridCellInfo = New DataGridCellInfo(item, column)
 
                 GrdStavke.SelectedCells.Add(cellInfo)
-                    Dim cell As DataGridCell = GetDataGridCell(GrdStavke.SelectedCells(0))
+                Dim cell As DataGridCell = GetDataGridCell(GrdStavke.SelectedCells(0))
                 If cell IsNot Nothing Then
                     'cell.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#FF4F6D7A"))
                     cell.Focus()
