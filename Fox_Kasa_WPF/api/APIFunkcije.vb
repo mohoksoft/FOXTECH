@@ -2494,33 +2494,48 @@ Module APIFunkcije
 
     Public Function SnimiPFRFiskalnog(sufPFR As Suf) As Response
         Dim lp As New Response
+        Dim reader As SqlDataReader
         lp.Status = "OK"
         lp.Message = "PFR broj snimljen!"
 
         Try
+
             Veza.Open()
-            Dim cmd = New SqlCommand("INSERT INTO FiskalniRacunPFR VALUES(@Prodavnica,@Kasa,@Broj,@Field,@Ferror,@InvoiceNumber,@sdcDateTime,
+
+            Dim cmdPFR As SqlCommand = New SqlCommand("SELECT * FROM FiskalniRacunPFR WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj", Veza)
+            cmdPFR.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica
+            cmdPFR.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa
+            cmdPFR.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj
+            reader = cmdPFR.ExecuteReader
+
+            If reader.HasRows = False Then
+                reader.Close()
+                Dim cmd = New SqlCommand("INSERT INTO FiskalniRacunPFR VALUES(@Prodavnica,@Kasa,@Broj,@Field,@Ferror,@InvoiceNumber,@sdcDateTime,
                                     @invoiceCounter,@verificationUrl,@Status,@Iznos,@Refundacija,@BackUp)", Veza)
-            cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica
-            cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa
-            cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj
-            cmd.Parameters.Add("@Field", SqlDbType.NVarChar).Value = sufPFR.field
-            cmd.Parameters.Add("@Ferror", SqlDbType.NVarChar).Value = sufPFR.ferror
-            cmd.Parameters.Add("@InvoiceNumber", SqlDbType.NVarChar).Value = sufPFR.InvoiceNumber
-            cmd.Parameters.Add("@sdcDateTime", SqlDbType.NVarChar).Value = sufPFR.sdcDateTime
-            cmd.Parameters.Add("@invoiceCounter", SqlDbType.NVarChar).Value = sufPFR.invoiceCounter
-            cmd.Parameters.Add("@verificationUrl", SqlDbType.NVarChar).Value = sufPFR.verificationUrl
-            cmd.Parameters.Add("@Status", SqlDbType.NVarChar).Value = sufPFR.Status
-            cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = sufPFR.Iznos
-            cmd.Parameters.Add("@Refundacija", SqlDbType.Bit).Value = False
-            cmd.Parameters.Add("@BackUp", SqlDbType.Bit).Value = False
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = sufPFR.Prodavnica
+                cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = sufPFR.Kasa
+                cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = sufPFR.Broj
+                cmd.Parameters.Add("@Field", SqlDbType.NVarChar).Value = sufPFR.field
+                cmd.Parameters.Add("@Ferror", SqlDbType.NVarChar).Value = sufPFR.ferror
+                cmd.Parameters.Add("@InvoiceNumber", SqlDbType.NVarChar).Value = sufPFR.InvoiceNumber
+                cmd.Parameters.Add("@sdcDateTime", SqlDbType.NVarChar).Value = sufPFR.sdcDateTime
+                cmd.Parameters.Add("@invoiceCounter", SqlDbType.NVarChar).Value = sufPFR.invoiceCounter
+                cmd.Parameters.Add("@verificationUrl", SqlDbType.NVarChar).Value = sufPFR.verificationUrl
+                cmd.Parameters.Add("@Status", SqlDbType.NVarChar).Value = sufPFR.Status
+                cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = sufPFR.Iznos
+                cmd.Parameters.Add("@Refundacija", SqlDbType.Bit).Value = False
+                cmd.Parameters.Add("@BackUp", SqlDbType.Bit).Value = False
 
-            cmd.ExecuteNonQuery()
+                cmd.ExecuteNonQuery()
 
-            Veza.Close()
+            End If
+            reader.Close()
+
         Catch ex As Exception
             lp.Status = "Error"
             lp.Message = ex.Message
+        Finally
+            Veza.Close()
         End Try
 
 
