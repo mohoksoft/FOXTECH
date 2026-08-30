@@ -1,4 +1,10 @@
-﻿Novo u verziji 3.4.7 :
+﻿Novo u verziji 3.5.2 :
+- Ispravljena greska pri stampanju nalepnica kada se koristi Honeywell stampac. 
+Novo u verziji 3.5.1 :
+- Stampa velikih nalepnica. Za stampac Honeywell podesiti u Properties samog stampaca,
+  jednu nalepnicu ukupne sirine. Na primer ako je traka sa dve nalepnice sirine po 50mm,
+  podesiti jednu od 152mm. (sirina nalepnice plus gap)
+Novo u verziji 3.4.7 :
 - Dodato upozorenje za poresku stopu o obaveznosti unosa pri unosu novog artikla.
 Novo u verziji 3.4.6 :
 - Ispravljena greska stampanja "RSD" na nalepnici kada se koriguje postojeca.

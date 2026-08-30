@@ -721,6 +721,9 @@ Public Class StampaUlazFront
         Dim cmdPrint As Button = (New Taster()).DajTasterVeci("cmdPrint", Recnik.DajRec("Štampaj", Kineski), Recnik.DajRec("Štampaj nalepnice svih stavki", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrint_Click, 420)
         modulGrid.Children.Add(cmdPrint)
 
+        Dim cmdPrintQ As Button = (New Taster()).DajTasterVeci("cmdPrintQ", Recnik.DajRec("Štampaj Q", Kineski), Recnik.DajRec("Štampaj nalepnice svih stavki", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrintQ_Click, 475)
+        modulGrid.Children.Add(cmdPrintQ)
+
         'Dim cmdPreview As Button = (New Taster()).DajTasterVeci("cmdPreview", Recnik.DajRec("Preview", Kineski), Recnik.DajRec("Pregled pre štampe", Kineski), "pack://application:,,,/icons/preview32.png", AddressOf cmdPreview_Click, 310)
         'modulGrid.Children.Add(cmdPreview)
     End Sub
@@ -862,7 +865,7 @@ Public Class StampaUlazFront
                                     .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod, .Y = YBarCod, .FontSize = 10, .Sirina = BCSirina, .Visina = BCVisina, .Poravnanje = HorizontalAlignment.Left},
                                     .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTTekst, .Y = YBCTekst, .FontSize = FontBCTekst, .Poravnanje = HorizontalAlignment.Left},
                                     .Lokacija = New Polje With {.Tekst = nalepnica.Lokacija, .X = XLokacija, .Y = YLokacija, .FontSize = FontLokacija, .Poravnanje = HorizontalAlignment.Right},
-                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu , .X = XValuta, .Y = YValuta, .FontSize = FontValuta, .Poravnanje = HorizontalAlignment.Right},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta, .Y = YValuta, .FontSize = FontValuta, .Poravnanje = HorizontalAlignment.Right},
                                     .Cena = New Polje With {.Tekst = nalepnica.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena, .Y = YCena, .FontSize = FontCena, .Poravnanje = HorizontalAlignment.Right}
                                 }
                                 End If
@@ -961,6 +964,120 @@ Public Class StampaUlazFront
             Next
             _printer = New NalepnicaPrinter(sirina, visina, gap, 3, dg) ' 32x20mm, gap 2mm, 3 po redu
             _printer.PrintLabels(stikeri, KojaNalepnica)
+        End If
+    End Sub
+
+    Async Sub cmdPrintQ_Click(sender As Object, e As RoutedEventArgs)
+        Dim Kolicina As Integer = 0
+        Dim sirina As Double = 50
+        Dim visina As Double = 40
+        Dim gap As Double = 2
+        Dim dg As Double = 0
+        Dim NazivPrintera As String = ""
+        'KojaNalepnica = "C"
+
+        Dim printDialog As New PrintDialog()
+        If printDialog.ShowDialog() = False Then
+            Exit Sub
+        Else
+            NazivPrintera = printDialog.PrintQueue.FullName
+        End If
+
+        borderPreview.Visibility = Visibility.Hidden
+        If GrdStavke.SelectedItems.Count > 0 Then
+            Dim stikeri As New Dictionary(Of NalepnicaPrint, Integer)
+            For Each item In GrdStavke.SelectedItems
+                Dim nalepnica As Nalepnica = CType(item, Nalepnica)
+                If nalepnica.KolicinaZaStampu > 0 Then
+                    Kolicina = nalepnica.KolicinaZaStampu
+                    Dim art As Artikal = Await DajArtikalPoSifri(PrijavljenaProdavnica, nalepnica.Sifra, True)
+                    If art IsNot Nothing Then
+                        sirina = SirinaNalepnice_mm_C
+                        visina = VisinaNalepnice_mm_C
+                        gap = HorizontalGap
+                        dg = DeltaGap
+                        If NalepnicaDatum Then
+                            _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_C, .Y = YNaziv_C, .FontSize = FontNaziv_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski_C, .Y = YNazivKineski_C, .FontSize = FontNazivKineski_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod_C, .Y = YBarCod_C, .FontSize = 10, .Sirina = BCSirina_C, .Visina = BCVisina_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTekst_C, .Y = YBCTekst_C, .FontSize = FontBCTekst_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Lokacija = New Polje With {.Tekst = nalepnica.Lokacija, .X = XLokacija_C, .Y = YLokacija_C, .FontSize = FontLokacija_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta_C, .Y = YValuta_C, .FontSize = FontValuta_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Cena = New Polje With {.Tekst = nalepnica.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena_C, .Y = YCena_C, .FontSize = FontCena_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Datum = New Polje With {.Tekst = nalepnica.Datum, .X = XDatum_C, .Y = YDatum_C, .FontSize = FontDatum_C, .Poravnanje = HorizontalAlignment.Right},
+                                    .Sifra = New Polje With {.Tekst = nalepnica.Sifra, .X = XSifra_C, .Y = YSifra_C, .FontSize = FontSifra_C, .Poravnanje = HorizontalAlignment.Left}
+                                }
+                        Else
+                            _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_C, .Y = YNaziv_C, .FontSize = FontNaziv_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski_C, .Y = YNazivKineski_C, .FontSize = FontNazivKineski_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod_C, .Y = YBarCod_C, .FontSize = 10, .Sirina = BCSirina_C, .Visina = BCVisina_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTekst_C, .Y = YBCTekst_C, .FontSize = FontBCTekst_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Lokacija = New Polje With {.Tekst = nalepnica.Lokacija, .X = XLokacija_C, .Y = YLokacija_C, .FontSize = FontLokacija_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta_C, .Y = YValuta_C, .FontSize = FontValuta_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Cena = New Polje With {.Tekst = nalepnica.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena_C, .Y = YCena_C, .FontSize = FontCena_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Sifra = New Polje With {.Tekst = nalepnica.Sifra, .X = XSifra_C, .Y = YSifra_C, .FontSize = FontSifra_C, .Poravnanje = HorizontalAlignment.Left}
+                                }
+                        End If
+
+                        stikeri.Add(_sticker, Kolicina)
+                    Else
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                    End If
+                End If
+            Next
+            _printer = New NalepnicaPrinter(sirina, visina, gap, 2, dg) ' 32x20mm, gap 2mm, 3 po redu
+            _printer.PrintLabels(stikeri, "C",, NazivPrintera)
+        Else
+            Dim stikeri As New Dictionary(Of NalepnicaPrint, Integer)
+            For Each item In GrdStavke.Items
+
+                Dim nalepnica As Nalepnica = CType(item, Nalepnica)
+                If nalepnica.KolicinaZaStampu > 0 Then
+                    Kolicina = nalepnica.KolicinaZaStampu
+                    Dim art As Artikal = Await DajArtikalPoSifri(PrijavljenaProdavnica, nalepnica.Sifra, True)
+                    If art IsNot Nothing Then
+                        sirina = SirinaNalepnice_mm_C
+                        visina = VisinaNalepnice_mm_C
+                        gap = HorizontalGap
+                        dg = DeltaGap
+                        If NalepnicaDatum Then
+                            _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_C, .Y = YNaziv_C, .FontSize = FontNaziv_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski_C, .Y = YNazivKineski_C, .FontSize = FontNazivKineski_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod_C, .Y = YBarCod_C, .FontSize = 10, .Sirina = BCSirina_C, .Visina = BCVisina_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTekst_C, .Y = YBCTekst_C, .FontSize = FontBCTekst_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Lokacija = New Polje With {.Tekst = nalepnica.Lokacija, .X = XLokacija_C, .Y = YLokacija_C, .FontSize = FontLokacija_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta_C, .Y = YValuta_C, .FontSize = FontValuta_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Datum = New Polje With {.Tekst = nalepnica.Datum, .X = XDatum_C, .Y = YDatum_C, .FontSize = FontDatum_C, .Poravnanje = HorizontalAlignment.Right},
+                                    .Cena = New Polje With {.Tekst = nalepnica.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena_C, .Y = YCena_C, .FontSize = FontCena_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Sifra = New Polje With {.Tekst = nalepnica.Sifra, .X = XSifra_C, .Y = YSifra_C, .FontSize = FontSifra_C, .Poravnanje = HorizontalAlignment.Left}
+                                }
+                        Else
+
+                            _sticker = New NalepnicaPrint With {
+                                    .Naziv = New Polje With {.Tekst = art.NazivSrpski, .X = XNaziv_C, .Y = YNaziv_C, .FontSize = FontNaziv_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .NazivKineski = New Polje With {.Tekst = art.NazivKineski, .X = XNazivKineski_C, .Y = YNazivKineski_C, .FontSize = FontNazivKineski_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BarCode = New Polje With {.Tekst = art.BarCod, .X = XBarCod_C, .Y = YBarCod_C, .FontSize = 10, .Sirina = BCSirina_C, .Visina = BCVisina_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .BCTekst = New Polje With {.Tekst = art.BarCod, .X = XBCTekst_C, .Y = YBCTekst_C, .FontSize = FontBCTekst_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Lokacija = New Polje With {.Tekst = nalepnica.Lokacija, .X = XLokacija_C, .Y = YLokacija_C, .FontSize = FontLokacija_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Valuta = New Polje With {.Tekst = ValutaZaNalepnicu, .X = XValuta_C, .Y = YValuta_C, .FontSize = FontValuta_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Cena = New Polje With {.Tekst = nalepnica.Cena.ToString("F2", CultureInfo.InvariantCulture), .X = XCena_C, .Y = YCena_C, .FontSize = FontCena_C, .Poravnanje = HorizontalAlignment.Left},
+                                    .Sifra = New Polje With {.Tekst = nalepnica.Sifra, .X = XSifra_C, .Y = YSifra_C, .FontSize = FontSifra_C, .Poravnanje = HorizontalAlignment.Left}
+                                }
+                        End If
+
+
+                        stikeri.Add(_sticker, Kolicina)
+
+                    Else
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                    End If
+                End If
+            Next
+            _printer = New NalepnicaPrinter(sirina, visina, gap, 2, dg) ' 32x20mm, gap 2mm, 3 po redu
+            _printer.PrintLabels(stikeri, "C",, NazivPrintera)
         End If
     End Sub
 

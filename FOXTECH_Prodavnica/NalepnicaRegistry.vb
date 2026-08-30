@@ -76,6 +76,47 @@
 
     Public GapNazivSrpskiLokacija_B As Integer = 2
     Public GapNazivKineskiCena_B As Integer = 2
+
+    Public XNaziv_C As Integer = 5
+    Public YNaziv_C As Integer = 10
+    Public XBarCod_C As Integer = 20
+    Public YBarCod_C As Integer = 80
+    Public BCSirina_C As Integer = 120
+    Public BCVisina_C As Integer = 50
+    Public XBCTekst_C As Integer = 10
+    Public YBCTekst_C As Integer = 65
+    Public XLokacija_C As Integer = 128
+    Public YLokacija_C As Integer = 20
+    Public XValuta_C As Integer = 115
+    Public YValuta_C As Integer = 115
+    Public XCena_C As Integer = 115
+    Public YCena_C As Integer = 123
+    Public XNazivKineski_C As Integer = 5
+    Public YNazivKineski_C As Integer = 120
+
+    Public XDatum_C As Integer = 55
+    Public YDatum_C As Integer = 80
+    Public FontDatum_C As Integer = 8
+
+    Public XSifra_C As Integer = 10
+    Public YSifra_C As Integer = 80
+    Public FontSifra_C As Integer = 8
+
+    Public HorizontalGap_C As Integer = 130
+    Public DeltaGap_C As Double = 0
+    Public VerticalGap_C As Integer = 35
+    Public SirinaNalepnice_mm_C As Integer = 50
+    Public VisinaNalepnice_mm_C As Integer = 40
+
+    Public FontNazivKineski_C As Integer = 15
+    Public FontNaziv_C As Integer = 15
+    Public FontBCTekst_C As Integer = 12
+    Public FontLokacija_C As Integer = 10
+    Public FontValuta_C As Integer = 8
+    Public FontCena_C As Integer = 20
+
+    Public GapNazivSrpskiLokacija_C As Integer = 2
+    Public GapNazivKineskiCena_C As Integer = 2
 End Module
 
 Public Class Polje

@@ -96,7 +96,7 @@ Public Class NalepnicaPrinter
         pd.PrintDocument(doc.DocumentPaginator, "Nalepnice")
     End Sub
 
-    Public Sub PrintLabels(stickeri As Dictionary(Of NalepnicaPrint, Integer), Vrsta As String, Optional prvaNalepnica As Integer = 0)
+    Public Sub PrintLabels(stickeri As Dictionary(Of NalepnicaPrint, Integer), Vrsta As String, Optional prvaNalepnica As Integer = 0, Optional NazivPrintera As String = "")
         Dim doc As New FixedDocument()
 
         ' veličina stranice: ukupna širina (label + gap) * broj po redu
@@ -123,7 +123,7 @@ Public Class NalepnicaPrinter
                     fixedPage.Children.Add(labelCanvas)
 
                     prvaNalepnica += 1
-                    If prvaNalepnica = 3 Then
+                    If prvaNalepnica = _labelsPerRow Then
                         CType(pageContent, IAddChild).AddChild(fixedPage)
                         doc.Pages.Add(pageContent)
                         prvaNalepnica = 0
@@ -141,9 +141,21 @@ Public Class NalepnicaPrinter
             doc.Pages.Add(pageContent)
         End If
 
-        Dim pd As New PrintDialog()
-        pd.PrintQueue = LocalPrintServer.GetDefaultPrintQueue()
-        pd.PrintDocument(doc.DocumentPaginator, "Nalepnice")
+        If String.IsNullOrEmpty(NazivPrintera) Then
+            Dim pd As New PrintDialog()
+            pd.PrintQueue = LocalPrintServer.GetDefaultPrintQueue()
+            pd.PrintDocument(doc.DocumentPaginator, "Nalepnice")
+        Else
+            Dim pd As New PrintDialog()
+
+            ' Pronalaženje i dodeljivanje specifičnog štampača dijalogu
+            Dim printServer As New LocalPrintServer()
+            Dim printQueue As PrintQueue = printServer.GetPrintQueue(NazivPrintera)
+
+            pd.PrintQueue = printQueue
+            pd.PrintDocument(doc.DocumentPaginator, "Nalepnice")
+        End If
+
     End Sub
 
     Private Function AddTextField(canvas As Canvas, polje As Polje, offsetX As Double, offsetY As Double, nalepnicaSirina As Double, align As HorizontalAlignment, Optional MaxSirina As Double = 0) As Double
@@ -228,7 +240,7 @@ Public Class NalepnicaPrinter
 
             ' Kreiraj Border za fiksne dimenzije
             Dim border As New Border()
-            If vrsta = "A" Then
+            If vrsta = "A" Or vrsta = "C" Then
                 'border.Width = MmToDip(27)
                 'border.Height = MmToDip(8)
                 border.Width = sirinaBC
@@ -336,6 +348,19 @@ Public Class NalepnicaPrinter
                 AddTextField2(canvas, sticker.Sifra, offsetX, offsetY, _labelWidth, sticker.Sifra.Poravnanje)
                 ' dodaj barcode
                 AddBarcode3(canvas, sticker.BarCode, offsetX, offsetY, vrsta, sticker.BarCode.Sirina, sticker.BarCode.Visina)
+            Case "C"
+                Dim sirina = AddTextField2(canvas, sticker.Lokacija, offsetX, offsetY, _labelWidth, sticker.Lokacija.Poravnanje)
+
+                AddTextField2(canvas, sticker.Naziv, offsetX, offsetY, _labelWidth, sticker.Naziv.Poravnanje, MmToDip(SirinaNalepnice_mm_C))
+
+                AddTextField2(canvas, sticker.BCTekst, offsetX, offsetY, _labelWidth, sticker.BCTekst.Poravnanje)
+                AddTextField2(canvas, sticker.Valuta, offsetX, offsetY, _labelWidth, sticker.Valuta.Poravnanje)
+                sirina = AddTextField2(canvas, sticker.Cena, offsetX, offsetY, _labelWidth, sticker.Cena.Poravnanje)
+                AddTextField2(canvas, sticker.NazivKineski, offsetX, offsetY, _labelWidth, sticker.NazivKineski.Poravnanje, MmToDip(SirinaNalepnice_mm_C) - (sirina + GapNazivKineskiCena))
+                AddTextField2(canvas, sticker.Sifra, offsetX, offsetY, _labelWidth, sticker.Sifra.Poravnanje)
+                ' dodaj barcode
+                AddBarcode3(canvas, sticker.BarCode, offsetX, offsetY, vrsta, sticker.BarCode.Sirina, sticker.BarCode.Visina)
+                If NalepnicaDatum Then AddTextField2(canvas, sticker.Datum, offsetX, offsetY, _labelWidth, sticker.Datum.Poravnanje)
         End Select
 
 
@@ -349,7 +374,8 @@ Public Class NalepnicaPrinter
                               offsetY As Double,
                               nalepnicaSirina As Double,
                               align As HorizontalAlignment,
-                              Optional MaxSirina As Double = 0) As Double
+                              Optional MaxSirina As Double = 0,
+                              Optional sirinaNalepnice_mm_C As Integer = Nothing) As Double
 
         If polje Is Nothing OrElse String.IsNullOrWhiteSpace(polje.Tekst) Then Return 0
 
