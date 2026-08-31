@@ -413,7 +413,7 @@ Public Class PrometFront
         Else
             datumDO = DateTime.Now.ToString("yyyy-MM-dd")
         End If
-        'PrometZaDatum(If(selectedDate.HasValue, selectedDate.Value, DateTime.Now))
+        PrometZaDatum(If(selectedDate.HasValue, selectedDate.Value, DateTime.Now))
     End Sub
 
     Public Async Sub PrometZaDatum(datum As DateTime)
