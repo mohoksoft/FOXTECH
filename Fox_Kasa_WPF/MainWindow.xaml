@@ -303,7 +303,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 <TextBox x:Name="txtKasa" FontSize="16" FontWeight="Bold" MinWidth="80" Height="27" Margin="1,1,1,1"
                         Grid.Column="2" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
                 <TextBox x:Name="txtBroj" FontSize="16" FontWeight="Bold" MinWidth="90" Height="27" Margin="1,1,1,1" PreviewKeyDown="txtBroj_PreviewKeyDown"
-                        Grid.Column="3" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left"  />
+                        Grid.Column="3" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
                 <TextBox x:Name="txtDatum" FontSize="16" FontWeight="Bold" Width="120" Height="27" Margin="1,1,1,1"
                         Grid.Column="4" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
 
@@ -751,7 +751,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     Margin="5" Grid.Column="0"/>
 
                     <TextBox Grid.Column="1" x:Name="TxtUkupno" Text="{Binding Ukupno}" FontSize="28" FontWeight="Bold" Background="#e6a0a0"
-                    TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="5"/>
+                    TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="5" IsReadOnly="True"/>
 
                     <!--<Label x:Name="lblUkupno" Content="UKUPNO" FontSize="24" Grid.Column="5"
                             Padding="0" Foreground="Black" HorizontalContentAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" />

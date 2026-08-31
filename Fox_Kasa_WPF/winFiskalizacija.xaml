@@ -92,34 +92,42 @@ BorderThickness="{TemplateBinding BorderThickness}">
         <Border Grid.Column="0" Grid.Row="0" Background="#FF4F6D7A" Margin="5,5,5,5" >
             <Grid>
                 <TextBox x:Name="TxtUkupno" FontSize="30" Margin="300,40,0,0" Background="#e6a0a0"
-                    Width="200" Height="40" Grid.Column="0" Grid.Row="0" 
+                    Width="200" Height="40" Grid.Column="0" Grid.Row="0" IsReadOnly="True"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtGotovina" FontSize="24" Margin="300,90,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtGotovina_KeyDown" PreviewMouseDown="TxtGotovina_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtGotovina_KeyDown" PreviewMouseDown="TxtGotovina_PreviewMouseDown" LostFocus="TxtGotovina_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtKartica" FontSize="24" Margin="300,140,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtKartica_KeyDown" PreviewMouseDown="TxtKartica_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtKartica_KeyDown" PreviewMouseDown="TxtKartica_PreviewMouseDown" LostFocus="TxtKartica_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left"  />
                 <TextBox x:Name="TxtCek" FontSize="24" Margin="300,190,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtCek_KeyDown" PreviewMouseDown="TxtCek_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtCek_KeyDown" PreviewMouseDown="TxtCek_PreviewMouseDown" LostFocus="TxtCek_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtVirman" FontSize="24" Margin="300,240,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtVirman_KeyDown" PreviewMouseDown="TxtVirman_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtVirman_KeyDown" PreviewMouseDown="TxtVirman_PreviewMouseDown" LostFocus="TxtVirman_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtVaucer" FontSize="24" Margin="300,290,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtVaucer_KeyDown" PreviewMouseDown="TxtVaucer_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtVaucer_KeyDown" PreviewMouseDown="TxtVaucer_PreviewMouseDown" LostFocus="TxtVaucer_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtIPS" FontSize="24" Margin="300,340,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtIPS_KeyDown" PreviewMouseDown="TxtIPS_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtIPS_KeyDown" PreviewMouseDown="TxtIPS_PreviewMouseDown" LostFocus="TxtIPS_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtOstalo" FontSize="24" Margin="300,390,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtOstalo_KeyDown" PreviewMouseDown="TxtOstalo_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtOstalo_KeyDown" PreviewMouseDown="TxtOstalo_PreviewMouseDown" LostFocus="TxtOstalo_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtAvans" FontSize="24" Margin="300,440,0,0" Background="White"
-                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" KeyDown="TxtAvans_KeyDown" PreviewMouseDown="TxtAvans_PreviewMouseDown"
+                    Width="200" Height="35" Grid.Column="0" Grid.Row="0" 
+                    KeyDown="TxtAvans_KeyDown" PreviewMouseDown="TxtAvans_PreviewMouseDown" LostFocus="TxtAvans_LostFocus"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
                 <TextBox x:Name="TxtPovracaj" FontSize="30" Margin="300,490,0,0" Background="LightSteelBlue"
-                    Width="200" Height="40" Grid.Column="0" Grid.Row="0" 
+                    Width="200" Height="40" Grid.Column="0" Grid.Row="0" IsReadOnly="True"
                     HorizontalContentAlignment="Right" VerticalAlignment="Top" HorizontalAlignment="Left" />
 
                 <Label x:Name="lblUkupno" Content="UKUPNO" FontSize="20" 
@@ -201,7 +209,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
                 <TextBox x:Name="TxtSifraVrsteRacuna" FontSize="20" Margin="250,40,0,0" Background="LightSteelBlue"
-                            Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                            Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" IsReadOnly="True" />
                 <Label x:Name="LblVrstaRacuna" Content="VRSTA RAČUNA" FontSize="18" Margin="46,45,0,0" Padding="0" Foreground="White" 
                             Grid.Column="0" Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="190" />
 
@@ -209,7 +217,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
                 <TextBox x:Name="TxtSifraTransakcije" FontSize="20" Margin="250,90,0,0" Background="LightSteelBlue"
-                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" IsReadOnly="True" />
                 <Label x:Name="LblTransakcija" Content="TRANSAKCIJA" FontSize="18" Margin="46,95,0,0" Padding="0" Foreground="White" 
                         Grid.Column="0"  Height="25" HorizontalContentAlignment="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Width="183" />
 
@@ -231,7 +239,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         Width="200" Height="35" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" >
                 </ComboBox>
                 <TextBox x:Name="TxtSifraIdentifikacije" FontSize="20" Margin="250,300,0,0" Background="LightSteelBlue"
-                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                        Width="60" Height="35" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Left" IsReadOnly="True" />
 
 
                 <TextBox x:Name="TxtIdentifikacija" FontSize="20" Margin="250,350,0,0" Background="White" PreviewKeyDown="TxtIdentifikacija_PreviewKeyDown"

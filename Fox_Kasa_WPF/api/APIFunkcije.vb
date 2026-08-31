@@ -2578,7 +2578,7 @@ Module APIFunkcije
 
         Try
             Veza.Open()
-            Using command As SqlCommand = New SqlCommand("SELECT * FROM FiskalniRacunPFR ORDER BY InvoiceNumber DESC", Veza)
+            Using command As SqlCommand = New SqlCommand("SELECT * FROM FiskalniRacunPFR ORDER BY Broj DESC", Veza)
                 Using reader As SqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         Dim sufLista As Suf = New Suf With {

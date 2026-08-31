@@ -182,6 +182,10 @@ Public Class winFiskalizacija
 
             cmdFiskalniRacun_Click(sender, e)
         End If
+
+        If e.Key = Key.F8 Then
+            CmdOdustajanje_Click(sender, e)
+        End If
     End Sub
 
 
@@ -207,6 +211,13 @@ Public Class winFiskalizacija
             tb.Focus()
             tb.SelectAll()
             e.Handled = True
+        End If
+    End Sub
+    Private Sub TxtGotovina_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtGotovina.Text) Then
+            TxtGotovina.Text = FormatNumber(TxtGotovina.Text, 2,,, TriState.True)
+        Else
+            TxtGotovina.Text = "0.00"
         End If
     End Sub
     Private Sub TxtKartica_KeyDown(sender As Object, e As KeyEventArgs)
@@ -238,6 +249,13 @@ Public Class winFiskalizacija
             e.Handled = True
         End If
     End Sub
+    Private Sub TxtKartica_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtKartica.Text) Then
+            TxtKartica.Text = FormatNumber(TxtKartica.Text, 2,,, TriState.True)
+        Else
+            TxtKartica.Text = "0.00"
+        End If
+    End Sub
     Private Sub TxtCek_KeyDown(sender As Object, e As KeyEventArgs)
 
         If e.Key = Key.Enter And IsNumeric(TxtCek.Text) Then
@@ -266,6 +284,11 @@ Public Class winFiskalizacija
         End If
     End Sub
     Private Sub TxtCek_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtCek.Text) Then
+            TxtCek.Text = FormatNumber(TxtCek.Text, 2,,, TriState.True)
+        Else
+            TxtCek.Text = "0.00"
+        End If
 
         If TxtCek.Text > CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text) Then
             TxtCek.Text = CDbl(TxtUkupno.Text) - CDbl(TxtGotovina.Text) - CDbl(TxtKartica.Text)
@@ -292,6 +315,13 @@ Public Class winFiskalizacija
             e.Handled = True
         End If
     End Sub
+    Private Sub TxtVirman_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtVirman.Text) Then
+            TxtVirman.Text = FormatNumber(TxtVirman.Text, 2,,, TriState.True)
+        Else
+            TxtVirman.Text = "0.00"
+        End If
+    End Sub
     Private Sub TxtVaucer_KeyDown(sender As Object, e As KeyEventArgs)
 
         If e.Key = Key.Enter And IsNumeric(TxtVaucer.Text) Then
@@ -308,6 +338,13 @@ Public Class winFiskalizacija
             tb.Focus()
             tb.SelectAll()
             e.Handled = True
+        End If
+    End Sub
+    Private Sub TxtVaucer_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtVaucer.Text) Then
+            TxtVaucer.Text = FormatNumber(TxtVaucer.Text, 2,,, TriState.True)
+        Else
+            TxtVaucer.Text = "0.00"
         End If
     End Sub
     Private Sub TxtIPS_KeyDown(sender As Object, e As KeyEventArgs)
@@ -328,6 +365,13 @@ Public Class winFiskalizacija
             e.Handled = True
         End If
     End Sub
+    Private Sub TxtIPS_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtIPS.Text) Then
+            TxtIPS.Text = FormatNumber(TxtIPS.Text, 2,,, TriState.True)
+        Else
+            TxtIPS.Text = "0.00"
+        End If
+    End Sub
     Private Sub TxtOstalo_KeyDown(sender As Object, e As KeyEventArgs)
 
         If e.Key = Key.Enter And IsNumeric(TxtOstalo.Text) Then
@@ -344,6 +388,13 @@ Public Class winFiskalizacija
             tb.Focus()
             tb.SelectAll()
             e.Handled = True
+        End If
+    End Sub
+    Private Sub TxtOstalo_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtOstalo.Text) Then
+            TxtOstalo.Text = FormatNumber(TxtOstalo.Text, 2,,, TriState.True)
+        Else
+            TxtOstalo.Text = "0.00"
         End If
     End Sub
     Private Sub TxtAvans_KeyDown(sender As Object, e As KeyEventArgs)
@@ -364,9 +415,13 @@ Public Class winFiskalizacija
             e.Handled = True
         End If
     End Sub
-
-
-
+    Private Sub TxtAvans_LostFocus(sender As Object, e As RoutedEventArgs)
+        If IsNumeric(TxtAvans.Text) Then
+            TxtAvans.Text = FormatNumber(TxtAvans.Text, 2,,, TriState.True)
+        Else
+            TxtAvans.Text = "0.00"
+        End If
+    End Sub
 
 #End Region
 
@@ -442,20 +497,12 @@ Public Class winFiskalizacija
         Dim OstalaPlacanjaUkupno As Double
         Dim Povracaj As Double
 
-        'If CmbTransakcija.SelectedValue = 2 Then
-
-        '    MsgBox("Ušao!")
-        'Else
         OstalaPlacanjaUkupno = CDbl(TxtKartica.Text) + CDbl(TxtCek.Text) + CDbl(TxtVirman.Text) + CDbl(TxtVaucer.Text) + CDbl(TxtIPS.Text) + CDbl(TxtOstalo.Text) + CDbl(TxtAvans.Text)
 
         OstaloZaGotovinu = CDbl(TxtUkupno.Text) - OstalaPlacanjaUkupno
         Povracaj = CDbl(TxtGotovina.Text) - OstaloZaGotovinu
 
-        'If Fiskalizacija Then
-        '    TxtGotovina.Text = FormatNumber(OstaloZaGotovinu, 2,,, TriState.True)
-        'Else
         TxtGotovina.Text = FormatNumber(TxtGotovina.Text, 2,,, TriState.True)
-        'End If
 
         TxtKartica.Text = FormatNumber(TxtKartica.Text, 2,,, TriState.True)
         TxtCek.Text = FormatNumber(TxtCek.Text, 2,,, TriState.True)
@@ -464,9 +511,6 @@ Public Class winFiskalizacija
         TxtIPS.Text = FormatNumber(TxtIPS.Text, 2,,, TriState.True)
         TxtOstalo.Text = FormatNumber(TxtOstalo.Text, 2,,, TriState.True)
         TxtAvans.Text = FormatNumber(TxtAvans.Text, 2,,, TriState.True)
-
-        'End If
-
 
         TxtPovracaj.Text = FormatNumber(Povracaj, 2,,, TriState.True)
 
@@ -776,7 +820,6 @@ Public Class winFiskalizacija
     Private Async Sub cmdFiskalniRacun_Click(sender As Object, e As RoutedEventArgs)
         Dim resp As New Response
 
-        Fiskalizacija = True
         cmdFiskalniRacun.IsEnabled = False
 
         If CmbTransakcija.SelectedValue = 2 Then
@@ -830,23 +873,21 @@ Public Class winFiskalizacija
             End If
         End If
 
-        resp = SnimanjeVrstePlacanja()
-        resp = UpdateZaglavlje(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna,
-                                    TxtSifraVrsteRacuna.Text, TxtSifraTransakcije.Text, TxtReferentniDokument.Text, TxtReferentnoVreme.Text,
-                                    TxtSifraIdentifikacije.Text, TxtIdentifikacija.Text)
-
         Dim tekst As String = TxtFajlAsync()
         FiskalniFajl(LokacijaFiskalnogTXT, NazivFajla, tekst)
         FiskalniFajl(LokacijaFiskalnogTXT2, NazivFajla, tekst)
 
-        resp = FiskalizacijaRacuna(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna)
-
-        Application.ApiSender.Enqueue(fracun)
-
         Cursor = Cursors.Wait
         If Await SnimiPFR() = "OK" Then
-            Fiskalizacija = False
             Parametri.Refundacija = False
+
+            resp = SnimanjeVrstePlacanja()
+            resp = UpdateZaglavlje(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna,
+                                    TxtSifraVrsteRacuna.Text, TxtSifraTransakcije.Text, TxtReferentniDokument.Text, TxtReferentnoVreme.Text,
+                                    TxtSifraIdentifikacije.Text, TxtIdentifikacija.Text)
+            resp = FiskalizacijaRacuna(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna)
+
+            Application.ApiSender.Enqueue(fracun)
 
             Displej.BrisiDisplej()
 
