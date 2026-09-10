@@ -241,6 +241,7 @@ Class MainWindow
     End Sub
 
     Private Sub cmdTrazi_Click(sender As Object, e As RoutedEventArgs)
+        SekvencaZaTrazenje = txtTrazi.Text
         If TekuciDokument = "Artikli" Then
             Dim tmpArts As New List(Of Artikal)
             tmpArts = Proizvodi.Where(Function(x) x.Sifra.ToString Like txtTrazi.Text & "*").ToList()

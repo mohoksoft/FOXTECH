@@ -409,7 +409,7 @@ Public Class PrometFront
 
         Dim selectedDate As DateTime? = DatDatumDo.SelectedDate
         If selectedDate.HasValue Then
-            datumDO = DateAdd("d", 1, selectedDate.Value).ToString("yyyy-MM-dd")
+            datumDO = selectedDate.Value.ToString("yyyy-MM-dd")
         Else
             datumDO = DateTime.Now.ToString("yyyy-MM-dd")
         End If
@@ -435,7 +435,7 @@ Public Class PrometFront
 
     Public Async Sub cmdPregledZaPeriod_Click(sender As Object, e As RoutedEventArgs)
         prozor.Cursor = Cursors.Wait
-        prometzaperiod = Await DajPeriodicniPromet(pProdavnica, datumOD, datumDO)
+        prometzaperiod = Await DajPeriodicniPromet(pProdavnica, datumOD, DateAdd("d", 1, CDate(datumDO)).ToString("yyyy-MM-dd"))
 
         DBGridKolonePrometZaPeriod()
 

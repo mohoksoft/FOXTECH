@@ -57,6 +57,8 @@ Module Globalne
     Public TerminZaPromet As String
     Public EMailZaKnjigovodju As String
 
+    Public SekvencaZaTrazenje As String = ""
+
     Structure paramet
         Dim Broj As Long
         Dim BrojString As String
@@ -131,6 +133,47 @@ Module Globalne
         Dim v = Environment.OSVersion.Version
         ' Win10 = major 10
         Return v.Major >= 10
+    End Function
+
+    Public Function TraziArtikle(lProizvodi As List(Of Artikal), stasetrazi As String)
+        Dim resp As New List(Of Artikal)
+
+        resp = lProizvodi.Where(Function(x) x.Sifra.ToString Like stasetrazi & "*").ToList()
+        If resp.Count = 0 Then
+            '    Dim af As New ArtikliFront
+            '    af.Prodavnica = PrijavljenaProdavnica
+            '    af.modulGrid = modulGrid
+            '    af.sPanel = tbPanel
+            '    af.mainPanel = mainPanel
+            '    af.Artikli = tmpArts
+            '    af.SetInterface()
+            'Else
+            resp = lProizvodi.Where(Function(x) x.NazivSrpski.ToLower Like stasetrazi.ToLower & "*").ToList()
+            If resp.Count = 0 Then
+                '    Dim af As New ArtikliFront
+                '    af.Prodavnica = PrijavljenaProdavnica
+                '    af.modulGrid = modulGrid
+                '    af.sPanel = tbPanel
+                '    af.mainPanel = mainPanel
+                '    af.Artikli = tmpArts
+                '    af.SetInterface()
+                'Else
+                resp = lProizvodi.Where(Function(x) x.NazivKineski Like stasetrazi & "*").ToList()
+                If resp.Count = 0 Then
+                    '    Dim af As New ArtikliFront
+                    '    af.Prodavnica = PrijavljenaProdavnica
+                    '    af.modulGrid = modulGrid
+                    '    af.sPanel = tbPanel
+                    '    af.mainPanel = mainPanel
+                    '    af.Artikli = tmpArts
+                    '    af.SetInterface()
+                    'Else
+                    MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), "Pretraga", MessageBoxButton.OK, MessageBoxImage.Information)
+                End If
+            End If
+        End If
+
+        Return resp
     End Function
 
 End Module

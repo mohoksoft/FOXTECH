@@ -15,6 +15,7 @@ Public Class ArtikliFront
     Public Property Prodavnica As Integer = 1
     Public Property UnosIzUlaza As Boolean = False
     Public Property UnosIzUlazaBroj As Integer
+    Public Property txtTraziArt As New TextBox
 
     Private Action As String = ""
 
@@ -675,6 +676,10 @@ Public Class ArtikliFront
         Dim r As Response = Nothing
         If Action = "New" Then
             r = Await SnimiArtikal(art, True)
+            If r.Status <> "OK" Then
+                MsgBox(Recnik.DajRec("Greška prilikom snimanja artikla: " & r.Message, Kineski), MsgBoxStyle.Critical)
+                Return
+            End If
         ElseIf Action = "Edit" Then
             Dim ln As List(Of Nalepnica) = Await DajNalepniceZaSifruArtikla(PrijavljenaProdavnica, TxtSifra.Text)
             If ln.Count > 0 Then
@@ -695,14 +700,23 @@ Public Class ArtikliFront
             End If
         End If
 
-        If r.Status <> "OK" Then
-            MessageBox.Show(r.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
-        Else
-            MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Information)
+        If r IsNot Nothing Then
+
+            If r.Status <> "OK" Then
+                MessageBox.Show(r.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+            Else
+                MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Information)
+            End If
         End If
 
         sPanel.Children.Clear()
-        Artikli = Await DajArtikle(Prodavnica, True)
+
+        If SekvencaZaTrazenje <> "" Then
+            Artikli = Await DajArtikle(Prodavnica, True)
+            Artikli = TraziArtikle(Artikli, SekvencaZaTrazenje)
+        Else
+            Artikli = Await DajArtikle(Prodavnica, True)
+        End If
         Artikli = Artikli.OrderByDescending(Function(x) x.Sifra).ToList()
 
         dGrid1.ItemsSource = Nothing
