@@ -23,6 +23,11 @@ Module Globalne
     Public PrijavljenaKasaLozinka As String
     Public LozinkaSumaNefiskalizovani As String
 
+    Public LogovanjeKasira As Boolean
+    Public PrijavljeniKasirSifra As Integer = 0
+    Public PrijavljeniKasirIme As String = "RADNIK"
+    Public PrijavljeniKasirLozinka As String = ""
+
     Public Kineski As Boolean
 
     Public NivoPristupa As Integer
@@ -45,6 +50,7 @@ Module Globalne
 
     Public Cena1Din As Boolean
     Public Vaucer As Boolean
+    Public PIB As String
 
     Public SufTimOut As Integer
 
@@ -74,7 +80,11 @@ Module Globalne
         Dim RefundacijaBrojFiskalnogRacuna As Integer
         Dim RefundacijaReferentniDokument As String
         Dim RefundacijaReferentnoVreme As String
+        Dim PredracunBrojFiskalnogRacuna As Integer
+        Dim PredracunReferentniDokument As String
+        Dim PredracunReferentnoVreme As String
         Dim Refundacija As Boolean
+        Dim Predracun As Boolean
         Dim BrojString As String
         Dim ID As Long
         Dim BrojDokumenta As Long

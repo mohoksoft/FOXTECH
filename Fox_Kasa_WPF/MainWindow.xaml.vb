@@ -113,11 +113,20 @@ Class MainWindow
         SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 5)
 
         Valuta = GetSetting(My.Application.Info.Title, "Settings", "Valuta", "RSD")
+        PIB = GetSetting(My.Application.Info.Title, "Settings", "PIB", "PIB")
 
         If POSUredjajPrikljucen Then
             CmdKrajDanaPOS.Visibility = Visibility.Visible
         Else
             CmdKrajDanaPOS.Visibility = Visibility.Hidden
+        End If
+
+        If LogovanjeKasira Then
+            cmdKasir.Visibility = Visibility.Visible
+            tbKasir.Text = PrijavljeniKasirIme
+        Else
+            cmdKasir.Visibility = Visibility.Hidden
+            PrijavljeniKasirIme = "RADNIK"
         End If
 
         If Vaucer Then
@@ -172,6 +181,8 @@ Class MainWindow
         SaveSetting(My.Application.Info.Title, "Settings", "SufTimOut", SufTimOut)
 
         SaveSetting(My.Application.Info.Title, "Settings", "Valuta", Valuta)
+        SaveSetting(My.Application.Info.Title, "Settings", "PIB", PIB)
+
 
     End Sub
 
@@ -481,6 +492,7 @@ Class MainWindow
         zaglavlje.VrstaIdentifikacije = OsnovnaIdentifikacija
         zaglavlje.Identifikacija = ""
         zaglavlje.VremeFiskalizacije = Now.ToString("HH:mm")
+        zaglavlje.Kasir = PrijavljeniKasirSifra
 
         resp = SnimiFRZaglavlje(zaglavlje)
 
@@ -936,7 +948,7 @@ Class MainWindow
             Case Key.F11
                 'cena
                 e.Handled = True
-                GrdStavke.SelectedCells.Clear()
+                If GrdStavke.SelectedItems.Count = 0 Then GrdStavke.SelectedCells.Clear()
                 If GrdStavke.Items.Count = 0 Then Exit Sub
                 GrdStavke.SelectionUnit = DataGridSelectionUnit.Cell
                 Dim item = GrdStavke.Items(GrdStavke.Items.Count - 1)
@@ -950,7 +962,7 @@ Class MainWindow
             Case Key.F12
                 'kolicina
                 e.Handled = True
-                GrdStavke.SelectedCells.Clear()
+                If GrdStavke.SelectedItems.Count = 0 Then GrdStavke.SelectedCells.Clear()
                 If GrdStavke.Items.Count = 0 Then Exit Sub
                 GrdStavke.SelectionUnit = DataGridSelectionUnit.Cell
                 Dim item = GrdStavke.Items(GrdStavke.Items.Count - 1)
@@ -966,7 +978,7 @@ Class MainWindow
             Case Key.F10
                 'rabat
                 e.Handled = True
-                GrdStavke.SelectedCells.Clear()
+                If GrdStavke.SelectedItems.Count = 0 Then GrdStavke.SelectedCells.Clear()
                 If GrdStavke.Items.Count = 0 Then Exit Sub
                 GrdStavke.SelectionUnit = DataGridSelectionUnit.Cell
                 Dim item = GrdStavke.Items(GrdStavke.Items.Count - 1)
@@ -2059,6 +2071,39 @@ Class MainWindow
 
     End Sub
 
+    Private Sub CmdPredracun_Click(sender As Object, e As RoutedEventArgs)
+
+        Dim FrmP As New winPredracun
+        FrmP.ShowDialog()
+
+        If IsNumeric(Parametri.PredracunBrojFiskalnogRacuna) And Parametri.PredracunBrojFiskalnogRacuna > 0 Then
+
+            DajNoviBrojFiskalnog()
+            BrisiPolja()
+
+            Dim respSP As New Response
+            respSP = SnimiStavkePredracun(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna, txtBroj.Text)
+            Dim resp As New Response
+            resp = SnimiFiskalniRacun()
+            Dim respR As New Response
+            respR = UpdatePFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna)
+
+            If resp.Status = "OK" And respSP.Status = "OK" Then
+                Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
+                DajStavkeZaGrid(stavke)
+                DajSume()
+                Displej.BrisiDisplej()
+                Displej.PisiPrviRed("PREDRAČUN - RAČUN")
+                Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
+            Else
+                MsgBox(resp.Message & vbCrLf & respSP.Message)
+            End If
+
+            Parametri.Refundacija = True
+        End If
+
+    End Sub
+
     Private Sub CmdPregledPrometa_Click(sender As Object, e As RoutedEventArgs)
 
     End Sub
@@ -2315,6 +2360,22 @@ Class MainWindow
     'End Sub
 
 
+    Private Sub cmdKasir_Click(sender As Object, e As RoutedEventArgs)
+
+        PrijavljeniKasirSifra = Nothing
+        PrijavljeniKasirIme = Nothing
+        PrijavljeniKasirLozinka = Nothing
+
+        tbKasir.Text = Nothing
+
+        Dim FrmLog As New winLogInKasira
+        FrmLog.Topmost = True
+        FrmLog.ShowDialog()
+
+        tbKasir.Text = PrijavljeniKasirIme
+        txtSifraArtikla.Focus()
+
+    End Sub
 #End Region
 
 
@@ -2777,6 +2838,9 @@ Class MainWindow
         Process.Start(IO.Path.Combine(IO.Path.GetTempPath(), PDFExport.NazivPDFFajla))
 
     End Sub
+
+
+
 #End Region
 
 

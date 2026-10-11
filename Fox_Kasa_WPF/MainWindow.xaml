@@ -140,8 +140,29 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     <RowDefinition Height="10*" />
                 </Grid.RowDefinitions>
 
+                <Grid Grid.Row="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="cmdKasir"  Style="{StaticResource RoundedButtonStyle}" ToolTip="Sign Out" Click="cmdKasir_Click" Visibility="Hidden"
+                                Margin="10,10,10,10" MinHeight="48" Cursor="Hand" Grid.Row="1" Background="#FF4F6D7A" Foreground="White" >
+                        <Grid >
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Image Grid.Column="0" Source="/icons/Kasir.png" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="" x:Name="tbKasir" Foreground="White" FontSize="16" Margin="5,0,0,0"   
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                </Grid>
+                
                 <Grid Grid.Row="2">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -203,22 +224,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                                 VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                         </Grid>
                     </Button>
-
-                    <Button x:Name="CmdPregledFiskalnih" ToolTip="Pregled fiskalnih računa - PDF" Style="{StaticResource RoundedButtonStyle}" Click="CmdPregledFiskalnih_Click"
-                                Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="5" Background="#FF4F6D7A" Foreground="White" >
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="50"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Image Grid.Column="0" Source="/icons/DnevniPromet.png" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="Pregled fiskalnih" x:Name="tbPregledFiskalnih" Foreground="White" FontSize="16" Margin="5,0,0,0"   
-                                VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                    </Button>
                     
-                    <DatePicker x:Name="dtpDatumPregleda" Margin="10,5,10,0" Grid.Row="6" Visibility="Hidden" SelectedDateChanged="dtpDatumPregleda_SelectedDateChanged"/>
-
                     <Button x:Name="CmdRefundacija" ToolTip="Refundacija fiskalnih računa" Style="{StaticResource RoundedButtonStyle}" Click="CmdRefundacija_Click"
                                 Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="4" Background="#FF4F6D7A" Foreground="White" >
                         <Grid>
@@ -232,11 +238,40 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         </Grid>
                     </Button>
 
+                    <Button x:Name="CmdPredracun" ToolTip="Predračun fiskalnih računa" Style="{StaticResource RoundedButtonStyle}" Click="CmdPredracun_Click"
+                            Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="5" Background="#FF4F6D7A" Foreground="White" >
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Image Grid.Column="0" Source="/icons/DnevniPromet.png" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Predračun" x:Name="tbPredracun" Foreground="White" FontSize="16" Margin="5,0,0,0"   
+                                VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="CmdPregledFiskalnih" ToolTip="Pregled fiskalnih računa - PDF" Style="{StaticResource RoundedButtonStyle}" Click="CmdPregledFiskalnih_Click"
+                                Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="6" Background="#FF4F6D7A" Foreground="White" >
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Image Grid.Column="0" Source="/icons/DnevniPromet.png" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Pregled fiskalnih" x:Name="tbPregledFiskalnih" Foreground="White" FontSize="16" Margin="5,0,0,0"   
+                                VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Button>
+                    
+                    <DatePicker x:Name="dtpDatumPregleda" Margin="10,5,10,0" Grid.Row="7" Visibility="Hidden" SelectedDateChanged="dtpDatumPregleda_SelectedDateChanged"/>
+
+
                     <Image x:Name="imageWebSocket" ToolTip="FOXTECH - Dimitrije" Height="50" Source="/icons/warningWEBsocket.png" VerticalAlignment="Bottom"  
-                         HorizontalAlignment="Left" Width="50" Grid.Row="7" />
+                         HorizontalAlignment="Left" Width="50" Grid.Row="8" />
 
                     <Button x:Name="cmdNefiskalizovaniSuma"  Style="{StaticResource RoundedButtonStyle}" Click="cmdNefiskalizovaniSuma_Click"
-                         Cursor="Hand" Background="#FF4F6D7A" Foreground="White" HorizontalAlignment="Right" Width="50" Height="40" Grid.Row="7"
+                         Cursor="Hand" Background="#FF4F6D7A" Foreground="White" HorizontalAlignment="Right" Width="50" Height="40" Grid.Row="8"
                          VerticalAlignment="Bottom" >
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="50">
                             <TextBlock Text="..." x:Name="tbNefiskalizovaniSuma" Foreground="white" FontSize="16" Margin="10,0,0,0"   
@@ -658,18 +693,27 @@ BorderThickness="{TemplateBinding BorderThickness}">
             <DataGrid x:Name="GrdDnevniPromet" Grid.Column="1" AutoGenerateColumns="False" Margin="5"
                     CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" IsReadOnly="True" 
                     SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" FontSize="16" RowHeight="30"
-                    VerticalScrollBarVisibility="Auto" Height="173" 
-                    VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Width="Auto" >
+                    VerticalScrollBarVisibility="Auto" Height="173" HorizontalScrollBarVisibility="Auto"
+                    VerticalAlignment="Bottom" Width="Auto" >
 
                 <DataGrid.Columns>
-                    <DataGridTextColumn x:Name="colArtikalID" Header="Vrsta plaćanja" Binding="{Binding Naziv}" Width="3*"/>
-                    <DataGridTextColumn x:Name="colArtikalSifra" Header="Iznos" Binding="{Binding Iznos, StringFormat={}{0:N2}}" Width="2*">
+                    <DataGridTextColumn x:Name="colArtikalID" Header="V. plaćanja" Binding="{Binding Naziv}" Width="2.5*"/>
+                    <DataGridTextColumn x:Name="colArtikalSifra" Header="Iznos" Binding="{Binding Iznos, StringFormat={}{0:N2}}" Width="3*">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="TextAlignment" Value="Right"/>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
+
+                    <DataGridTextColumn x:Name="colVrstaRacuna" Header="V.R." Binding="{Binding VrstaRacunaSifra}" Width="0.8*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextAlignment" Value="Right"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                
                 </DataGrid.Columns>
             </DataGrid>
 
@@ -776,4 +820,6 @@ BorderThickness="{TemplateBinding BorderThickness}">
 
 
     </Grid>
+    
+    
 </Window>

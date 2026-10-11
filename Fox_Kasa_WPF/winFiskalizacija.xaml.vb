@@ -707,7 +707,7 @@ Public Class winFiskalizacija
                     & "payment:5;" & FormatNumber(frvau, 2,,, TriState.False) & vbCrLf _
                     & "payment:6;" & FormatNumber(frips_, 2,,, TriState.False) & vbCrLf _
                     & "payment:7;" & FormatNumber(frost, 2,,, TriState.False) & vbCrLf _
-                    & "cashier:RADNIK" & vbCrLf _
+                    & "cashier: " & PrijavljeniKasirIme & vbCrLf _
                     & "buyerId:" & FRIdentifikacija & vbCrLf _
                     & "buyerCostCenterId:" & vbCrLf _
                     & "referentDocumentNumber:" & FRReferentniDokument & vbCrLf _
@@ -719,7 +719,7 @@ Public Class winFiskalizacija
         Return zaglavlje
     End Function
     Function TxtStavke() As String
-        Dim stavkeFR As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna)
+        Dim stavkeFR As List(Of FiskalniRacunStavka) = DajStavkeZaFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna)
 
         Dim stavke As String = ""
 
@@ -1106,25 +1106,9 @@ Public Class winFiskalizacija
 
             CrtajTekst(s.Kolicina.ToString("###,##0"), 14, pixelsPerDip, dc, 570, y, False, FlowDirection.RightToLeft)
 
-            CrtajTekst(
-                s.ProdajnaCena.ToString("###,##0.00"),
-                14,
-                pixelsPerDip,
-                dc,
-                660,
-                y,
-                False,
-                FlowDirection.RightToLeft)
+            CrtajTekst(s.ProdajnaCena.ToString("###,##0.00"), 14, pixelsPerDip, dc, 660, y, False, FlowDirection.RightToLeft)
 
-            CrtajTekst(
-                s.Iznos.ToString("###,##0.00"),
-                14,
-                pixelsPerDip,
-                dc,
-                760,
-                y,
-                False,
-                FlowDirection.RightToLeft)
+            CrtajTekst(s.Iznos.ToString("###,##0.00"), 14, pixelsPerDip, dc, 760, y, False, FlowDirection.RightToLeft)
 
             y += 20
 
@@ -1134,8 +1118,8 @@ Public Class winFiskalizacija
 
         y += 20
         'dc.DrawLine(Pen, New Point(x, y), New Point(x + 750, y))
-        Dim pen As New Pen(Brushes.Black, 1.5)
-        dc.DrawLine(pen, New Point(50, y), New Point(800, y))
+        Dim pen As New Pen(Brushes.Black, 1)
+        dc.DrawLine(pen, New Point(50, y), New Point(780, y))
 
         y += 20
         CrtajTekst("UKUPNO   (" & Valuta & "): ", 14, pixelsPerDip, dc, 550, y, True)
@@ -1148,8 +1132,15 @@ Public Class winFiskalizacija
         y += 25
         CrtajTekst(PrijavljenaKasa & " / " & Parametri.BrojFiskalnogRacuna, 16, pixelsPerDip, dc, 50, y, False)
 
-        y += 50
+        y += 100
+        dc.DrawLine(pen, New Point(50, y), New Point(250, y))
+        dc.DrawLine(pen, New Point(550, y), New Point(780, y))
 
+        y += 15
+        CrtajTekst("Račun primio", 14, pixelsPerDip, dc, 50, y, False)
+        CrtajTekst("Fakturisao", 14, pixelsPerDip, dc, 550, y, False)
+
+        y += 75
         CrtajTekst("* * * * * * * * * * OVO NIJE FISKALNI RAČUN * * * * * * * * * * *", 16, pixelsPerDip, dc, 50, y, True)
 
         dc.Close()
@@ -1344,8 +1335,8 @@ Public Class winFiskalizacija
 
         y += 20
 
-        Dim pen As New Pen(Brushes.Black, 1.5)
-        dc.DrawLine(pen, New Point(50, y), New Point(800, y))
+        Dim pen As New Pen(Brushes.Black, 1)
+        dc.DrawLine(pen, New Point(50, y), New Point(780, y))
 
         y += 20
     End Sub
@@ -1384,13 +1375,13 @@ Public Class winFiskalizacija
 
         y += 30
 
-        CrtajTekst("PIB: " & SetProdavnice.PIB, 16, pixelsPerDip, dc, 50, y, True)
+        CrtajTekst(PIB & ": " & SetProdavnice.PIB, 16, pixelsPerDip, dc, 50, y, True)
         CrtajTekst(TxtAdresa.Text, 16, pixelsPerDip, dc, 450, y, True)
 
         y += 30
 
         CrtajTekst("Žiro račun: " & SetProdavnice.MaticniBroj, 16, pixelsPerDip, dc, 50, y, True)
-        CrtajTekst(TxtMesto.Text & "  PIB: " & TxtIdentifikacija.Text, 16, pixelsPerDip, dc, 450, y, True)
+        CrtajTekst(TxtMesto.Text & " " & CmbIdentifikacije.Text & " : " & TxtIdentifikacija.Text, 16, pixelsPerDip, dc, 450, y, True)
 
         y += 50
 

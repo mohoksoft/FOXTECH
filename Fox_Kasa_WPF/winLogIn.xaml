@@ -115,7 +115,15 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 <TextBox x:Name="txtLozinka" Background="Transparent" BorderThickness="0" HorizontalAlignment="Center" Width="98" Height="20" VerticalAlignment="Center" FontSize="14" />
             </Border>
 
-
+            <!-- Lozinka kasira -->
+            <TextBlock x:Name="lblLozinkaKasira" Grid.Column="0" Text="Lozinka kasira" 
+                    VerticalAlignment="Top" Foreground="White" Margin="200,160,0,0" FontSize="12" FontFamily="Verdana" Visibility="Hidden"/>
+            <Border x:Name="borderLozinkaKasira" CornerRadius="7" 
+                    Background="White" BorderBrush="Gray" BorderThickness="1" Margin="200,0,0,116" Height="27" 
+                    VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="118" Visibility="Hidden">
+                <PasswordBox x:Name="txtLozinkaKasira" Background="Transparent" BorderThickness="0" HorizontalAlignment="Center" Width="98" Height="20" 
+                         VerticalAlignment="Center" FontSize="14" PreviewKeyDown="txtLozinkaKasira_PreviewKeyDown" />
+            </Border>
 
             <!-- Buttons -->
 

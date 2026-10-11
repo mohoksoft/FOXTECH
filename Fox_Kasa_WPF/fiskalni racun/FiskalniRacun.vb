@@ -15,6 +15,7 @@
     Public Property Stavke As List(Of FiskalniRacunStavka) = New List(Of FiskalniRacunStavka)
     Public Property Iznos As Double = 0.0F
     Public Property Bekap As Boolean
+    Public Property Kasir As Integer
 End Class
 Public Class FiskalniRacunStavka
     Implements IApiMessage

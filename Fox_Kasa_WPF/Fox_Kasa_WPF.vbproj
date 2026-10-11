@@ -193,6 +193,7 @@
     </Compile>
     <Compile Include="Crtanje.vb" />
     <Compile Include="CustomFontResolver.vb" />
+    <Compile Include="fiskalni racun\Predracuni.vb" />
     <Compile Include="Globalne.vb" />
     <Compile Include="kupci\Kupci.vb" />
     <Compile Include="MainWindow.xaml.vb">
@@ -227,11 +228,17 @@
     <Compile Include="winLogIn.xaml.vb">
       <DependentUpon>winLogIn.xaml</DependentUpon>
     </Compile>
+    <Compile Include="winLogInKasira.xaml.vb">
+      <DependentUpon>winLogInKasira.xaml</DependentUpon>
+    </Compile>
     <Compile Include="winPodesavanja.xaml.vb">
       <DependentUpon>winPodesavanja.xaml</DependentUpon>
     </Compile>
     <Compile Include="winPOS.xaml.vb">
       <DependentUpon>winPOS.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winPredracun.xaml.vb">
+      <DependentUpon>winPredracun.xaml</DependentUpon>
     </Compile>
     <Compile Include="winRefundacija.xaml.vb">
       <DependentUpon>winRefundacija.xaml</DependentUpon>
@@ -448,6 +455,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="winLogInKasira.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="winPodesavanja.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -455,6 +466,10 @@
     <Page Include="winPOS.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winPredracun.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="winRefundacija.xaml">
       <SubType>Designer</SubType>
@@ -481,6 +496,9 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="icons\ok_.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="icons\Kasir.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
   <Import Project="..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />

@@ -663,7 +663,8 @@ Module APIFunkcije
                         .Identifikacija = reader("Identifikacija").ToString(),
                         .VremeFiskalizacije = reader("VremeFiskalizacije").ToString(),
                         .Fiskalizovano = Convert.ToBoolean(reader("Fiskalizovano")),
-                        .Stavke = New List(Of FiskalniRacunStavka)()
+                        .Stavke = New List(Of FiskalniRacunStavka)(),
+                        .Kasir = Convert.ToInt32(reader("Kasir"))
                     }
 
                         ' Dohvati stavke za ovaj racun
@@ -745,7 +746,8 @@ Module APIFunkcije
                                 .VrstaIdentifikacije = Convert.ToInt32(reader("VrstaIdentifikacije")),
                                 .Identifikacija = reader("Identifikacija").ToString(),
                                 .VremeFiskalizacije = Convert.ToDateTime(reader("VremeFiskalizacije")).ToString("HH:mm"),
-                                .Fiskalizovano = Convert.ToBoolean(reader("Fiskalizovano"))
+                                .Fiskalizovano = Convert.ToBoolean(reader("Fiskalizovano")),
+                                .Kasir = Convert.ToInt32(reader("Kasir"))
                             }
                         Dim cmds As SqlCommand = New SqlCommand("SELECT * FROM FiskalniRacunStavke WHERE Prodavnica = " & fr.Prodavnica & " 
                                                                 AND Kasa = " & fr.Kasa & " AND Broj = " & fr.Broj & " AND Brisanje = 0", Veza)
@@ -951,6 +953,65 @@ Module APIFunkcije
         Return stavke
     End Function
 
+    Public Function DajStavkeZaFR(prodavnica As Integer, kasa As Integer, broj As Integer) As List(Of FiskalniRacunStavka)
+        Dim stavke As New List(Of FiskalniRacunStavka)
+
+        Try
+            Using conn As New SqlConnection(connString)
+                conn.Open()
+
+                'Dim query As String = "SELECT * FROM FiskalniRacunStavke 
+                '                    WHERE Prodavnica = @Prodavnica 
+                '                    AND Kasa = @Kasa 
+                '                    AND Broj = @Broj 
+                '                    AND Brisanje = 0 
+                '                    ORDER BY Rbr"
+                Dim query As String = "Select Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, SUM(Kolicina) As Kolicina, 
+                                        Rabat, ProdajnaCena, SUM(Iznos) As Iznos, VremeUnosa, Brisanje, Bekap
+                                        FROM dbo.FiskalniRacunStavke
+                                        GROUP BY Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, Rabat, ProdajnaCena, 
+                                        VremeUnosa, Bekap, Brisanje
+                                        HAVING(Prodavnica = @Prodavnica) And (Kasa = @Kasa) And (Broj = @Broj) And (Brisanje = 0) And (SUM(Kolicina) <> 0)
+                                        ORDER BY Rbr"
+
+                Using cmd As New SqlCommand(query, conn)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+
+                    Using reader As SqlDataReader = cmd.ExecuteReader()
+                        While reader.Read()
+                            stavke.Add(New FiskalniRacunStavka With {
+                            .Prodavnica = reader.GetInt32(reader.GetOrdinal("Prodavnica")),
+                            .Kasa = reader.GetInt32(reader.GetOrdinal("Kasa")),
+                            .Broj = reader.GetInt32(reader.GetOrdinal("Broj")),
+                            .Rbr = reader.GetInt32(reader.GetOrdinal("Rbr")),
+                            .SifraArtikla = reader.GetInt32(reader.GetOrdinal("SifraArtikla")),
+                            .NazivArtikla = reader("NazivArtikla").ToString(),
+                            .JedinicaMere = reader("JedinicaMere").ToString(),
+                            .PDVTarifa = reader.GetInt32(reader.GetOrdinal("PDVTarifa")),
+                            .Cena = Convert.ToSingle(reader("Cena")),
+                            .Kolicina = Convert.ToSingle(reader("Kolicina")),
+                            .Rabat = Convert.ToSingle(reader("Rabat")),
+                            .ProdajnaCena = Convert.ToSingle(reader("ProdajnaCena")),
+                            .Iznos = Convert.ToSingle(reader("Iznos")),
+                            .VremeUnosa = reader("VremeUnosa").ToString(),
+                            .Brisanje = Convert.ToBoolean(reader("Brisanje"))
+                        })
+                        End While
+                    End Using
+                End Using
+            End Using
+
+        Catch ex As SqlException
+            Console.WriteLine($"SQL Error: {ex.Message}")
+        Catch ex As Exception
+            Console.WriteLine($"Error fetching articles: {ex.Message}")
+        End Try
+
+        Return stavke
+    End Function
+
     Public Function SnimiStavkeRefundacija(prodavnica As Integer, kasa As Integer, broj As Integer, novibroj As Integer) As Response
         Dim lp As Response = New Response
         lp.Status = "OK"
@@ -975,6 +1036,42 @@ Module APIFunkcije
                 cmd.Parameters.Add("@Rabat", SqlDbType.Decimal).Value = stavka.Rabat
                 cmd.Parameters.Add("@ProdajnaCena", SqlDbType.Decimal).Value = stavka.ProdajnaCena
                 cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = stavka.Iznos * -1
+                cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = Convert.ToDateTime(Now.ToString("HH:mm"))
+                cmd.ExecuteNonQuery()
+            Next
+
+        Catch e As SqlException
+            lp.Status = "Error"
+            lp.Message = e.Message
+        Finally
+            Veza.Close()
+        End Try
+        Return lp
+    End Function
+    Public Function SnimiStavkePredracun(prodavnica As Integer, kasa As Integer, broj As Integer, novibroj As Integer) As Response
+        Dim lp As Response = New Response
+        lp.Status = "OK"
+        Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(prodavnica, kasa, broj)
+        Try
+            Veza.Open()
+            For Each stavka As FiskalniRacunStavka In stavke
+                Dim cmd As SqlCommand = New SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, RBR, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa,
+                                Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap)
+                                VALUES (@Prodavnica, @Kasa, @Broj, @RBR, @SifraArtikla, @NazivArtikla, @JedinicaMere, @PDVTarifa,
+                                @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa,0, 0)", Veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = novibroj
+                cmd.Parameters.Add("@RBR", SqlDbType.Int).Value = stavka.Rbr
+                cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = stavka.SifraArtikla
+                cmd.Parameters.Add("@NazivArtikla", SqlDbType.NVarChar).Value = stavka.NazivArtikla
+                cmd.Parameters.Add("@JedinicaMere", SqlDbType.NVarChar).Value = stavka.JedinicaMere
+                cmd.Parameters.Add("@PDVTarifa", SqlDbType.Int).Value = stavka.PDVTarifa
+                cmd.Parameters.Add("@Cena", SqlDbType.Decimal).Value = stavka.Cena
+                cmd.Parameters.Add("@Kolicina", SqlDbType.Decimal).Value = stavka.Kolicina
+                cmd.Parameters.Add("@Rabat", SqlDbType.Decimal).Value = stavka.Rabat
+                cmd.Parameters.Add("@ProdajnaCena", SqlDbType.Decimal).Value = stavka.ProdajnaCena
+                cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = stavka.Iznos
                 cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = Convert.ToDateTime(Now.ToString("HH:mm"))
                 cmd.ExecuteNonQuery()
             Next
@@ -1085,19 +1182,29 @@ Module APIFunkcije
 
         Try
             Veza.Open()
-            Using cmd As New SqlCommand("
-            SELECT 
-                sp.Naziv, 
-                SUM(fv.Iznos) AS Iznos
-            FROM 
-                dbo.FiskalniRacunVrstePlacanja fv
-                INNER JOIN dbo.SifarnikVrstaPlacanja sp ON fv.VrstaPlacanja = sp.Sifra
-            WHERE 
-                fv.Prodavnica = @Prodavnica AND 
-                fv.Kasa = @Kasa AND 
-                fv.Datum = @Datum
-            GROUP BY 
-                sp.Naziv", Veza)
+            Using cmd As New SqlCommand("SELECT dbo.SifarnikVrstaPlacanja.Naziv, SUM(dbo.FiskalniRacunVrstePlacanja.Iznos) As Iznos, 
+                dbo.FiskalniRacun.VrstaRacuna As VrstaRacunaSifra, dbo.SifarnikVrstaRacuna.Naziv As VrstaRacunaNaziv
+                FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunVrstePlacanja ON dbo.FiskalniRacun.Prodavnica = dbo.FiskalniRacunVrstePlacanja.Prodavnica 
+                AND dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunVrstePlacanja.Kasa 
+                AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunVrstePlacanja.Broj 
+                INNER JOIN dbo.SifarnikVrstaRacuna ON dbo.FiskalniRacun.VrstaRacuna = dbo.SifarnikVrstaRacuna.Sifra 
+                INNER JOIN dbo.SifarnikVrstaPlacanja ON dbo.FiskalniRacunVrstePlacanja.VrstaPlacanja = dbo.SifarnikVrstaPlacanja.Sifra
+                WHERE dbo.FiskalniRacun.Prodavnica = @Prodavnica AND dbo.FiskalniRacun.Kasa = @Kasa AND (dbo.FiskalniRacunVrstePlacanja.Datum = @Datum)
+                GROUP BY dbo.SifarnikVrstaPlacanja.Naziv, dbo.FiskalniRacun.VrstaRacuna, dbo.SifarnikVrstaRacuna.Naziv", Veza)
+                '("
+                'SELECT 
+                '    sp.Naziv, 
+                '    SUM(fv.Iznos) AS Iznos
+                'FROM 
+                '    dbo.FiskalniRacunVrstePlacanja fv
+                '    INNER JOIN dbo.SifarnikVrstaPlacanja sp ON fv.VrstaPlacanja = sp.Sifra
+                'WHERE 
+                '    fv.Prodavnica = @Prodavnica AND 
+                '    fv.Kasa = @Kasa AND 
+                '    fv.Datum = @Datum
+                'GROUP BY 
+                '    sp.Naziv", Veza)
+
 
                 ' ✅ Parametri umesto konkatenacije stringova
                 cmd.Parameters.AddWithValue("@Prodavnica", prodavnica)
@@ -1109,7 +1216,9 @@ Module APIFunkcije
                     While reader.Read()
                         Dim dp As New DnevniPromet() With {
                         .Naziv = reader("Naziv").ToString(),
-                        .Iznos = If(IsDBNull(reader("Iznos")), 0, Convert.ToDouble(reader("Iznos")))
+                        .Iznos = If(IsDBNull(reader("Iznos")), 0, Convert.ToDouble(reader("Iznos"))),
+                        .VrstaRacunaSifra = If(IsDBNull(reader("VrstaRacunaSifra")), 0, Convert.ToInt32(reader("VrstaRacunaSifra"))),
+                        .VrstaRacunaNaziv = reader("VrstaRacunaNaziv").ToString()
                     }
                         lp.Add(dp)
                     End While
@@ -1267,11 +1376,11 @@ Module APIFunkcije
                     INSERT INTO FiskalniRacun 
                     (Prodavnica, Kasa, Broj, Datum, VrstaRacuna, Transakcija, 
                      ReferentniDokument, ReferentnoVreme, VrstaIdentifikacije, Identifikacija, 
-                     VremeFiskalizacije, Fiskalizovano, Bekap)
+                     VremeFiskalizacije, Fiskalizovano, Bekap, Kasir)
                     VALUES 
                     (@Prodavnica, @Kasa, @Broj, @Datum, @VrstaRacuna, @Transakcija, 
                      @ReferentniDokument, @ReferentnoVreme, @VrstaIdentifikacije, @Identifikacija, 
-                     @VremeFiskalizacije, @Fiskalizovano, @Bekap)", veza)
+                     @VremeFiskalizacije, @Fiskalizovano, @Bekap, @Kasir)", veza)
 
                         cmdInsert.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = zaglavlje.Prodavnica
                         cmdInsert.Parameters.Add("@Kasa", SqlDbType.Int).Value = zaglavlje.Kasa
@@ -1286,6 +1395,7 @@ Module APIFunkcije
                         cmdInsert.Parameters.Add("@VremeFiskalizacije", SqlDbType.DateTime).Value = zaglavlje.VremeFiskalizacije
                         cmdInsert.Parameters.Add("@Fiskalizovano", SqlDbType.Bit).Value = zaglavlje.Fiskalizovano
                         cmdInsert.Parameters.Add("@Bekap", SqlDbType.Bit).Value = False
+                        cmdInsert.Parameters.Add("@Kasir", SqlDbType.Int).Value = zaglavlje.Kasir
 
                         cmdInsert.ExecuteNonQuery()
                     End Using
@@ -2611,6 +2721,80 @@ Module APIFunkcije
         Return lp
     End Function
 
+    Public Function DajPredracune(prodavnica As Integer, kasa As Integer) As List(Of Predracuni)
+        Dim lp As List(Of Predracuni) = New List(Of Predracuni)()
+
+        Try
+            Veza.Open()
+            Using command As SqlCommand = New SqlCommand("SELECT dbo.FiskalniRacun.Prodavnica, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacun.Broj, 
+                                                dbo.FiskalniRacun.Datum, dbo.FiskalniRacunPFR.InvoiceNumber, dbo.FiskalniRacunPFR.sdcDateTime, 
+                                                dbo.FiskalniRacunPFR.Iznos, dbo.FiskalniRacun.VrstaRacuna, dbo.FiskalniRacunPFR.Refundacija AS Predracun 
+                                                FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunPFR 
+                                                ON dbo.FiskalniRacun.Prodavnica = dbo.FiskalniRacunPFR.Prodavnica 
+                                                AND dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunPFR.Kasa 
+                                                AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunPFR.Broj
+                                                WHERE dbo.FiskalniRacun.Prodavnica = @Prodavnica AND dbo.FiskalniRacun.Kasa = @Kasa AND dbo.FiskalniRacun.VrstaRacuna = 4
+                                                ORDER BY dbo.FiskalniRacun.Broj DESC", Veza)
+                command.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                command.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+
+                Using reader As SqlDataReader = command.ExecuteReader()
+                    While reader.Read()
+                        Dim listaPredracuna As Predracuni = New Predracuni With {
+                                .Prodavnica = Convert.ToInt32(reader("Prodavnica")),
+                                .Kasa = Convert.ToInt32(reader("Kasa")),
+                                .Broj = Convert.ToInt32(reader("Broj")),
+                                .Datum = reader("Datum").ToString,
+                                .InvoiceNumber = reader("InvoiceNumber").ToString(),
+                                .sdcDateTime = reader("sdcDateTime").ToString(),
+                                .Iznos = Convert.ToSingle(reader("Iznos")),
+                                .VrstaRacuna = Convert.ToInt32(reader("VrstaRacuna")),
+                                .Predracun = Convert.ToBoolean(reader("Predracun"))
+            }
+                        lp.Add(listaPredracuna)
+                    End While
+                    reader.Close()
+                End Using
+            End Using
+
+        Catch ex As Exception
+            Console.WriteLine($"Error fetching articles: {ex.Message}")
+        Finally
+            Veza.Close()
+        End Try
+
+
+        Return lp
+    End Function
+
+    Public Function DajKasira(prodavnica As Integer, lozinka As String) As Kasir
+        Dim lp As Kasir = New Kasir
+
+        Try
+            Veza.Open()
+            Using command As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Lozinka = @Lozinka AND Pasivan=0", Veza)
+                command.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                command.Parameters.Add("@Lozinka", SqlDbType.VarChar).Value = lozinka
+
+                Using reader As SqlDataReader = command.ExecuteReader()
+                    While reader.Read()
+                        lp.Prodavnica = reader("Prodavnica").ToString()
+                        lp.Sifra = reader("Sifra").ToString()
+                        lp.Ime = reader("Ime").ToString()
+                        lp.Lozinka = reader("Lozinka").ToString()
+                    End While
+                End Using
+            End Using
+
+        Catch ex As Exception
+            Console.WriteLine($"Error fetching : {ex.Message}")
+        Finally
+            Veza.Close()
+        End Try
+
+        Return lp
+    End Function
+
 
 #End Region
 
@@ -3090,4 +3274,11 @@ Module APIFunkcije
     End Class
 
 
+    Public Class Kasir
+        Public Property Prodavnica As Integer
+        Public Property Sifra As Integer
+        Public Property Ime As String
+        Public Property Lozinka As String
+        Public Property Pasivan As Boolean
+    End Class
 End Module

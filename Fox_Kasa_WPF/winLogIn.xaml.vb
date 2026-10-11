@@ -20,6 +20,9 @@ Public Class winLogIn
         Kineski = GetSetting(My.Application.Info.Title, "Settings", "Kineski", False)
         PrijavljenaKasaLozinka = GetSetting(My.Application.Info.Title, "Settings", "PrijavljenaKasaLozinka", "")
         DisplayPort = GetSetting(My.Application.Info.Title, "Settings", "DisplayPort", "COM1")
+
+        LogovanjeKasira = GetSetting(My.Application.Info.Title, "Settings", "LogovanjeKasira", False)
+
         'Await CheckForUpdatesAsync()
 
         connString = $"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Database=FOXTECH_MP;MultipleActiveResultSets=true"
@@ -54,6 +57,12 @@ Public Class winLogIn
         txtKasa.Text = PrijavljenaKasa
         txtLozinka.Text = PrijavljenaKasaLozinka
 
+        If LogovanjeKasira Then
+            lblLozinkaKasira.Visibility = Visibility.Visible
+            borderLozinkaKasira.Visibility = Visibility.Visible
+            txtLozinkaKasira.Focus()
+        End If
+
         IzborJezika()
         Prevod()
         lblWait.Visibility = Visibility.Collapsed
@@ -69,6 +78,8 @@ Public Class winLogIn
         SaveSetting(My.Application.Info.Title, "Settings", "DisplayPort", DisplayPort)
         SaveSetting(My.Application.Info.Title, "Settings", "PrijavljenaProdavnica", PrijavljenaProdavnica)
         SaveSetting(My.Application.Info.Title, "Settings", "LozinkaSumaNefiskalizovani", LozinkaSumaNefiskalizovani)
+
+        SaveSetting(My.Application.Info.Title, "Settings", "LogovanjeKasira", LogovanjeKasira)
 
         Dim source = PresentationSource.FromVisual(Me)
         Dim dpiX As Double = 96.0 * source.CompositionTarget.TransformToDevice.M11
@@ -91,22 +102,41 @@ Public Class winLogIn
         Prevedi()
     End Sub
 
+    Private Sub txtLozinkaKasira_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+        If e.Key = Key.Enter Then
+            cmdOK_Click(sender, e)
+        End If
+    End Sub
+
     Private Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
         If txtLozinka.Text = "admin" Then
             Dim winP As New winPodesavanja
             Dim result As Boolean? = winP.ShowDialog()
             txtLozinka.Text = ""
         Else
-            If PrvaPrijava Then
-
+            If PrijavljenaKasaLozinka <> txtLozinka.Text Then
+                MessageBox.Show(Recnik.DajRec("Lozinka nije ispravna", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
+                txtLozinka.SelectAll()
             Else
-                If PrijavljenaKasaLozinka <> txtLozinka.Text Then
-                    MessageBox.Show(Recnik.DajRec("Lozinka nije ispravna", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
-                    txtLozinka.SelectAll()
+                If LogovanjeKasira Then
+                    Dim kasir As Kasir = DajKasira(PrijavljenaProdavnica, txtLozinkaKasira.Password)
+                    If kasir.Ime Is Nothing Then
+                        MessageBox.Show(Recnik.DajRec("Lozinka kasira nije ispravna", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
+                        txtLozinkaKasira.Focus()
+                        txtLozinkaKasira.SelectAll()
+                    Else
+                        PrijavljeniKasirSifra = kasir.Sifra
+                        PrijavljeniKasirIme = kasir.Ime
+                        PrijavljeniKasirLozinka = kasir.Lozinka
+                        Close()
+                    End If
                 Else
                     Close()
                 End If
             End If
+
+
+
         End If
     End Sub
 
@@ -151,6 +181,7 @@ Public Class winLogIn
         lblLozinka.Text = Recnik.DajRec("Lozinka", Kineski)
 
     End Sub
+
 
 #Region "Update APplication"
     'Private Async Function CheckForUpdatesAsync() As Task
