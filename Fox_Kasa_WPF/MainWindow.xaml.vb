@@ -87,6 +87,8 @@ Class MainWindow
 
         ProveriIKreirajTabelu()
 
+        ArtikliZaBrisanje()
+
         Prevod()
 
         SnimiNoveArtikle()
@@ -1576,6 +1578,37 @@ Class MainWindow
                 TxtMsg.Text = Recnik.DajRec("Nema novih artikala", Kineski)
             Else
                 TxtMsg.Text = Recnik.DajRec("Uneti novi artikli", Kineski)
+            End If
+        End If
+
+        PgbMain1.Visibility = Visibility.Hidden
+    End Sub
+
+    Public Async Sub ArtikliZaBrisanje()
+        Dim bArtikli As List(Of Long)
+        bArtikli = Await DajArtikleZaBrisanjeAsync(PrijavljenaKasaSifra)
+        Dim Greska As String = ""
+
+        If bArtikli.Count > 10 Then
+            TxtMsg.Text = Recnik.DajRec("Artikli za brisanje...", Kineski)
+        End If
+
+        PgbMain1.Visibility = Visibility.Visible
+        PgbMain1.Minimum = 0
+        PgbMain1.Maximum = bArtikli.Count
+
+        For Each art As Long In bArtikli
+            BrisiArtikal(art)
+            Await PotvrdaObrisanogArtiklaZaKasu(art, PrijavljenaKasaSifra)
+            If PgbMain1.Value < PgbMain1.Maximum - 1 Then PgbMain1.Value += 1
+            'Thread.Sleep(10)
+        Next
+
+        If Greska = "" Then
+            If bArtikli.Count = 0 Then
+                TxtMsg.Text = Recnik.DajRec("Nema artikala za brisanje", Kineski)
+            Else
+                TxtMsg.Text = Recnik.DajRec("Uneti artikli za brisanje", Kineski)
             End If
         End If
 
