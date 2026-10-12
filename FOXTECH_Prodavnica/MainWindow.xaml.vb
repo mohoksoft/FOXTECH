@@ -1,6 +1,12 @@
-﻿Imports System.Text.RegularExpressions
+﻿Imports System.ComponentModel
+Imports System.Data
+Imports System.Runtime.CompilerServices
+Imports System.Text.RegularExpressions
+Imports Newtonsoft.Json
 
 Class MainWindow
+    Implements INotifyPropertyChanged
+
     Dim Dict As New List(Of Translated)
     Dim WithEvents pf As New ProdavnicaFront
     Dim Proizvodi As New List(Of Artikal)
@@ -11,17 +17,44 @@ Class MainWindow
 
     Dim sPopisa As New List(Of ArtikalPopis)
     Dim promet As New PrometFront
+    Dim rep As New ReportsFront
     Dim vauceri As New VauceriFront
     Dim PrometOdradjen As Boolean = False
 
+
+    Private _isAiLoading As Boolean
+
+    Public Property IsAiLoading As Boolean
+        Get
+            Return _isAiLoading
+        End Get
+        Set(ByVal value As Boolean)
+            _isAiLoading = value
+            OnPropertyChanged()
+        End Set
+    End Property
+
+    Public Sub New()
+        ' Ova linija je obavezna za inicijalizaciju WPF komponenti
+        InitializeComponent()
+
+        ' VAŽNO: Govorimo prozoru da podatke za Binding traži u ovoj istoj VB klasi
+        Me.DataContext = Me
+    End Sub
+
     Private Async Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
         Me.Title = "FOXTECH Prodavnica V" & My.Application.Info.Version.ToString()
+        If HelpSQL Then
+            cmdReports.Visibility = Visibility.Visible
+        Else
+            cmdReports.Visibility = Visibility.Collapsed
+        End If
         tbArtikli.Text = Recnik.DajRec("Artikli", Kineski)
         tbUlaz.Text = Recnik.DajRec("Ulaz/Print", Kineski)
         tbRgp.Text = Recnik.DajRec("Kategorije", Kineski)
         tbPromet.Text = Recnik.DajRec("Promet", Kineski)
         tbPopis.Text = Recnik.DajRec("Popis", Kineski)
-        tbProdavnica.Text = Recnik.DajRec("Prodavnica", Kineski)
+        tbIzvestaji.Text = Recnik.DajRec("Izveštaji", Kineski)
         tbPodesavanja.Text = Recnik.DajRec("Podešavanja", Kineski)
         lblCurrentFunc.Content = Recnik.DajRec("FOXTECH Prodavnica", Kineski)
 
@@ -29,7 +62,7 @@ Class MainWindow
 
         cmdProducts.ToolTip = Recnik.DajRec("Lista artikala sa cenama i lagerom", Kineski)
         cmdUlazStampa.ToolTip = Recnik.DajRec("Ulaz robe i štampa nalepnica", Kineski)
-        cmdProdavnice.ToolTip = Recnik.DajRec("Lista prodavnica i kasa", Kineski)
+        cmdReports.ToolTip = Recnik.DajRec("Generisanje izveštaja", Kineski)
         cmdCategories.ToolTip = Recnik.DajRec("Lista robnih grupa / kategorija", Kineski)
         cmdPromet.ToolTip = Recnik.DajRec("Pregled prometa za datum", Kineski)
         cmdPopis.ToolTip = Recnik.DajRec("Popis robe u magacinu", Kineski)
@@ -67,6 +100,7 @@ Class MainWindow
     Private Sub Window_Closed(sender As Object, e As EventArgs)
         SaveSetting(My.Application.Info.Title, "Settings", "LozinkaPromet", LozinkaPromet)
         SaveSetting(My.Application.Info.Title, "Settings", "ValutaZaNalepnicu", ValutaZaNalepnicu)
+        SaveSetting(My.Application.Info.Title, "Settings", "HelpSQL", HelpSQL)
         SnimiKljuceveZaNalepnicu()
 
         _wsClient.Disconnect()
@@ -80,7 +114,7 @@ Class MainWindow
 
         TekuciDokument = "Artikli"
         DokumentacioniPut.Add(TekuciDokument)
-
+        txtTrazi.Width = 350
 
         af.Prodavnica = PrijavljenaProdavnica
         af.modulGrid = modulGrid
@@ -96,7 +130,7 @@ Class MainWindow
 
     Private Async Sub cmdCategories_Click(sender As Object, e As RoutedEventArgs) Handles cmdCategories.Click
         Cursor = Cursors.Wait
-
+        txtTrazi.Width = 350
         Dim rGrupe As List(Of Sifarnik) = Await DajSifarnikRobnihGrupa(True)
         'grdDataGrid.ItemsSource = rGrupe
 
@@ -116,6 +150,8 @@ Class MainWindow
     End Sub
 
     Private Sub cmdPromet_Click(sender As Object, e As RoutedEventArgs) Handles cmdPromet.Click
+        txtTrazi.Width = 350
+
         Dim resp = InputBox(Recnik.DajRec("Unesite lozinku za pristup prometu", Kineski), Recnik.DajRec("Pristup Prometu", Kineski), "")
         If resp = "" Then Exit Sub
         If resp <> LozinkaPromet Then
@@ -144,6 +180,8 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdVauceri_Click(sender As Object, e As RoutedEventArgs) Handles cmdVauceri.Click
+        txtTrazi.Width = 350
+
         TekuciDokument = "Vauceri"
         DokumentacioniPut.Add(TekuciDokument)
 
@@ -162,6 +200,7 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdSendMail_Click(sender As Object, e As RoutedEventArgs) Handles cmdSendMail.Click
+        txtTrazi.Width = 350
         If PrometOdradjen = False Then
             MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
             Exit Sub
@@ -174,6 +213,7 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdSendKnjigo_Click(sender As Object, e As RoutedEventArgs) Handles cmdSendKnjigo.Click
+        txtTrazi.Width = 350
         If PrometOdradjen = False Then
             MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
             Exit Sub
@@ -194,6 +234,7 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdPopis_Click(sender As Object, e As RoutedEventArgs) Handles cmdPopis.Click
+        txtTrazi.Width = 350
         TekuciDokument = "Popis"
         DokumentacioniPut.Add(TekuciDokument)
         tbPanel.Children.Clear()
@@ -210,6 +251,7 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdPodesavanja_Click(sender As Object, e As RoutedEventArgs) Handles cmdPodesavanja.Click
+        txtTrazi.Width = 350
         Dict = Await DajRecnik(True)
         KonekcijaAPI = GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://192.168.1.11:7036/MPLocal")
         KonekcijaWeb = GetSetting(My.Application.Info.Title, "Settings", "KonekcijaWeb", "http://185.190.153.249/:7270/Maloprodaja")
@@ -240,9 +282,11 @@ Class MainWindow
         PrometOdradjen = False
     End Sub
 
-    Private Sub cmdTrazi_Click(sender As Object, e As RoutedEventArgs)
+    Private Async Sub cmdTrazi_Click(sender As Object, e As RoutedEventArgs)
+        Dim aiAsistent As New OllamaChatService
+
         SekvencaZaTrazenje = txtTrazi.Text
-        If TekuciDokument = "Artikli" Then
+        If TekuciDokument = "Artikli" Or TekuciDokument = "NoviArtikli" Then
             Dim tmpArts As New List(Of Artikal)
             tmpArts = Proizvodi.Where(Function(x) x.Sifra.ToString Like txtTrazi.Text & "*").ToList()
             If tmpArts.Count > 0 Then
@@ -280,7 +324,41 @@ Class MainWindow
             End If
         End If
 
+        If TekuciDokument = "Reports" Then
+            IsAiLoading = True
+            cmdTrazi.IsEnabled = False
+            txtTrazi.IsEnabled = False
+
+            Dim odgovor As String = Await aiAsistent.PosaljiPorukuAsync(SekvencaZaTrazenje)
+
+            Dim upit As New ExecSqlRequest
+            upit.SQL = aiAsistent.IzdvojiSqlIzOdgovora(odgovor)
+            Dim r As String = Await ExecSqlQueryAsync(upit)
+
+            rep.txtSQL.Text = upit.SQL
+
+            If r.Contains("Internal Server Error") Then
+                MessageBox.Show(Recnik.DajRec("Greška u SQL upitu!", Kineski), "SQL", MessageBoxButton.OK, MessageBoxImage.Error)
+
+                IsAiLoading = False
+                cmdTrazi.IsEnabled = True
+                txtTrazi.IsEnabled = True
+
+                Exit Sub
+            End If
+
+            Dim dt As DataTable = JsonConvert.DeserializeObject(Of DataTable)(r)
+            rep.GrdStavke.ItemsSource = dt.DefaultView
+
+            IsAiLoading = False
+            cmdTrazi.IsEnabled = True
+            txtTrazi.IsEnabled = True
+
+            Await aiAsistent.OslobodiVramServeraAsync()
+        End If
+
         If TekuciDokument = "Promet" Then
+
             If IsNumeric(txtTrazi.Text) Then
                 Dim tmpPromet As List(Of PrometPeriod) = promet.prometzaperiod.Where(Function(x) x.Sifra = txtTrazi.Text).ToList
                 promet.GrdStavke.ItemsSource = tmpPromet
@@ -303,7 +381,23 @@ Class MainWindow
                     End If
                 End If
             End If
+
         End If
+    End Sub
+
+    Private Sub cmdReports_Click(sender As Object, e As RoutedEventArgs)
+        TekuciDokument = "Reports"
+        DokumentacioniPut.Add(TekuciDokument)
+
+        tbPanel.Children.Clear()
+        rep.prozor = Me
+        rep.txtSearch = txtTrazi
+        rep.modulGrid = modulGrid
+        rep.grdSrednji = grdUlaz
+        rep.sPanel = tbPanel
+        rep.mainPanel = mainPanel
+        rep.SetInterface()
+
     End Sub
 
     Private Sub txtTrazi_PreviewKeyDown(sender As Object, e As KeyEventArgs)
@@ -314,6 +408,7 @@ Class MainWindow
     End Sub
 
     Private Sub cmdUlazStampa_Click(sender As Object, e As RoutedEventArgs) Handles cmdUlazStampa.Click
+        txtTrazi.Width = 350
         Dim Nalepnice As List(Of Nalepnica) = New List(Of Nalepnica)
         'Dim suf As StampaUlazFront = New StampaUlazFront()
 
@@ -623,4 +718,9 @@ Class MainWindow
     Private Function KineskiTekst(text As String) As Boolean
         Return Regex.IsMatch(text, "[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]")
     End Function
+
+    Public Event PropertyChanged As PropertyChangedEventHandler Implements INotifyPropertyChanged.PropertyChanged
+    Protected Shadows Sub OnPropertyChanged(<CallerMemberName> Optional ByVal name As String = Nothing)
+        RaiseEvent PropertyChanged(Me, New PropertyChangedEventArgs(name))
+    End Sub
 End Class

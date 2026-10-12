@@ -69,7 +69,9 @@ Public Class winImport
                         arts = ImportArtikalaIzExcela(filePath, pgbImport)
 
                         arts.RemoveAll(Function(a) a.Sifra = 0)
+                        arts.RemoveAll(Function(a) a.Sifra = Nothing)
                         arts.RemoveAll(Function(a) a.NazivSrpski = "")
+                        arts.RemoveAll(Function(a) a.NazivSrpski = Nothing)
 
                         pgbImport.Visibility = Visibility.Hidden
                         lblStatus.Content = Recnik.DajRec("Učitavanje artikala iz Excel tabele baze završeno. " & arts.Count.ToString, Kineski)

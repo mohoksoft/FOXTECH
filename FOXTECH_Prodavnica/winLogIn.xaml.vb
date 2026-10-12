@@ -18,6 +18,7 @@ Public Class winLogIn
         EMailZaPromet = GetSetting(My.Application.Info.Title, "Settings", "EMailZaPromet", "")
         EMailZaKnjigovodju = GetSetting(My.Application.Info.Title, "Settings", "EMailZaKnjigovodju", "")
         TerminZaPromet = GetSetting(My.Application.Info.Title, "Settings", "TerminZaPromet", "")
+        HelpSQL = GetSetting(My.Application.Info.Title, "Settings", "HelpSQL", False)
 
         Await CheckForUpdatesAsync()
 

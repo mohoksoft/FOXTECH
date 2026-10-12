@@ -59,6 +59,8 @@ Module Globalne
 
     Public SekvencaZaTrazenje As String = ""
 
+    Public HelpSQL As Boolean = False
+
     Structure paramet
         Dim Broj As Long
         Dim BrojString As String

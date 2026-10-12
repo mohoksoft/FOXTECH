@@ -3,9 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:dgx="urn:tom-evers.de/wpf/DataGridExtensions"
         xmlns:local="clr-namespace:FOXTECH_Prodavnica"
         mc:Ignorable="d"
-        Title="MainWindow" Height="805" Width="2147" WindowState="Maximized" Loaded="Window_Loaded" Closed="Window_Closed">
+        Title="MainWindow" Height="907" Width="2147" WindowState="Maximized" Loaded="Window_Loaded" Closed="Window_Closed">
     <Window.Resources>
         <Style TargetType="Button" x:Key="RoundedButtonStyle">
             <Setter Property="BorderBrush" Value="#FF405863"/>
@@ -75,7 +76,11 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
+
+
     <Grid x:Name="grdMain">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="200" />
@@ -205,7 +210,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </StackPanel>
                 </Button>
 
-                <Button x:Name="cmdPodesavanja" Margin="10,635,8,0"  ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
+                <Button x:Name="cmdPodesavanja" Margin="10,635,8,0"  ToolTip="Podešavanja programa" Style="{StaticResource RoundedButtonStyle}" 
                     Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/SETTINGS.png" Width="32" Height="32" HorizontalAlignment="Left" />
@@ -213,11 +218,11 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </StackPanel>
                 </Button>
 
-                <Button x:Name="cmdProdavnice" Margin="0,10,0,0" ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Width="161" Height="48" Cursor="Hand" Visibility="Collapsed" >
+                <Button x:Name="cmdReports" Margin="12,688,11,0" ToolTip="Generate reports" Style="{StaticResource RoundedButtonStyle}" 
+                    Background="#FF4F6D7A" Foreground="White" Width="161" Height="48" Cursor="Hand" Visibility="Visible" Click="cmdReports_Click" VerticalAlignment="Top" >
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
                         <Image Source="/icons/Artikal.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Prodavnica" x:Name="tbProdavnica" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                        <TextBlock Text="Izveštaji" x:Name="tbIzvestaji" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
                     </StackPanel>
                 </Button>
                 <!--</StackPanel>-->
@@ -231,7 +236,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
 
         <!-- Srednja kolona sa gridom -->
         <Grid Grid.Column="1" Margin="0,5,5,5" x:Name="grdSrednji" >
-            <Grid.RowDefinitions>
+            <Grid.RowDefinitions >
                 <RowDefinition Height="43*" />
                 <RowDefinition Height="603*"/>
                 <RowDefinition Height="Auto" />
@@ -255,7 +260,8 @@ BorderThickness="{TemplateBinding BorderThickness}">
             </Border>
 
             <Label x:Name="lblCurrentFunc" Content="FOXTECH Prodavnica" FontSize="32" Width="326" Foreground="#D6E5EA" FontWeight="Bold" Grid.Row="0" HorizontalAlignment="Left" Height="52" VerticalAlignment="Top" Margin="10,20,0,0" Grid.RowSpan="2"/>
-            <TextBox x:Name="txtTrazi" FontSize="16" Grid.Row="0" Width="243" Margin="0,26,115,0" HorizontalAlignment="Right"  Height="32" VerticalAlignment="Top" PreviewKeyDown="txtTrazi_PreviewKeyDown" Grid.RowSpan="2" />
+            <TextBox x:Name="txtTrazi" FontSize="16" Grid.Row="0" Width="350" Margin="0,26,115,0" HorizontalAlignment="Right"  
+                     Height="32" VerticalAlignment="Top" PreviewKeyDown="txtTrazi_PreviewKeyDown" />
             <Button x:Name="cmdTrazi" ToolTip="Search" Background="White" Height="40" BorderThickness="0" Margin="0,22,70,0" Cursor="Hand" HorizontalAlignment="Right" Width="40" VerticalAlignment="Top" Click="cmdTrazi_Click" Grid.RowSpan="2" >
                 <Button.Resources>
                     <ImageSource x:Key="DefaultImage">icons/search.png</ImageSource>
@@ -348,8 +354,67 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     <ContentControl x:Name="PreviewContainer"/>
                 </Border>
             </Grid>
+            
+            <!-- Wait animacija -->
+            <Grid  Margin="0,0,0,0" Grid.RowSpan="2"
+                Background="#D9FFFFFF" 
+                Visibility="{Binding IsAiLoading, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
 
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid Width="60" Height="60">
+                        <!-- Pozadinski krug -->
+                        <Ellipse Stroke="#EAEAEA" StrokeThickness="2" />
 
+                        <!-- Aktivni luk koji se okreće sa svetlećim gradijentom -->
+                        <Path StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                            <Path.Stroke>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#FF2196F3" Offset="0.0" />
+                                    <GradientStop Color="#002196F3" Offset="0.8" />
+                                </LinearGradientBrush>
+                            </Path.Stroke>
+                            <Path.Data>
+                                <PathGeometry>
+                                    <PathFigure StartPoint="30,2">
+                                        <ArcSegment Size="28,28" Point="30,58" SweepDirection="Clockwise" />
+                                    </PathFigure>
+                                </PathGeometry>
+                            </Path.Data>
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="SpinnerRotacija" CenterX="30" CenterY="30" />
+                            </Path.RenderTransform>
+                            <Path.Triggers>
+                                <EventTrigger RoutedEvent="Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SpinnerRotacija" 
+                                                 Storyboard.TargetProperty="Angle"
+                                                 From="0" To="360" Duration="0:0:1" 
+                                                 RepeatBehavior="Forever" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Path.Triggers>
+                        </Path>
+                    </Grid>
+
+                    <!-- Tekst ispod kruga koji pulsira -->
+                    <TextBlock Text="Asistent generiše odgovor i tabelu..." 
+                   Margin="0,15,0,0" FontWeight="SemiBold" FontSize="13" Foreground="#FF555555" HorizontalAlignment="Center">
+                        <TextBlock.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                             From="1.0" To="0.3" Duration="0:0:0.8" 
+                                             AutoReverse="True" RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </TextBlock.Triggers>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
         </Grid>
 
         <!-- Desna kolona -->
@@ -368,5 +433,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
         </Border>
 
         <TextBox x:Name="TxtWS" Text="" Foreground="LightGray" Background="#FF4F6D7A"  BorderThickness="0" Margin="0,0,10,5" Grid.Column="2" Height="34" VerticalAlignment="Bottom"/>
+
+
     </Grid>
 </Window>

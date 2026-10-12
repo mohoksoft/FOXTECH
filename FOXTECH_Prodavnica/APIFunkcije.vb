@@ -773,6 +773,25 @@ Module APIFunkcije
 
         Return resp
     End Function
+
+    Public Async Function BrisiArtikal(art As Artikal) As Task(Of Response)
+        Dim resp As New Response
+        resp.Status = "OK"
+        resp.Message = "Artikal uspešno obrisan."
+        Dim httpClient = New HttpClient()
+        Dim response As HttpResponseMessage
+
+        httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        Try
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/brisiartikal/" & art.Sifra)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, resp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+        Return resp
+    End Function
     Public Async Function UpdateArtikal(art As Artikal, Optional api As Boolean = False) As Task(Of Response)
         Dim url As String = KonekcijaAPI & "/api/updateartikal"
         Dim resp As New Response
@@ -2254,7 +2273,29 @@ Module APIFunkcije
     End Function
 #End Region
 
+    Public Async Function ExecSqlQueryAsync(query As ExecSqlRequest) As Task(Of String)
+        Dim url As String = KonekcijaAPI & "/api/execsql"
+        Dim resp As String
 
+        Try
+            Using client As New HttpClient()
+                Dim jsonPayload As String = JsonConvert.SerializeObject(query)
+                Dim content As New StringContent(jsonPayload, Encoding.UTF8, "application/json")
+                Dim response As HttpResponseMessage = Await client.PostAsync(url, content)
+
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    resp = responseBody
+                Else
+                    resp = response.ReasonPhrase
+                End If
+            End Using
+        Catch e As Exception
+            resp = e.Message
+        End Try
+
+        Return resp
+    End Function
 
     Public Class LogInResponse
         Public Property Status As String

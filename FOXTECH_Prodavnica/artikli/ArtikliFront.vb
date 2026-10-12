@@ -46,8 +46,6 @@ Public Class ArtikliFront
         mainPanel.Children.Clear()
         grdUlaz.Children.Clear()
 
-
-
         dGrid1 = New DataGrid With {
             .Name = "dGrid1",
             .AutoGenerateColumns = False,
@@ -221,8 +219,8 @@ Public Class ArtikliFront
                                            End Sub
         modulGrid.Children.Add(TxtBrojKomada)
 
-        'Dim cmdUlaz As Button = (New Taster()).DajTasterVeci("cmdUlaz", Recnik.DajRec("Štampa/Ulaz", Kineski), Recnik.DajRec("Ulaz robe i štampa nalepnica", Kineski), "pack://application:,,,/icons/update32.png", AddressOf cmdStampaUlaz_Click, 330)
-        'modulGrid.Children.Add(cmdUlaz)
+        Dim cmdBrisanje As Button = (New Taster()).DajTasterVeci("cmdBrisanje", Recnik.DajRec("Brisanje", Kineski), Recnik.DajRec("Brisanje artikla iz šifarnika", Kineski), "pack://application:,,,/icons/warning16.png", AddressOf cmdBrisanje_Click, 500)
+        modulGrid.Children.Add(cmdBrisanje)
     End Sub
 
     Public Async Sub cmdNew_Click(sender As Object, e As RoutedEventArgs)
@@ -376,6 +374,7 @@ Public Class ArtikliFront
         }
         AddHandler TxtSifra.KeyDown, Sub(s, e)
                                          If e.Key = Key.Enter Then
+                                             TxtBarKod.Text = TxtSifra.Text
                                              TxtNazivSrpski.Focus()
                                              TxtNazivSrpski.SelectAll()
                                          End If
@@ -652,6 +651,10 @@ Public Class ArtikliFront
             MessageBox.Show(Recnik.DajRec("Poreska stopa je obavezna.", Kineski))
             TxtPoreskaStopa.Focus()
             Return
+        ElseIf TxtPoreskaStopa.Text = "0" Then
+            MessageBox.Show(Recnik.DajRec("Poreska stopa može biti 1, 2, 3 ili 4.", Kineski))
+            TxtPoreskaStopa.Focus()
+            Return
         ElseIf TxtPoreskaStopa.Text <> "1" And TxtPoreskaStopa.Text <> "2" And TxtPoreskaStopa.Text <> "3" And TxtPoreskaStopa.Text <> "4" Then
             MessageBox.Show(Recnik.DajRec("Poreska stopa može biti 1, 2, 3 ili 4.", Kineski))
             TxtPoreskaStopa.Focus()
@@ -857,6 +860,27 @@ Public Class ArtikliFront
         suf.Stavke = Nalepnice
         suf.Artikli = Artikli
         suf.SetInterface()
+    End Sub
+
+    Public Async Sub cmdBrisanje_Click(sender As Object, e As RoutedEventArgs)
+        If dGrid1.SelectedItem IsNot Nothing Then
+            Dim art As Artikal = CType(dGrid1.SelectedItem, Artikal)
+            Select Case MessageBox.Show(Recnik.DajRec("Da li ste sigurni da želite da obrišete artikal: " & art.NazivSrpski & "?", Kineski), Recnik.DajRec("Brisanje artikla", Kineski),
+                  MessageBoxButton.YesNo, MessageBoxImage.Question)
+                Case MessageBoxResult.Yes
+                    Dim r As Response = Await BrisiArtikal(art)
+                    If r.Status <> "OK" Then
+                        MsgBox(Recnik.DajRec("Greška prilikom brisanja artikla: " & r.Message, Kineski), MsgBoxStyle.Critical)
+                        Return
+                    End If
+                    Artikli = Await DajArtikle(Prodavnica, True)
+                    Artikli = Artikli.OrderByDescending(Function(x) x.Sifra).ToList()
+                    dGrid1.ItemsSource = Artikli
+                    cmdCancel_Click(Nothing, Nothing)
+            End Select
+        Else
+            MessageBox.Show(Recnik.DajRec("Selektujte artikal za brisanje.", Kineski))
+        End If
     End Sub
 
     Public Function DajDBFArtikle(conString As String) As List(Of Artikal)

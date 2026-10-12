@@ -1,5 +1,7 @@
 ﻿
 
+Imports DataGridExtensions
+
 Public Class PrometFront
     Public Property modulGrid As Grid
     Public Property sPanel As Grid
