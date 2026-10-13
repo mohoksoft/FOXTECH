@@ -1,7 +1,9 @@
 ﻿
 
+Imports System.IO
 Imports DataGridExtensions
-
+Imports DotNetDBF
+Imports ZXing.OneD
 Public Class PrometFront
     Public Property modulGrid As Grid
     Public Property sPanel As Grid
@@ -450,6 +452,76 @@ Public Class PrometFront
     End Sub
 
     Public Async Sub cmdProdajaDBF_Click(sender As Object, e As RoutedEventArgs)
+        prozor.Cursor = Cursors.Wait
+        Dim prometDBF As New List(Of PrometDBF)
+
+        prometDBF = Await DajProdajuDBF(pProdavnica, datumOD, DateAdd("d", 1, CDate(datumDO)).ToString("yyyy-MM-dd"))
+
+        ExportPrometDBF(prometDBF)
+
+        prozor.Cursor = Cursors.Arrow
+    End Sub
+
+    Public Sub ExportPrometDBF(promet As List(Of PrometDBF))
+
+        If String.IsNullOrWhiteSpace(LokacijaProdajaDBF) Then
+            Throw New ArgumentException("Lokacija DBF fajla nije definisana.")
+        End If
+
+        ' Lokacija može biti putanja do foldera ili do fajla.
+        Dim folder As String = LokacijaProdajaDBF
+        Dim fajl As String
+
+        If Path.HasExtension(LokacijaProdajaDBF) Then
+            folder = Path.GetDirectoryName(LokacijaProdajaDBF)
+            fajl = LokacijaProdajaDBF
+        Else
+            fajl = Path.Combine(folder, "Promet" & Now.ToString("yyyyMMddHHmmss") & ".dbf")
+        End If
+
+        If String.IsNullOrWhiteSpace(folder) Then
+            folder = AppDomain.CurrentDomain.BaseDirectory
+        End If
+
+        Directory.CreateDirectory(folder)
+
+        Using fs As New FileStream(fajl, FileMode.Create, FileAccess.Write)
+            Dim writer As New DBFWriter(fs)
+
+            writer.Fields = {
+                New DBFField("PRODAVNICA", NativeDbType.Numeric, 6, 0),
+                New DBFField("KASA", NativeDbType.Numeric, 6, 0),
+                New DBFField("BROJ", NativeDbType.Numeric, 10, 0),
+                New DBFField("DATUM", NativeDbType.Date),
+                New DBFField("SIFRAART", NativeDbType.Numeric, 10, 0),
+                New DBFField("NAZIVART", NativeDbType.Char, 100),
+                New DBFField("KOLICINA", NativeDbType.Numeric, 14, 3),
+                New DBFField("CENA", NativeDbType.Numeric, 14, 2),
+                New DBFField("RABAT", NativeDbType.Numeric, 8, 2),
+                New DBFField("PRODCENA", NativeDbType.Numeric, 14, 2),
+                New DBFField("IZNOS", NativeDbType.Numeric, 14, 2),
+                New DBFField("FISKALIZ", NativeDbType.Logical)
+            }
+
+            For Each p As PrometDBF In promet
+                writer.WriteRecord(
+                    p.Prodavnica,
+                    p.Kasa,
+                    p.Broj,
+                    p.Datum,
+                    p.SifraArtikla,
+                    If(p.NazivArtikla, String.Empty),
+                    p.Kolicina,
+                    p.Cena,
+                    p.Rabat,
+                    p.ProdajnaCena,
+                    p.Iznos,
+                    p.Fiskalizovano
+                )
+            Next
+
+            writer.Write(fs)
+        End Using
 
     End Sub
 End Class

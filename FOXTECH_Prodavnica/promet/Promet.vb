@@ -22,3 +22,18 @@ Public Class PrometPeriod
     Public Property Stanje As Decimal
 End Class
 
+Public Class PrometDBF
+    Public Property Prodavnica As Integer
+    Public Property Kasa As Integer
+    Public Property Broj As Integer
+    Public Property Datum As Date
+    Public Property SifraArtikla As Integer
+    Public Property NazivArtikla As String
+    Public Property Kolicina As Decimal
+    Public Property Cena As Decimal
+    Public Property Rabat As Decimal
+    Public Property ProdajnaCena As Decimal
+    Public Property Iznos As Decimal
+    Public Property Fiskalizovano As Boolean
+End Class
+

@@ -1221,15 +1221,15 @@ Module APIFunkcije
 
         Return lp
     End Function
-    Public Async Function DajProdajuDBF(prodavnica As Integer, datumOd As String, datumDo As String) As Task(Of List(Of PrometPeriod))
-        Dim lp As List(Of PrometPeriod) = New List(Of PrometPeriod)
+    Public Async Function DajProdajuDBF(prodavnica As Integer, datumOd As String, datumDo As String) As Task(Of List(Of PrometDBF))
+        Dim lp As List(Of PrometDBF) = New List(Of PrometDBF)
 
         Dim httpClient = New HttpClient()
         Dim response As HttpResponseMessage
 
         httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
         Try
-            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajprometperiod/" & prodavnica & "/" & datumOd & "/" & datumDo)
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajprometzadbf/" & prodavnica & "/" & datumOd & "/" & datumDo)
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
         Catch ex As Exception
