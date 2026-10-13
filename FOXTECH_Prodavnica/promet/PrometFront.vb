@@ -84,6 +84,9 @@ Public Class PrometFront
         Dim cmdPregledZaPeriod As Button = (New Taster()).DajTasterVeci("cmdPregledZaPeriod", Recnik.DajRec("Za period", Kineski), Recnik.DajRec("Pregled prometa za period", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdPregledZaPeriod_Click, 270)
         modulGrid.Children.Add(cmdPregledZaPeriod)
 
+        Dim cmdProdajaDBF As Button = (New Taster()).DajTasterVeci("cmdProdajaDBF", Recnik.DajRec("Prodaja DBF", Kineski), Recnik.DajRec("Pregled prodaje DBF", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdProdajaDBF_Click, 340)
+        modulGrid.Children.Add(cmdProdajaDBF)
+
     End Sub
 
     Private Sub DBGridKolonePrometZaDan()
@@ -444,5 +447,9 @@ Public Class PrometFront
         GrdStavke.ItemsSource = prometzaperiod
 
         prozor.Cursor = Cursors.Arrow
+    End Sub
+
+    Public Async Sub cmdProdajaDBF_Click(sender As Object, e As RoutedEventArgs)
+
     End Sub
 End Class

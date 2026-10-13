@@ -31,6 +31,8 @@ Module Globalne
     Public OsnovnaPoreskaStopa As Integer = 2
 
     Public LokacijaFiskalnogTXT As String = My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\"
+    Public LokacijaProdajaDBF As String = My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\"
+
 
     Public Recnik As New TranslatedWords
     Public UpdateResult As New UpdateInfo

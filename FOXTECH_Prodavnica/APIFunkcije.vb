@@ -1221,7 +1221,24 @@ Module APIFunkcije
 
         Return lp
     End Function
+    Public Async Function DajProdajuDBF(prodavnica As Integer, datumOd As String, datumDo As String) As Task(Of List(Of PrometPeriod))
+        Dim lp As List(Of PrometPeriod) = New List(Of PrometPeriod)
 
+        Dim httpClient = New HttpClient()
+        Dim response As HttpResponseMessage
+
+        httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        Try
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajprometperiod/" & prodavnica & "/" & datumOd & "/" & datumDo)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, lp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+
+        Return lp
+    End Function
     Public Async Function SaljiPrometMail(prodavnica As Integer, datum As String, email As String) As Task(Of Response)
         Dim lp As Response = New Response
 

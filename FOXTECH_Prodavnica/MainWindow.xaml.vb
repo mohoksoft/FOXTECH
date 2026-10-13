@@ -59,6 +59,7 @@ Class MainWindow
         lblCurrentFunc.Content = Recnik.DajRec("FOXTECH Prodavnica", Kineski)
 
         StampaNalepnicaPriUnosu = GetSetting(My.Application.Info.Title, "Settings", "StampaNalepnicaPriUnosu", False)
+        LokacijaProdajaDBF = GetSetting(My.Application.Info.Title, "Settings", "LokacijaProdajaDBF", My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\")
 
         cmdProducts.ToolTip = Recnik.DajRec("Lista artikala sa cenama i lagerom", Kineski)
         cmdUlazStampa.ToolTip = Recnik.DajRec("Ulaz robe i štampa nalepnica", Kineski)
@@ -101,6 +102,7 @@ Class MainWindow
         SaveSetting(My.Application.Info.Title, "Settings", "LozinkaPromet", LozinkaPromet)
         SaveSetting(My.Application.Info.Title, "Settings", "ValutaZaNalepnicu", ValutaZaNalepnicu)
         SaveSetting(My.Application.Info.Title, "Settings", "HelpSQL", HelpSQL)
+        SaveSetting(My.Application.Info.Title, "Settings", "LokacijaProdajaDBF", LokacijaProdajaDBF)
         SnimiKljuceveZaNalepnicu()
 
         _wsClient.Disconnect()
