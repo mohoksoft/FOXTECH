@@ -110,7 +110,7 @@ Class MainWindow
 
         Cena1Din = GetSetting(My.Application.Info.Title, "Settings", "Cena1Din", False)
         Vaucer = GetSetting(My.Application.Info.Title, "Settings", "Vaucer", False)
-        SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 5)
+        SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 9)
 
         Valuta = GetSetting(My.Application.Info.Title, "Settings", "Valuta", "RSD")
         PIB = GetSetting(My.Application.Info.Title, "Settings", "PIB", "PIB")
@@ -1695,6 +1695,39 @@ Class MainWindow
             END"
 
         Using command As New SqlCommand(createTableSQLKupci, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        Dim createTableKasiri As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKasira' AND schema_id = SCHEMA_ID('dbo'))
+            BEGIN
+                CREATE TABLE [dbo].[SifarnikKasira](
+	                        [Prodavnica] [int] NULL,
+	                        [Sifra] [int] NULL,
+	                        [Ime] [nvarchar](100) NULL,
+	                        [Lozinka] [nvarchar](20) NULL,
+	                        [Pasivan] [bit] NULL
+            END"
+
+        Using command As New SqlCommand(createTableSQL, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        Dim kreirajKolonu As String = "IF NOT EXISTS ( SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
+								INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+								WHERE t.name = 'FiskalniRacun'
+								AND s.name = 'dbo'
+								AND c.name = 'Kasir' )
+                BEGIN
+								ALTER TABLE [dbo].[FiskalniRacun]
+								ADD [Kasir] [int] NULL
+								END"
+
+        'Dim kreirajKolonu As String = "IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'Bekap' AND Object_ID = Object_ID(N'dbo.FiskalniRacunPFR'))
+        '    BEGIN
+        '        ALTER TABLE [dbo].[FiskalniRacunPFR] ADD [Bekap] [bit] NULL
+        '    END"
+
+        Using command As New SqlCommand(kreirajKolonu, Veza)
             command.ExecuteNonQuery()
         End Using
 
