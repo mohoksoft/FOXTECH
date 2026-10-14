@@ -268,6 +268,7 @@ Class MainWindow
         pf.sPanel = tbPanel
         pf.mainPanel = mainPanel
         pf.PrevedeneReci = Dict
+        pf.ListaKasira = Await DajKasire()
         pf.grdUlaz = grdUlaz
         pf.Postavke = Postavke
         pf.TekucaNalepnica = KojaNalepnica

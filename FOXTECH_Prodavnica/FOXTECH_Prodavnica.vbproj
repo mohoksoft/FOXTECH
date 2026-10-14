@@ -152,6 +152,7 @@
     <Compile Include="Globalne.vb" />
     <Compile Include="NalepnicaPrinter.vb" />
     <Compile Include="NalepnicaRegistry.vb" />
+    <Compile Include="podesavanja\Kasir.vb" />
     <Compile Include="podesavanja\PodesavanjaFront.vb" />
     <Compile Include="podesavanja\winNovosti.xaml.vb">
       <DependentUpon>winNovosti.xaml</DependentUpon>

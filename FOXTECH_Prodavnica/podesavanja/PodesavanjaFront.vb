@@ -6,6 +6,7 @@ Public Class PodesavanjaFront
     Public Property mainPanel As Grid
     Public Property grdUlaz As Grid
     Public Property PrevedeneReci As List(Of Translated)
+    Public Property ListaKasira As List(Of Kasir)
     Public Property Postavke As Setovanja
     Public Property TekucaNalepnica As String
 
@@ -61,6 +62,15 @@ Public Class PodesavanjaFront
     }
     'Private LblProdavnica As New Label
     'Private LblVlasnik As New Label
+
+    Private grpKasiri As New GroupBox With {
+        .Header = Recnik.DajRec(" Kasiri ", Kineski),
+        .Margin = New Thickness(20, 20, 20, 20),
+        .Padding = New Thickness(10)
+    }
+    Private TxtKasirIme As New TextBox()
+    Private TxtKasirLozinka As New TextBox()
+    Private GrdKasiri As New DataGrid()
 
     Public lblEmailZaPromet As New Label With {
         .Content = Recnik.DajRec("E-mail za promet:", Kineski),
@@ -122,6 +132,7 @@ Public Class PodesavanjaFront
         SetTextBoxes()
         ButtonPanel()
         ConfigureDataGridColumns()
+        ConfigureDataGridKasiriColumns()
         ChkStampa.IsChecked = StampaNalepnicaPriUnosu
 
         Select Case TekucaNalepnica
@@ -155,6 +166,31 @@ Public Class PodesavanjaFront
             .Width = New DataGridLength(250, DataGridLengthUnitType.Pixel)
         }
         GrdReci.Columns.Add(srpskiColumn)
+
+
+    End Sub
+
+    Private Sub ConfigureDataGridKasiriColumns()
+
+        GrdKasiri.Columns.Clear()
+        GrdKasiri.AutoGenerateColumns = False
+        GrdKasiri.RowHeight = 20
+
+        GrdKasiri.ItemsSource = ListaKasira
+
+        Dim idColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Ime", Kineski),
+            .Binding = New Binding("Ime"),
+            .Width = New DataGridLength(130, DataGridLengthUnitType.Pixel)
+        }
+        GrdKasiri.Columns.Add(idColumn)
+
+        Dim srpskiColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Lozinka", Kineski),
+            .Binding = New Binding("Lozinka"),
+            .Width = New DataGridLength(130, DataGridLengthUnitType.Pixel)
+        }
+        GrdKasiri.Columns.Add(srpskiColumn)
 
 
     End Sub
@@ -351,7 +387,7 @@ Public Class PodesavanjaFront
         If GetWindowsScaling() = 125 Then
             gf = 60
         Else
-            gf = 400
+            gf = 440
         End If
 
         grpPrevod = New GroupBox With {
@@ -567,6 +603,96 @@ Public Class PodesavanjaFront
             .TabIndex = 2
         }
         mainPanel.Children.Add(txtEMailZaKnjigovodju)
+
+        'Kasiri
+        Dim gk As Integer
+        If GetWindowsScaling() = 125 Then
+            gk = 10
+        Else
+            gk = 110
+        End If
+
+        grpKasiri = New GroupBox With {
+            .Header = Recnik.DajRec(" Kasiri ", Kineski),
+            .Margin = New Thickness(1080, 20, gk, 20),
+            .Padding = New Thickness(10),
+            .Foreground = Brushes.White
+        }
+        mainPanel.Children.Add(grpKasiri)
+
+        TxtKasirIme = New TextBox With {
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(1100, 90, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .Height = 25,
+            .Width = 120,
+            .Name = "TxtKasirIme",
+            .TabIndex = 2
+        }
+        AddHandler TxtKasirIme.KeyDown, Sub(s, e)
+                                            If e.Key = Key.Enter Then
+                                                TxtKasirLozinka.Focus()
+                                            End If
+                                        End Sub
+        mainPanel.Children.Add(TxtKasirIme)
+
+
+        TxtKasirLozinka = New TextBox With {
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(1240, 90, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .Height = 25,
+            .Width = 120,
+            .Name = "TxtKasirLozinka",
+            .TabIndex = 2
+        }
+        AddHandler TxtKasirLozinka.KeyDown, Async Sub(s, e)
+                                                If e.Key = Key.Enter Then
+                                                    If TxtKasirIme.Text <> "" AndAlso TxtKasirLozinka.Text <> "" Then
+                                                        Dim r = Await SnimiKasira(PrijavljenaProdavnica, TxtKasirIme.Text, TxtKasirLozinka.Text)
+                                                        If r.Status = "OK" Then
+                                                            ListaKasira = Await DajKasire()
+                                                            GrdKasiri.ItemsSource = Nothing
+                                                            GrdKasiri.Items.Clear()
+                                                            ConfigureDataGridKasiriColumns()
+                                                            TxtKasirIme.Text = ""
+                                                            TxtKasirLozinka.Text = ""
+                                                            MsgBox(Recnik.DajRec("Snimljeno", True))
+                                                        Else
+                                                            MsgBox(r.Message)
+                                                        End If
+                                                    End If
+                                                End If
+                                            End Sub
+
+        mainPanel.Children.Add(TxtKasirLozinka)
+
+        GrdKasiri = New DataGrid With {
+            .Margin = New Thickness(1100, 130, 0, 50),
+            .Width = 286,
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .AutoGenerateColumns = False,
+            .CanUserAddRows = False,
+            .CanUserDeleteRows = False,
+            .SelectionMode = DataGridSelectionMode.Single,
+            .SelectionUnit = DataGridSelectionUnit.FullRow
+        }
+        AddHandler GrdKasiri.SelectionChanged, Sub(s, e)
+                                                   If GrdKasiri.SelectedItem IsNot Nothing Then
+                                                       Dim selectedRow As Kasir = CType(GrdKasiri.SelectedItem, Kasir)
+                                                       TxtKasirIme.Text = selectedRow.Ime
+                                                       TxtKasirLozinka.Text = selectedRow.Lozinka
+                                                   End If
+                                               End Sub
+
+        mainPanel.Children.Add(GrdKasiri)
     End Sub
 
     Public Function GetWindowsScaling() As Integer

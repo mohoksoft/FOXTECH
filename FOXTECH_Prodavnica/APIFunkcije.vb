@@ -1840,6 +1840,23 @@ Module APIFunkcije
 
         Return lp
     End Function
+
+    Public Async Function DajKasire() As Task(Of List(Of Kasir))
+        Dim lp As New List(Of Kasir)
+        Dim httpClient = New HttpClient()
+        Dim response As HttpResponseMessage
+        httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        Try
+            httpClient.Timeout = TimeSpan.FromSeconds(5)
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajkasire")
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, lp)
+        Catch ex As Exception
+            MessageBox.Show(ex.Message & " Veza sa serverom nije uspostavljena. Proverite podešavanja.", "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+        End Try
+
+        Return lp
+    End Function
     Public Async Function BrisiPrevod(srpski As String) As Task(Of Response)
         Dim lp As New Response
 
@@ -1904,6 +1921,23 @@ Module APIFunkcije
                 Veza.Close()
             End Try
         End If
+
+        Return lp
+    End Function
+
+    Public Async Function SnimiKasira(nProdavnica As Integer, ime As String, lozinka As String) As Task(Of Response)
+        Dim httpClient = New HttpClient()
+        Dim response As HttpResponseMessage
+        Dim lp As New Response
+
+        httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        Try
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/snimikasira/" & nProdavnica & "/" & ime & "/" & lozinka)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, lp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
 
         Return lp
     End Function

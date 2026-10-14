@@ -460,6 +460,8 @@ Public Class PrometFront
         ExportPrometDBF(prometDBF)
 
         prozor.Cursor = Cursors.Arrow
+
+        MsgBox(Recnik.DajRec("DBF fajl je uspešno kreiran.", Kineski), MsgBoxStyle.Information, Recnik.DajRec("Informacija", Kineski))
     End Sub
 
     Public Sub ExportPrometDBF(promet As List(Of PrometDBF))
