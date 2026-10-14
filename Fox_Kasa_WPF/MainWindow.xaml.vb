@@ -1601,7 +1601,7 @@ Class MainWindow
             BrisiArtikal(art)
             Await PotvrdaObrisanogArtiklaZaKasu(art, PrijavljenaKasaSifra)
             If PgbMain1.Value < PgbMain1.Maximum - 1 Then PgbMain1.Value += 1
-            Thread.Sleep(10)
+            'Thread.Sleep(10)
         Next
 
         If Greska = "" Then
