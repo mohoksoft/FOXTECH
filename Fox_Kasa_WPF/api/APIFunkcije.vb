@@ -606,6 +606,61 @@ Module APIFunkcije
 
         Return resp
     End Function
+
+    Public Async Function DajNoveKasire() As Task(Of List(Of Kasir))
+        Dim url As String = KonekcijaAPI & "/api/dajnovekasirezakasu/" & PrijavljenaProdavnica & "/" & PrijavljenaKasaSifra
+        Dim resp As New List(Of Kasir)
+        Dim response As HttpResponseMessage
+
+        Try
+            response = Await httpClient.GetAsync(url)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, resp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+        Return resp
+    End Function
+
+    Public Async Function PotvrdaKasiraZaKasu(nprodavnica As Long, kasa As Integer, kasir As Integer) As Task(Of Response)
+        Dim url As String = KonekcijaAPI & "/api/potvrdakasirazakasu/" & nprodavnica & "/" & kasa & "/" & kasir
+        Dim resp As New Response
+
+        Dim response As HttpResponseMessage
+
+        Try
+            response = Await httpClient.GetAsync(url)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, resp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+        Return resp
+    End Function
+
+    Public Function SnimiKasira(nkasir As Kasir) As Response
+        Dim resp As New Response
+        resp.Status = "OK"
+        resp.Message = "Kasir uspešno snimljen."
+
+        Try
+            Veza.Open()
+
+            Dim cmdArt As SqlCommand = New SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Sifra, Ime, Lozinka, Pasivan) 
+                        VALUES (" & nkasir.Prodavnica & ", " & nkasir.Sifra & ", '" & nkasir.Ime & "', '" & nkasir.Lozinka & "',0)", Veza)
+            cmdArt.ExecuteNonQuery()
+
+        Catch e As SqlException
+            resp.Status = "Error"
+            resp.Message = e.Message
+        Finally
+            Veza.Close()
+        End Try
+
+        Return resp
+    End Function
 #End Region
 
 
