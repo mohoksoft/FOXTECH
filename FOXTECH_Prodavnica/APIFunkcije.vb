@@ -1852,7 +1852,7 @@ Module APIFunkcije
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
         Catch ex As Exception
-            MessageBox.Show(ex.Message & " Veza sa serverom nije uspostavljena. Proverite podešavanja.", "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+            MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
         End Try
 
         Return lp
