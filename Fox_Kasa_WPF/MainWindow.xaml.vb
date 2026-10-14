@@ -93,6 +93,7 @@ Class MainWindow
 
         SnimiNoveArtikle()
         SnimiNovePrevode()
+        SnimiNoveKasire()
 
         BekapZaostalihRacuna()
         BekapZaostalihVrstaPlacanja()
@@ -1601,7 +1602,7 @@ Class MainWindow
             BrisiArtikal(art)
             Await PotvrdaObrisanogArtiklaZaKasu(art, PrijavljenaKasaSifra)
             If PgbMain1.Value < PgbMain1.Maximum - 1 Then PgbMain1.Value += 1
-            Thread.Sleep(10)
+            'Thread.Sleep(10)
         Next
 
         If Greska = "" Then
@@ -1765,6 +1766,39 @@ Class MainWindow
         End Using
 
         Veza.Close()
+    End Sub
+
+    Async Sub SnimiNoveKasire()
+        Dim nKasiri As List(Of Kasir)
+        Dim Greska As String = ""
+
+        nKasiri = Await DajNoveKasire()
+
+        If nKasiri.Count > 10 Then
+            TxtMsg.Text = Recnik.DajRec("Novi kasiri se unose...", Kineski)
+        End If
+
+        PgbMain1.Visibility = Visibility.Visible
+        PgbMain1.Minimum = 0
+        PgbMain1.Maximum = nKasiri.Count
+
+        For Each kasir As Kasir In nKasiri
+            SnimiKasira(kasir)
+            Dim nKas As List(Of Kasir) = New List(Of Kasir) From {kasir}
+            Await PotvrdaKasiraZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra, kasir.Sifra)
+            If PgbMain1.Value < PgbMain1.Maximum - 1 Then PgbMain1.Value += 1
+            'Thread.Sleep(10)
+        Next
+
+        If Greska = "" Then
+            If nKasiri.Count = 0 Then
+                TxtMsg.Text = Recnik.DajRec("Nema novih kasira", Kineski)
+            Else
+                TxtMsg.Text = Recnik.DajRec("Uneti novi kasiri", Kineski)
+            End If
+        End If
+
+        PgbMain1.Visibility = Visibility.Hidden
     End Sub
 
 #End Region
