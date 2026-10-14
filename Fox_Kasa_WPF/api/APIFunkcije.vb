@@ -553,6 +553,59 @@ Module APIFunkcije
         Return resp
     End Function
 
+    Public Async Function DajArtikleZaBrisanjeAsync(kasa As Integer) As Task(Of List(Of Long))
+        Dim url As String = KonekcijaAPI & "/api/dajartiklezabrisanje/" & kasa
+        Dim resp As New List(Of Long)
+        Dim response As HttpResponseMessage
+
+        Try
+            response = Await httpClient.GetAsync(url)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, resp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+        Return resp
+    End Function
+
+    Public Function BrisiArtikal(art As Long) As Response
+        Dim resp As New Response
+        resp.Status = "OK"
+        resp.Message = "Artikal uspešno izbrisan."
+
+        Try
+            Veza.Open()
+
+            Dim cmdArt As SqlCommand = New SqlCommand("DELETE FROM SifarnikArtikli WHERE Sifra = " & art, Veza)
+            cmdArt.ExecuteNonQuery()
+
+        Catch e As SqlException
+            resp.Status = "Error"
+            resp.Message = e.Message
+        Finally
+            Veza.Close()
+        End Try
+
+        Return resp
+    End Function
+
+    Public Async Function PotvrdaObrisanogArtiklaZaKasu(art As Long, kasa As Integer) As Task(Of Response)
+        Dim url As String = KonekcijaAPI & "/api/potvrdaobrisanogartiklazakasu/" & art & "/" & kasa
+        Dim resp As New Response
+
+        Dim response As HttpResponseMessage
+
+        Try
+            response = Await httpClient.GetAsync(url)
+            Dim content As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(content, resp)
+        Catch ex As Exception
+            Console.WriteLine(ex.Message)
+        End Try
+
+        Return resp
+    End Function
 #End Region
 
 
@@ -566,7 +619,7 @@ Module APIFunkcije
     '        Dim command As New SqlCommand
     '        Dim cmds As New SqlCommand
 
-    '        command = New SqlCommand("SELECT * From FiskalniRacun WHERE Prodavnica = " & prodavnica & " AND Kasa = " & kasa & " 
+    '        command = New SqlCommand("Select * From FiskalniRacun WHERE Prodavnica = " & prodavnica & " And Kasa = " & kasa & " 
     '                                    AND Datum BETWEEN '" & datumod & "' AND '" & datumdo & "' ORDER BY Datum", Veza)
     '        reader = command.ExecuteReader()
     '        Dim UkupanIznos As Double = 0
