@@ -1,0 +1,136 @@
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AktivnePrijave Prijave
+@inject KorisnikService Korisnici
+@inject NavigationManager Navigation
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
+@inject ILogger<Login> Logger
+
+<PageTitle>Prijava</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-lg rounded-4 p-3">
+            <div class="card-body">
+                <h4 class="text-primary text-center mb-4">Prijava</h4>
+
+                @if (greska is not null)
+                {
+                    <div class="alert alert-danger py-2">@greska</div>
+                }
+
+                <EditForm Model="Unos" FormName="login" OnValidSubmit="PrijaviAsync" method="post">
+                    <DataAnnotationsValidator />
+                    <div class="mb-3">
+                        <label for="ime" class="form-label fw-bold text-secondary">Korisničko ime</label>
+                        <InputText id="ime" @bind-Value="Unos!.Ime" class="form-control" autocomplete="username" />
+                        <ValidationMessage For="() => Unos!.Ime" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="lozinka" class="form-label fw-bold text-secondary">Lozinka</label>
+                        <InputText id="lozinka" type="password" @bind-Value="Unos!.Lozinka" class="form-control" autocomplete="current-password" />
+                        <ValidationMessage For="() => Unos!.Lozinka" />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Prijavi se</button>
+                </EditForm>
+
+                @if (Configuration.GetValue<bool>("Aplikacija:DozvoliRegistraciju"))
+                {
+                    <div class="text-center mt-3">
+                        <a href="signup">Registracija novog korisnika</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private LoginModel? Unos { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? greska;
+
+    protected override void OnInitialized()
+    {
+        // Ako se na stranicu stigne interaktivnom navigacijom, učitaj je ponovo statički (treba HttpContext za kolačić).
+        if (HttpContext is null)
+        {
+            Navigation.Refresh(forceReload: true);
+            return;
+        }
+
+        Unos ??= new();
+    }
+
+    private async Task PrijaviAsync()
+    {
+        if (Korisnici.JeAdministrator(Unos!.Ime.Trim(), Unos.Lozinka))
+        {
+            await PrijaviAsync(KorisnikClaims.AdministratorId, Unos.Ime.Trim(), administrator: true);
+            return;
+        }
+
+        Korisnik? korisnik;
+        try
+        {
+            korisnik = await Korisnici.PrijavaAsync(Unos!.Ime.Trim(), Unos.Lozinka);
+        }
+        catch (Exception ex)
+        {
+            // Najčešće: pogrešan server u konekcionom stringu ili nalog bez prava na SQL Serveru.
+            Logger.LogError(ex, "Greška pri povezivanju sa bazom tokom prijave");
+            greska = "Prijava trenutno nije moguća: greška pri povezivanju sa bazom.";
+            if (Environment.IsDevelopment() || Configuration.GetValue<bool>("Aplikacija:PrikaziDetaljeGreske"))
+                greska += " " + ex.GetBaseException().Message;
+            return;
+        }
+
+        if (korisnik is null)
+        {
+            greska = "Neispravno korisničko ime ili lozinka.";
+            return;
+        }
+
+        await PrijaviAsync(korisnik.Sifra, korisnik.Naziv ?? "", administrator: false);
+    }
+
+    private async Task PrijaviAsync(int sifra, string ime, bool administrator)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, sifra.ToString()),
+            new(ClaimTypes.Name, ime),
+            new(AktivnePrijave.ClaimTip, Prijave.Nova())
+        };
+        if (administrator)
+            claims.Add(new(ClaimTypes.Role, KorisnikClaims.UlogaAdministrator));
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext!.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
+        Navigation.NavigateTo(JeLokalnaAdresa(ReturnUrl) ? ReturnUrl! : "/");
+    }
+
+    // Sprečava preusmeravanje na tuđi sajt preko ReturnUrl parametra.
+    private static bool JeLokalnaAdresa(string? url)
+        => !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\");
+
+    private sealed class LoginModel
+    {
+        [Required(ErrorMessage = "Unesite korisničko ime.")]
+        public string Ime { get; set; } = "";
+
+        [Required(ErrorMessage = "Unesite lozinku.")]
+        public string Lozinka { get; set; } = "";
+    }
+}

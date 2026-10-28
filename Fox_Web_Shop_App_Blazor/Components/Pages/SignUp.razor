@@ -1,0 +1,101 @@
+@page "/signup"
+@using System.ComponentModel.DataAnnotations
+@inject KorisnikService Korisnici
+@inject NavigationManager Navigation
+@inject IConfiguration Configuration
+
+<PageTitle>Registracija</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-lg rounded-4 p-3">
+            <div class="card-body">
+                <h4 class="text-primary text-center mb-4">Registracija</h4>
+
+                @if (!dozvoljeno)
+                {
+                    <div class="alert alert-warning">Registracija novih korisnika nije dozvoljena. Obratite se administratoru.</div>
+                }
+                else
+                {
+                    @if (greska is not null)
+                    {
+                        <div class="alert alert-danger py-2">@greska</div>
+                    }
+
+                    <EditForm Model="Unos" FormName="signup" OnValidSubmit="RegistrujAsync" method="post">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label for="ime" class="form-label fw-bold text-secondary">Korisničko ime</label>
+                            <InputText id="ime" @bind-Value="Unos!.Ime" class="form-control" autocomplete="username" />
+                            <ValidationMessage For="() => Unos!.Ime" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="lozinka" class="form-label fw-bold text-secondary">Lozinka</label>
+                            <InputText id="lozinka" type="password" @bind-Value="Unos!.Lozinka" class="form-control" autocomplete="new-password" />
+                            <ValidationMessage For="() => Unos!.Lozinka" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="potvrda" class="form-label fw-bold text-secondary">Potvrda lozinke</label>
+                            <InputText id="potvrda" type="password" @bind-Value="Unos!.PotvrdaLozinke" class="form-control" autocomplete="new-password" />
+                            <ValidationMessage For="() => Unos!.PotvrdaLozinke" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Registruj se</button>
+                    </EditForm>
+                }
+
+                <div class="text-center mt-3">
+                    <a href="login">Prijava</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private SignUpModel? Unos { get; set; }
+
+    private string? greska;
+    private bool dozvoljeno;
+
+    protected override void OnInitialized()
+    {
+        // Ako se na stranicu stigne interaktivnom navigacijom, učitaj je ponovo statički (treba HttpContext za kolačić).
+        if (HttpContext is null)
+        {
+            Navigation.Refresh(forceReload: true);
+            return;
+        }
+
+        Unos ??= new();
+        dozvoljeno = Configuration.GetValue<bool>("Aplikacija:DozvoliRegistraciju");
+    }
+
+    private async Task RegistrujAsync()
+    {
+        if (!dozvoljeno)
+            return;
+
+        greska = await Korisnici.RegistracijaAsync(Unos!.Ime.Trim(), Unos.Lozinka);
+        if (greska is null)
+            Navigation.NavigateTo("/login");
+    }
+
+    private sealed class SignUpModel
+    {
+        [Required(ErrorMessage = "Unesite korisničko ime.")]
+        [StringLength(50, ErrorMessage = "Korisničko ime može imati najviše 50 znakova.")]
+        public string Ime { get; set; } = "";
+
+        [Required(ErrorMessage = "Unesite lozinku.")]
+        [StringLength(50, ErrorMessage = "Lozinka može imati najviše 50 znakova.")]
+        public string Lozinka { get; set; } = "";
+
+        [Compare(nameof(Lozinka), ErrorMessage = "Lozinke se ne poklapaju.")]
+        public string PotvrdaLozinke { get; set; } = "";
+    }
+}

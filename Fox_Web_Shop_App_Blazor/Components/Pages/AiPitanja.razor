@@ -1,0 +1,234 @@
+@page "/asistent/{SifraProdavnice:int}"
+@using Microsoft.AspNetCore.Components.Sections
+@using Microsoft.Data.SqlClient
+@attribute [Authorize]
+@inject ProdajaService Prodaja
+@inject OllamaService Ollama
+@inject AsistentService Upiti
+@inject ILogger<AiPitanja> Logger
+
+<PageTitle>AI pitanja</PageTitle>
+
+@if (radi)
+{
+    <div class="ucitavanje-sloj"></div>
+}
+
+<SectionContent SectionName="meni">
+    <a href="izvestaj/@SifraProdavnice" class="meni-dugme text-decoration-none">Početna</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=Racuni" class="meni-dugme text-decoration-none">Računi</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=TrenutniPromet" class="meni-dugme text-decoration-none">Trenutni promet</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=Lokacije" class="meni-dugme text-decoration-none">Lokacije</a>
+    <span class="meni-dugme aktivno">AI izveštaji</span>
+</SectionContent>
+
+<div class="card shadow-lg rounded-4 p-3">
+    <div class="card-body">
+        @if (!ucitano)
+        {
+            <p class="text-muted">Učitavanje...</p>
+        }
+        else if (prodavnica is null)
+        {
+            <div class="alert alert-danger">Prodavnica ne postoji ili vam nije dostupna.</div>
+            <a href="" class="btn btn-secondary">Nazad</a>
+        }
+        else
+        {
+            <h4 class="text-primary text-center mb-3">AI pitanja za prodavnicu: @prodavnica.Naziv</h4>
+
+            <div class="mb-3">
+                <label for="pitanje" class="form-label fw-bold text-secondary">Pitanje</label>
+                <textarea id="pitanje" class="form-control" rows="3" maxlength="1000" disabled="@radi"
+                          placeholder="npr. Daj mi 5 najprodavanijih artikala u avgustu."
+                          @bind="pitanje" @bind:event="oninput" @onkeydown="TasterAsync"></textarea>
+                <div class="form-text">Enter šalje pitanje, Shift+Enter prelazi u novi red.</div>
+            </div>
+
+            <div class="d-flex gap-2 mb-3">
+                <button class="btn btn-primary" disabled="@(radi || string.IsNullOrWhiteSpace(pitanje))" @onclick="PitajAsync">🔎 Traži</button>
+                @if (administrator && sql is not null)
+                {
+                    <button class="btn btn-outline-secondary" @onclick="() => prikaziSql = !prikaziSql">@(prikaziSql ? "Sakrij SQL" : "Prikaži SQL")</button>
+                }
+            </div>
+
+            @if (administrator && prikaziSql && sql is not null)
+            {
+                <pre class="border rounded bg-light p-2 small mb-3" style="white-space: pre-wrap;">@sql</pre>
+            }
+
+            <div class="okvir-tabela table-responsive">
+                @if (radi)
+                {
+                    <div class="d-flex align-items-center gap-2 text-muted py-3">
+                        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                        <span>@status</span>
+                    </div>
+                }
+                else if (greska is not null)
+                {
+                    <p class="text-danger">@greska</p>
+                }
+                else if (rezultat is not null && rezultat.Redovi.Count == 0)
+                {
+                    <p class="text-danger">Nema podataka za prikaz.</p>
+                }
+                else if (rezultat is not null)
+                {
+                    <table class="table table-striped align-middle">
+                        <thead>
+                            <tr>
+                                @for (var i = 0; i < rezultat.Kolone.Count; i++)
+                                {
+                                    <th class="@(JeBroj(i) ? "text-end" : null)">@rezultat.Kolone[i]</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var red in rezultat.Redovi)
+                            {
+                                <tr>
+                                    @for (var i = 0; i < red.Length; i++)
+                                    {
+                                        <td class="@(JeBroj(i) ? "text-end" : null)">@Prikazi(red[i])</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+
+            @if (!radi && rezultat is not null && rezultat.Redovi.Count > 0)
+            {
+                <div class="text-muted small">
+                    Redova: @rezultat.Redovi.Count.ToString("N0")
+                    @if (rezultat.Skraceno)
+                    {
+                        <span> (prikazan je samo početak rezultata)</span>
+                    }
+                </div>
+            }
+
+            <a href="izvestaj/@SifraProdavnice" class="btn btn-secondary mt-3">Nazad</a>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int SifraProdavnice { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private int korisnikId;
+    private Prodavnica? prodavnica;
+    private bool ucitano;
+
+    private string pitanje = "";
+    private bool radi;
+    private string status = "";
+    private string? greska;
+    private string? sql;
+    private bool prikaziSql;
+    private bool administrator; // samo administrator vidi SQL koji je napravio AI
+    private TabelaRezultat? rezultat;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = (await AuthState).User;
+        korisnikId = user.KorisnikId() ?? 0;
+        administrator = user.JeAdministrator();
+        prodavnica = await Prodaja.ProdavnicaVlasnikaAsync(korisnikId, SifraProdavnice);
+        ucitano = true;
+    }
+
+    private async Task TasterAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey && !radi && !string.IsNullOrWhiteSpace(pitanje))
+            await PitajAsync();
+    }
+
+    private async Task PitajAsync()
+    {
+        greska = null;
+        rezultat = null;
+        sql = null;
+        radi = true;
+        try
+        {
+            status = "AI priprema upit...";
+            StateHasChanged();
+
+            string odgovor;
+            try
+            {
+                odgovor = await Ollama.PitajAsync(pitanje.Trim());
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Greška u komunikaciji sa AI serverom");
+                greska = "Greška u komunikaciji sa AI serverom: " + ex.GetBaseException().Message;
+                return;
+            }
+
+            sql = OllamaService.IzdvojiSql(odgovor);
+            if (sql.Length == 0)
+            {
+                sql = odgovor;
+                greska = "AI nije vratio SQL upit. Pokušajte da preformulišete pitanje.";
+                return;
+            }
+
+            var razlog = AsistentService.ProveriUpit(sql);
+            if (razlog is not null)
+            {
+                greska = razlog;
+                return;
+            }
+
+            status = "Učitavanje podataka...";
+            StateHasChanged();
+
+            try
+            {
+                rezultat = await Upiti.IzvrsiAsync(korisnikId, SifraProdavnice, sql);
+            }
+            catch (SqlException ex)
+            {
+                Logger.LogWarning(ex, "Greška u SQL upitu koji je vratio AI: {Sql}", sql);
+                greska = "Greška u SQL upitu: " + ex.Message;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Greška pri izvršavanju AI upita");
+                greska = "Greška pri učitavanju podataka.";
+            }
+        }
+        finally
+        {
+            radi = false;
+            _ = Ollama.OslobodiVramAsync();
+        }
+    }
+
+    private bool JeBroj(int kolona)
+    {
+        var vrednost = rezultat!.Redovi.Select(r => r[kolona]).FirstOrDefault(v => v is not null);
+        return vrednost is decimal or double or float or int or long or short or byte;
+    }
+
+    private static string Prikazi(object? vrednost) => vrednost switch
+    {
+        null => "",
+        decimal d => d.ToString("N2"),
+        double d => d.ToString("N2"),
+        float f => f.ToString("N2"),
+        DateTime dt when dt.TimeOfDay == TimeSpan.Zero => dt.ToString("d"),
+        DateTime dt => dt.ToString("G"),
+        bool b => b ? "Da" : "Ne",
+        _ => vrednost.ToString() ?? ""
+    };
+}
