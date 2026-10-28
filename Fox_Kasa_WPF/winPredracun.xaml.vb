@@ -1,6 +1,7 @@
 ﻿Public Class winPredracun
     Dim ListaPredracuna As New List(Of Predracuni)
     Private Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
+        Parametri.PredracunBrojFiskalnogRacuna = 0
 
         ListaPredracuna = DajPredracune(PrijavljenaProdavnica, PrijavljenaKasaSifra)
         GrdPredracuni.ItemsSource = ListaPredracuna

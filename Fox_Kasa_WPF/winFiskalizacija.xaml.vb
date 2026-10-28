@@ -82,6 +82,8 @@ Public Class winFiskalizacija
         Dim vrsteplacanjaFR As List(Of VrstePlacanjaFR)
         If Parametri.Refundacija Then
             vrsteplacanjaFR = DajVrstePlacanjaZaFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.RefundacijaBrojFiskalnogRacuna)
+        ElseIf Parametri.PredracunNoviBroj > 0 And Parametri.PredracunNoviBroj = Parametri.BrojFiskalnogRacuna Then
+            vrsteplacanjaFR = DajVrstePlacanjaZaFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna)
         Else
             vrsteplacanjaFR = DajVrstePlacanjaZaFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna)
         End If
@@ -880,6 +882,7 @@ Public Class winFiskalizacija
         Cursor = Cursors.Wait
         If Await SnimiPFR() = "OK" Then
             Parametri.Refundacija = False
+            Parametri.PredracunNoviBroj = 0
 
             resp = SnimanjeVrstePlacanja()
             resp = UpdateZaglavlje(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.BrojFiskalnogRacuna,

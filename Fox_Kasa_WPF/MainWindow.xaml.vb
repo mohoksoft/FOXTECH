@@ -480,7 +480,7 @@ Class MainWindow
 
         Return resp
     End Function
-    Function SnimiFiskalniRacun() As Response
+    Function SnimiFiskalniRacun(Optional VrstaIdentifikacije As Integer = 0, Optional Identifikacija As String = "") As Response
         Dim resp As New Response
 
         Dim zaglavlje As New FiskalniRacun
@@ -492,8 +492,8 @@ Class MainWindow
         zaglavlje.Transakcija = OsnovnaTransakcija
         zaglavlje.ReferentniDokument = ""
         zaglavlje.ReferentnoVreme = ""
-        zaglavlje.VrstaIdentifikacije = OsnovnaIdentifikacija
-        zaglavlje.Identifikacija = ""
+        zaglavlje.VrstaIdentifikacije = If(VrstaIdentifikacije > 0, VrstaIdentifikacije, OsnovnaIdentifikacija)
+        zaglavlje.Identifikacija = If(Identifikacija, "")
         zaglavlje.VremeFiskalizacije = Now.ToString("HH:mm")
         zaglavlje.Kasir = PrijavljeniKasirSifra
 
@@ -1739,10 +1739,10 @@ Class MainWindow
 	                        [Sifra] [int] NULL,
 	                        [Ime] [nvarchar](100) NULL,
 	                        [Lozinka] [nvarchar](20) NULL,
-	                        [Pasivan] [bit] NULL
+	                        [Pasivan] [bit] NULL)
             END"
 
-        Using command As New SqlCommand(createTableSQL, Veza)
+        Using command As New SqlCommand(createTableKasiri, Veza)
             command.ExecuteNonQuery()
         End Using
 
@@ -1753,15 +1753,67 @@ Class MainWindow
 								AND c.name = 'Kasir' )
                 BEGIN
 								ALTER TABLE [dbo].[FiskalniRacun]
-								ADD [Kasir] [int] NULL
+								ADD [Kasir] INT NULL DEFAULT (0);
+
+                                UPDATE [dbo].[FiskalniRacun]
+                                SET [Kasir] = 0
+                                WHERE [Kasir] IS NULL;
 								END"
 
-        'Dim kreirajKolonu As String = "IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'Bekap' AND Object_ID = Object_ID(N'dbo.FiskalniRacunPFR'))
-        '    BEGIN
-        '        ALTER TABLE [dbo].[FiskalniRacunPFR] ADD [Bekap] [bit] NULL
-        '    END"
-
         Using command As New SqlCommand(kreirajKolonu, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        'indeksiranje tabela
+        Dim IndexSifarnikArtikli As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+                                WHERE i.object_id = OBJECT_ID('dbo.SifarnikArtikli') AND ic.key_ordinal = 1 AND c.name = 'Sifra') 
+                BEGIN 
+                                CREATE NONCLUSTERED INDEX SifarnikArtikli_Sifra 
+                                ON dbo.SifarnikArtikli (Sifra)
+                                END"
+
+        Using command As New SqlCommand(IndexSifarnikArtikli, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        Dim IndexFiskalniRacun As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacun') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+                BEGIN 
+                                CREATE NONCLUSTERED INDEX FiskalniRacun_Broj 
+                                ON dbo.FiskalniRacun (Broj)
+                                END"
+
+        Using command As New SqlCommand(IndexFiskalniRacun, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        Dim IndexFiskalniRacunStavkeBroj As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+                BEGIN 
+                                CREATE NONCLUSTERED INDEX FiskalniRacunStavke_Broj 
+                                ON dbo.FiskalniRacunStavke (Broj)
+                                END"
+
+        Using command As New SqlCommand(IndexFiskalniRacunStavkeBroj, Veza)
+            command.ExecuteNonQuery()
+        End Using
+
+        Dim IndexFiskalniRacunStavkeSifra As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'SifraArtikla') 
+                BEGIN 
+                                CREATE NONCLUSTERED INDEX FiskalniRacunStavke_SifraArtikla 
+                                ON dbo.FiskalniRacunStavke (SifraArtikla)
+                                END"
+
+        Using command As New SqlCommand(IndexFiskalniRacunStavkeSifra, Veza)
             command.ExecuteNonQuery()
         End Using
 
@@ -2178,13 +2230,16 @@ Class MainWindow
 
         If IsNumeric(Parametri.PredracunBrojFiskalnogRacuna) And Parametri.PredracunBrojFiskalnogRacuna > 0 Then
 
+            Dim predracun As FiskalniRacun = DajFRacunZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna)
+
             DajNoviBrojFiskalnog()
             BrisiPolja()
 
             Dim respSP As New Response
             respSP = SnimiStavkePredracun(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna, txtBroj.Text)
             Dim resp As New Response
-            resp = SnimiFiskalniRacun()
+            resp = SnimiFiskalniRacun(predracun.VrstaIdentifikacije, predracun.Identifikacija)
+            Parametri.PredracunNoviBroj = txtBroj.Text
             Dim respR As New Response
             respR = UpdatePFR(PrijavljenaProdavnica, PrijavljenaKasaSifra, Parametri.PredracunBrojFiskalnogRacuna)
 
@@ -2199,7 +2254,7 @@ Class MainWindow
                 MsgBox(resp.Message & vbCrLf & respSP.Message)
             End If
 
-            Parametri.Refundacija = True
+            Parametri.Refundacija = False
         End If
 
     End Sub

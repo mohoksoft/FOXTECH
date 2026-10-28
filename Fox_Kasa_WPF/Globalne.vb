@@ -83,6 +83,7 @@ Module Globalne
         Dim PredracunBrojFiskalnogRacuna As Integer
         Dim PredracunReferentniDokument As String
         Dim PredracunReferentnoVreme As String
+        Dim PredracunNoviBroj As Integer
         Dim Refundacija As Boolean
         Dim Predracun As Boolean
         Dim BrojString As String
