@@ -1,4 +1,5 @@
-﻿using System.Net.NetworkInformation;
+﻿using System.Globalization;
+using System.Net.NetworkInformation;
 
 namespace Fox_API_MP.Models
 {
@@ -56,6 +57,93 @@ namespace Fox_API_MP.Models
 			{
 				return false;
 			}
+		}
+
+		public static string ParseDatumString(string input)
+		{
+			string[] formats =
+			{
+				"dd.MM.yyyy HH:mm:ss",
+				"dd.MM.yyyy. HH:mm:ss",
+				"dd.MM.yyyy HH:mm:ss tt",
+				"dd.MM.yyyy. HH:mm:ss tt",
+				"dd.MM.yyyy hh:mm:ss tt",
+				"dd.MM.yyyy. hh:mm:ss tt",
+				"dd.MM.yyyy. h:mm:ss tt",
+				"dd.MM.yyyy. h:m:ss tt",
+				"MM.dd.yyyy HH:mm:ss",
+				"MM.dd.yyyy. HH:mm:ss",
+				"MM.dd.yyyy HH:mm:ss tt",
+				"MM.dd.yyyy. HH:mm:ss tt",
+				"MM.dd.yyyy hh:mm:ss tt",
+				"MM.dd.yyyy. hh:mm:ss tt",
+				"dd.MM.yyyy",
+				"dd.MM.yyyy.",
+				"d.M.yy",
+				"d.M.yy.",
+				"MM.dd.yyyy",
+				"M.d.yy",
+				"yyyy-MM-dd",
+				"dd-MM-yyyy",
+				"dd/MM/yyyy",
+				"d/M/yy",
+				"MM/dd/yyyy",
+				"M/d/yy",
+				"dd-MMM-yyyy",
+				"dd-MMM-yyyy.",
+				"dd-MMM-yy HH:mm:ss"
+			};
+
+			if (DateTime.TryParseExact(input, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+			{
+				string datum = result.Date.ToString("yyyy-MM-dd");
+				return datum;
+			}
+
+			throw new Exception($"Neispravan format datuma: {input}");
+		}
+
+		public static DateTime ParseDatumDate(string input)
+		{
+			string[] formats =
+			{
+				"dd.MM.yyyy HH:mm:ss",
+				"dd.MM.yyyy. HH:mm:ss",
+				"dd.MM.yyyy HH:mm:ss tt",
+				"dd.MM.yyyy. HH:mm:ss tt",
+				"dd.MM.yyyy hh:mm:ss tt",
+				"dd.MM.yyyy. hh:mm:ss tt",
+				"MM.dd.yyyy HH:mm:ss",
+				"MM.dd.yyyy. HH:mm:ss",
+				"MM.dd.yyyy HH:mm:ss tt",
+				"MM.dd.yyyy. HH:mm:ss tt",
+				"MM.dd.yyyy hh:mm:ss tt",
+				"MM.dd.yyyy. hh:mm:ss tt",
+				"dd.MM.yyyy. h:mm:ss tt",
+				"dd.MM.yyyy. h:m:ss tt",
+				"dd.MM.yyyy",
+				"dd.MM.yyyy.",
+				"d.M.yy",
+				"d.M.yy.",
+				"MM.dd.yyyy",
+				"M.d.yy",
+				"yyyy-MM-dd",
+				"dd-MM-yyyy",
+				"dd/MM/yyyy",
+				"d/M/yy",
+				"MM/dd/yyyy",
+				"M/d/yy",
+				"dd-MMM-yyyy",
+				"dd-MMM-yyyy.",
+				"dd-MMM-yy HH:mm:ss"
+			};
+
+			if (DateTime.TryParseExact(input, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+			{
+				return result.Date;
+			}
+
+			throw new Exception($"Neispravan format datuma: {input}");
 		}
 	}
 }

@@ -1,9 +1,13 @@
 ﻿using Fox_API_MP.Models;
+using Fox_API_MP.SignalR;
 using Fox_API_MP.Utils;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Newtonsoft.Json;
+using System.Data;
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace Fox_API_MP.Controllers
 {
@@ -14,14 +18,18 @@ namespace Fox_API_MP.Controllers
 		private readonly IWebHostEnvironment? _env;
 		private readonly ILogger<MaloprodajaController>? _logger;
 		private const string UpdateFolder = "C:\\inetpub\\ftproot";
+		private readonly IHubContext<FoxMPHub> _hub;
+
+		private readonly string _basePath = @"C:\SQLScripts";
 
 		private readonly SocketManagerN2 _webSocketManager;
 
-		public MaloprodajaController(SocketManagerN2 webSocketManager,IWebHostEnvironment env, ILogger<MaloprodajaController> logger)
+		public MaloprodajaController(SocketManagerN2 webSocketManager,IWebHostEnvironment env, ILogger<MaloprodajaController> logger,IHubContext<FoxMPHub> hub)
 		{
 			_env = env;
 			_logger = logger;
 			_webSocketManager = webSocketManager;
+			_hub = hub;
 		}
 
 		[HttpGet("check")]
@@ -89,10 +97,7 @@ namespace Fox_API_MP.Controllers
 
 				// Find the update package
 				var updateFolder = Path.Combine(UpdateFolder, appName);
-				var packageFile = Directory.GetFiles(updateFolder, $"{appName}.*")
-					.FirstOrDefault(f => f.EndsWith(".zip") || f.EndsWith(".exe") || f.EndsWith(".msi"));
-				//var packageFile = Directory.GetFiles(updateFolder, $"{appName}-{version}.*")
-				//	.FirstOrDefault(f => f.EndsWith(".zip") || f.EndsWith(".exe") || f.EndsWith(".msi"));
+				var packageFile = Directory.GetFiles(updateFolder, $"{appName}.*").FirstOrDefault(f => f.EndsWith(".zip") || f.EndsWith(".exe") || f.EndsWith(".msi"));
 
 				if (packageFile == null)
 				{
@@ -105,13 +110,47 @@ namespace Fox_API_MP.Controllers
 				var fileStream = System.IO.File.OpenRead(packageFile);
 
 				// Return the file
-				//return File(fileStream, "application/octet-stream", $"{appName}-{version}{Path.GetExtension(packageFile)}");
 				return File(fileStream, "application/octet-stream", $"{appName}{Path.GetExtension(packageFile)}");
 			}
 			catch (Exception ex)
 			{
 				_logger!.LogError(ex, "Error downloading update package");
 				return StatusCode(500, "An error occurred while downloading the update.");
+			}
+		}
+
+		[HttpGet("downloadfile/{filename}")]
+		public IActionResult DownloadFile(string filename)
+		{
+			try
+			{
+				// Validate input
+				if (string.IsNullOrWhiteSpace(filename))
+				{
+					return BadRequest("File name are required.");
+				}
+
+				// Find the update package
+				var packageFile = Path.Combine(UpdateFolder, filename);
+				//var packageFile = Directory.GetFiles(updateFolder).FirstOrDefault();
+
+				if (packageFile == null)
+				{
+					_logger!.LogWarning("Package not found : {FileName}", filename);
+					return NotFound("Requested package not found.");
+				}
+
+				// Get file info
+				var fileInfo = new FileInfo(packageFile);
+				var fileStream = System.IO.File.OpenRead(packageFile);
+
+				// Return the file
+				return File(fileStream, "application/octet-stream", $"{filename}");
+			}
+			catch (Exception ex)
+			{
+				_logger!.LogError(ex, "Error downloading  package");
+				return StatusCode(500, "An error occurred while downloading the file.");
 			}
 		}
 
@@ -210,10 +249,21 @@ namespace Fox_API_MP.Controllers
 
 		[HttpPost]
 		[Route("snimifiskalniracun/{nazivbaze}")]
-		public Response SnimiFiskalniRacun([FromBody] FiskalniRacun model,string nazivbaze)
+		public async Task<Response> SnimiFiskalniRacunAsync([FromBody] FiskalniRacun model,string nazivbaze)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
 			Response resp = dbtool.SnimiFiskalniRacun(model);
+
+			if (resp.Status == "OK")
+			{
+				// Notify clients about the new item
+				var message = new MessageWS
+				{
+					MsgCode = "Stavka",
+					Message = JsonConvert.SerializeObject(model)
+				};
+				await _hub.Clients.Group(nazivbaze).SendAsync("ReceiveMessage", message);
+			}
 
 			return resp;
 		}
@@ -230,30 +280,72 @@ namespace Fox_API_MP.Controllers
 
 		[HttpPost]
 		[Route("snimifrzaglavlje/{nazivbaze}")]
-		public Response SnimiFRZaglavlje([FromBody] FiskalniRacun model,string nazivbaze)
+		public async Task<Response> SnimiFRZaglavljeAsync([FromBody] FiskalniRacun model,string nazivbaze)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
 			Response resp = dbtool.SnimiFRZaglavlje(model);
+
+			if (resp.Status == "OK")
+			{
+				// Notify clients about the new item
+				var message = new MessageWS
+				{
+					MsgCode = "Stavka",
+					Message = JsonConvert.SerializeObject(model)
+				};
+				await _hub.Clients.Group(nazivbaze).SendAsync("ReceiveMessage", message);
+			}
 
 			return resp;
 		}
 
 		[HttpPost]
 		[Route("snimifrstavku/{nazivbaze}")]
-		public Response SnimiFRStavku([FromBody] FiskalniRacunStavka model, string nazivbaze)
+		public async Task<Response> SnimiFRStavkuAsync([FromBody] FiskalniRacunStavka model, string nazivbaze)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
 			Response resp = dbtool.SnimiFRStavku(model);
+
+			if(resp.Status == "OK")
+			{
+				// Notify clients about the new item
+				var message = new MessageWS
+				{
+					MsgCode = "Stavka",
+					Message = JsonConvert.SerializeObject(model)
+				};
+				await _hub.Clients.Group(nazivbaze).SendAsync("ReceiveMessage", message);
+			}
+
+			return resp;
+		}
+
+		[HttpPost]
+		[Route("snimipfrbroj/{nazivbaze}")]
+		public async Task<Response> SnimiPFRBrojAsync([FromBody] Suf model, string nazivbaze)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
+			Response resp = await dbtool.SnimiPFRFiskalnogAsync(model);
 
 			return resp;
 		}
 
 		[HttpGet]
-		[Route("snimivrstuplacanja/{nazivbaze}/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}")]
-		public Response SnimiVrstuPlacanja(string nazivbaze,int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos)
+		[Route("snimivrstuplacanja/{nazivbaze}/{sifraprodavnice}/{kasa}/{broj}/{vrstaplacanja}/{iznos}/{datum}")]
+		public Response SnimiVrstuPlacanja(string nazivbaze,int sifraprodavnice, int kasa, int broj, int vrstaplacanja, float iznos,string datum)
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
-			Response resp = dbtool.SnimiVrstuPlacanja(sifraprodavnice, kasa, broj, vrstaplacanja, iznos);
+			Response resp = dbtool.SnimiVrstuPlacanja(sifraprodavnice, kasa, broj, vrstaplacanja, iznos,datum);
+
+			return resp;
+		}
+
+		[HttpPost]
+		[Route("snimivrstuplacanja/{nazivbaze}")]
+		public async Task<Response> SnimiVrstuPlacanjaAsync([FromBody] FRVrstaPlacanja model, string nazivbaze)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
+			Response resp = await dbtool.SnimiFRVrstuPlacanjaAsync(model);
 
 			return resp;
 		}
@@ -274,6 +366,97 @@ namespace Fox_API_MP.Controllers
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
 			Response resp = dbtool.SnimiNalepnicu(model);
+
+			return resp;
+		}
+
+		[HttpGet("led/{nazivBaze}")]
+		public async Task<IActionResult> OkiniLed(string nazivBaze)
+		{
+			//await _hub.Clients.Group(nazivBaze).SendAsync("LedSignal");
+
+			var message = new MessageWS
+			{
+				MsgCode = "Stavka",
+				Message = "Test"
+			};
+			await _hub.Clients.Group(nazivBaze).SendAsync("ReceiveMessage", message);
+
+			return Ok("Signal poslat");
+		}
+
+		[HttpGet]
+		[Route("tablescript/{scriptname}")]
+		public IActionResult GetTableScript(string scriptname)
+		{
+			try
+			{
+				if (!Regex.IsMatch(scriptname, @"^[a-zA-Z0-9_\-]+$"))
+					return BadRequest("Invalid name");
+
+				string fileName = scriptname + ".sql";
+				string fullPath = Path.Combine(_basePath, fileName);
+
+				if (!System.IO.File.Exists(fullPath))
+					return NotFound();
+
+				string script = System.IO.File.ReadAllText(fullPath);
+
+				return Ok(new
+				{
+					Name = scriptname,
+					Script = script
+				});
+			}
+			catch (Exception ex)
+			{
+				return StatusCode(500, ex.Message);
+			}
+		}
+
+		[HttpGet]
+		[Route("dajexcelzaknjigovodju/{datum}/{naziv_prodavnice}")]
+		public IActionResult Export(string datum,string naziv_prodavnice)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice("S_" + naziv_prodavnice));
+
+			List<PrometZaKnjigovodju> knjigoPromet = dbtool.DnevniPrometZaKnjigovodju(datum);
+
+			ExcelFile ef = new ExcelFile();
+			byte[] fajl = ef.KreirajExcel(knjigoPromet);
+
+			return File(fajl, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Promet_{datum}.xlsx");
+		}
+
+		[HttpGet("export-dbf/{naziv_prodavnice}")]
+		public async Task<IActionResult> ExportDbf(string naziv_prodavnice)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice("S_" + naziv_prodavnice));
+			string fileName = Path.Combine(Path.GetTempPath(), $"Lager_{DateTime.Now:yyyyMMddHHmmss}.txt");
+
+			await dbtool.ExportLagerToTxt(fileName);
+
+			byte[] bytes = await System.IO.File.ReadAllBytesAsync(fileName);
+
+			return File(bytes, "text/plain", Path.GetFileName(fileName));
+		}
+
+		[HttpPost]
+		[Route("execsql")]
+		public Task<string> ExportLager([FromBody] ExecSqlRequest request)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(request.NazivBaze!));
+			return(dbtool.IzvrsiAiUpitAsync(request.Sql!));
+		}
+
+		[HttpGet]
+		[Route("snimikasira/{nazivbaze}/{prodavnica}/{sifra}/{ime}/{lozinka}")]
+		public Response SnimiKasira(string nazivbaze, int prodavnica, int sifra, string ime, string lozinka)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaBazuProdavnice(nazivbaze));
+
+			Response resp = dbtool.SnimiKasira(prodavnica, sifra, ime, lozinka);
+
 
 			return resp;
 		}

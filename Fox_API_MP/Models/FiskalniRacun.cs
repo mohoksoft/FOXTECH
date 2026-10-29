@@ -17,6 +17,7 @@
 		public List<FiskalniRacunStavka> Stavke { get; set; } = new List<FiskalniRacunStavka>();
 		public double Iznos { get; set; }
 		public bool Bekap { get; set; } = false;
+		public int Kasir {  get; set; }
 	}
 
 	public class FiskalniRacunStavka
@@ -50,14 +51,22 @@
 
 	public class FRVrstaPlacanja
 	{
-		public bool BackUpOK { get; set; }
-		public int RobnaKuca { get; set; }
 		public int Prodavnica { get; set; }
 		public int Kasa { get; set; }
-		public string? PFR { get; set; }
 		public int Broj { get; set; }
 		public int VrstaPlacanja { get; set; }
 		public double Iznos { get; set; }
-		public DateTime? DatumVreme { get; set; }
+		public string? Datum { get; set; }
+	}
+
+	public class PrometZaKnjigovodju
+	{
+		public DateTime Datum { get; set; }
+		public int Kasa { get; set; }
+		public int Sifra { get; set; }
+		public string? BarCod { get; set; }
+		public string? Naziv { get; set; }
+		public decimal Kolicina { get; set; }
+		public decimal ProdajnaCena { get; set; }
 	}
 }
