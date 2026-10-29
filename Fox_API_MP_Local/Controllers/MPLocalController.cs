@@ -727,6 +727,39 @@ namespace Fox_API_MP_Local.Controllers
 		}
 
 		[HttpGet]
+		[Route("brisiartikal/{sifra}")]
+		public Response BrisiArtikal(int sifra)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			Response resp = dbtool.BrisiArtikal(sifra);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("dajartiklezabrisanje/{kasa}")]
+		public List<long> ArtikliZaBrisanje(int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			List<long> resp = dbtool.DajArtikleZaBrisanje(kasa);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("potvrdaobrisanogartiklazakasu/{sifra}/{kasa}")]
+		public Response PotvrdaObrisanogArtiklaZaKasu(int sifra,int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			Response resp = dbtool.PotvrdaObrisanogArtiklaZaKasu(sifra,kasa);
+
+			return resp;
+		}
+
+		[HttpGet]
 		[Route("dajrobnegrupe/{sifraprodavnice}")]
 		public List<Sifarnik> DajRobneGrupe(int sifraprodavnice)
 		{
@@ -1174,8 +1207,10 @@ namespace Fox_API_MP_Local.Controllers
 				{
 					var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
 
-					await emailService.SendPromet(email!, $"Promet za knjigovođu {datum}", excelByte);
-					LoggerFile.Log("--------------  Termin promet za knjigovodju mail poslat u " + DateTime.Now.TimeOfDay.ToString());
+					List<VrstePlacanja> vp = dbtool.DajVrstePlacanjaZaDatum(datum);
+
+					await emailService.SendPromet(email!, $"Promet za knjigovođu {datum}", excelByte,datum,vp);
+					LoggerFile.Log($"--------------  Termin promet za knjigovodju od {datum} mail poslat u " + DateTime.Now.TimeOfDay.ToString());
 				}
 			}
 			catch (Exception ex)
@@ -1272,8 +1307,79 @@ namespace Fox_API_MP_Local.Controllers
 			// Replace the following line in the Export method:
 			// return File(fajl);
 
-			// With the following, specifying content type and file name:
 			return File(fajl, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Promet_{datum}.xlsx");
+		}
+
+		[HttpPost]
+		[Route("execsql")]
+		public Task<string> ExecSQL([FromBody] ExecSqlRequest request)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return (dbtool.IzvrsiAiUpitAsync(request.Sql!));
+		}
+
+		[HttpGet]
+		[Route("dajprometzadbf/{prodavnica}/{datumod}/{datumdo}")]
+		public IActionResult CheckForUpdates(int prodavnica, string datumod,string datumdo)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			var response = dbtool.DajPrometZaDBF(prodavnica, datumod, datumdo);
+			return Ok(response);
+		}
+
+		[HttpGet]
+		[Route("dajkasire")]
+		public List<Kasir> DajKasire()
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			List<Kasir> resp = dbtool.DajKasire();
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("snimikasira/{prodavnica}/{ime}/{lozinka}")]
+		public Response SnimiKasira(int prodavnica, string ime, string lozinka)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+
+			Response resp = dbtool.SnimiKasira(prodavnica, ime, lozinka);
+
+			if(resp.Status == "OK")
+			{
+				APIFun _apiFun = new APIFun();
+				resp.Status = "";
+
+				resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimikasira/" + Globals.setZaProdavnicu.NazivBaze + "/" 
+					+ prodavnica + "/" + resp.Message + "/" + ime + "/" + lozinka).Result;
+
+				if(resp.Status == "OK")
+				{
+					resp = dbtool.SetujBekapKasir(prodavnica , ime, lozinka);
+				}
+			}	
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("dajnovekasirezakasu/{prodavnica}/{kasa}")]
+		public List<Kasir> DajNoveKasire(int prodavnica, int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			List<Kasir> resp = dbtool.DajNoveKasireZaKasu(prodavnica, kasa);
+
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("potvrdakasirazakasu/{prodavnica}/{kasa}/{kasir}")]
+		public Response PotvrdaNovihKasira(int prodavnica, int kasa, int kasir)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.PotvrdaKasiraZaKasu(prodavnica, kasa,kasir);
+			return resp;
 		}
 	}
 	public class UpdateVersionInfo

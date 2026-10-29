@@ -237,7 +237,8 @@ namespace Fox_API_MP_Local
 
 							if (string.IsNullOrEmpty(Globals.setZaProdavnicu.EMailZaKnjigovodju) == false)
 							{
-								await emailService.SendPromet(Globals.setZaProdavnicu.EMailZaKnjigovodju!, "Promet za knjigovođu", excelByte);
+								List<VrstePlacanja> vp = dbtool.DajVrstePlacanjaZaDatum(datum);
+								await emailService.SendPromet(Globals.setZaProdavnicu.EMailZaKnjigovodju!, "Promet za knjigovođu", excelByte,datum,vp);
 								_logger.LogInformation("Mail knjigopromet sended at: {time}", DateTimeOffset.Now);
 								LoggerFile.Log("--------------  Termin promet za knjigovodju mail poslat u " + now.TimeOfDay.ToString());
 							}

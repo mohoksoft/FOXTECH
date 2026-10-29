@@ -5,6 +5,7 @@ using Fox_API_MP_Local.Models;
 using Fox_API_MP_Local.Responses;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
+using Newtonsoft.Json;
 using System;
 using System.Data;
 using System.Globalization;
@@ -656,6 +657,67 @@ namespace Fox_API_MP_Local.Utils
 			catch (Exception ex)
 			{
 				Console.WriteLine($"Error promet za period: {ex.Message}");
+				LoggerFile.Log($"Error promet za period: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<PrometDBF> DajPrometZaDBF(int prodavnica, string datumod, string datumdo)
+		{
+			List<PrometDBF> resp = new List<PrometDBF>();
+			SqlCommand command;
+			try
+			{
+				connection.Open();
+				using (command = new SqlCommand("SELECT dbo.FiskalniRacun.Prodavnica, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacun.Broj, dbo.FiskalniRacun.Datum, " +
+					"dbo.FiskalniRacunStavke.SifraArtikla, dbo.FiskalniRacunStavke.NazivArtikla, SUM(dbo.FiskalniRacunStavke.Kolicina) AS Kolicina, " +
+					"dbo.FiskalniRacunStavke.Cena, dbo.FiskalniRacunStavke.Rabat, dbo.FiskalniRacunStavke.ProdajnaCena, SUM(dbo.FiskalniRacunStavke.Iznos) AS Iznos, " +
+					"dbo.FiskalniRacun.Fiskalizovano " +
+					"FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunStavke ON dbo.FiskalniRacun.Prodavnica = dbo.FiskalniRacunStavke.Prodavnica AND " +
+					"dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunStavke.Kasa AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunStavke.Broj " +
+					"WHERE (dbo.FiskalniRacunStavke.Brisanje = 0) " +
+					"GROUP BY dbo.FiskalniRacun.Prodavnica, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacun.Broj, dbo.FiskalniRacun.Datum, dbo.FiskalniRacunStavke.SifraArtikla, " +
+					"dbo.FiskalniRacunStavke.NazivArtikla, dbo.FiskalniRacunStavke.Cena, dbo.FiskalniRacunStavke.Rabat, dbo.FiskalniRacunStavke.ProdajnaCena, " +
+					"dbo.FiskalniRacun.Fiskalizovano " +
+					"HAVING (dbo.FiskalniRacun.Datum BETWEEN CONVERT(DATETIME, @od, 102) AND CONVERT(DATETIME, @do, 102)) AND dbo.FiskalniRacun.Prodavnica = @Prodavnica", connection))
+					command.Parameters.AddWithValue("@od", datumod);
+				command.Parameters.AddWithValue("@do", datumdo);
+				command.Parameters.AddWithValue("@Prodavnica", prodavnica);
+
+				{
+					using (SqlDataReader reader = command.ExecuteReader())
+					{
+						while (reader.Read())
+						{
+							PrometDBF fr = new PrometDBF
+							{
+								Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+								Kasa = Convert.ToInt32(reader["Kasa"]),
+								Broj = Convert.ToInt32(reader["Broj"]),
+								Datum = Convert.ToDateTime(reader["Datum"]),
+								SifraArtikla = Convert.ToInt32(reader["SifraArtikla"]),
+								NazivArtikla = Convert.ToString(reader["NazivArtikla"]),
+								Cena = Convert.ToDecimal(reader["Cena"]),
+								Rabat = Convert.ToDecimal(reader["Rabat"]),
+								Kolicina = Convert.ToDecimal(reader["Kolicina"]),
+								ProdajnaCena = Convert.ToDecimal(reader["ProdajnaCena"]),
+								Iznos = Convert.ToDecimal(reader["Iznos"]),
+								Fiskalizovano = Convert.ToBoolean(reader["Fiskalizovano"])
+							};
+							resp.Add(fr);
+						}
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error promet za period: {ex.Message}");
+				LoggerFile.Log($"Error promet za period: {ex.Message}");
 			}
 			finally
 			{
@@ -1478,12 +1540,12 @@ WHEN NOT MATCHED THEN
             @Prodavnica, @Kasa, @Broj, @Datum, @VrstaRacuna,
             @Transakcija, @ReferentniDokument, @ReferentnoVreme,
             @VrstaIdentifikacije, @Identifikacija,
-            @VremeFiskalizacije, @Fiskalizovano, @Bekap
+            @VremeFiskalizacije, @Fiskalizovano, @Bekap, @Kasir
         )) AS source (
             Prodavnica, Kasa, Broj, Datum, VrstaRacuna,
             Transakcija, ReferentniDokument, ReferentnoVreme,
             VrstaIdentifikacije, Identifikacija,
-            VremeFiskalizacije, Fiskalizovano, Bekap
+            VremeFiskalizacije, Fiskalizovano, Bekap, Kasir
         )
         ON target.Prodavnica = source.Prodavnica
         AND target.Kasa = source.Kasa
@@ -1499,13 +1561,13 @@ WHEN NOT MATCHED THEN
                 Prodavnica, Kasa, Broj, Datum, VrstaRacuna,
                 Transakcija, ReferentniDokument, ReferentnoVreme,
                 VrstaIdentifikacije, Identifikacija,
-                VremeFiskalizacije, Fiskalizovano, Bekap
+                VremeFiskalizacije, Fiskalizovano, Bekap, Kasir
             )
             VALUES (
                 source.Prodavnica, source.Kasa, source.Broj, source.Datum, source.VrstaRacuna,
                 source.Transakcija, source.ReferentniDokument, source.ReferentnoVreme,
                 source.VrstaIdentifikacije, source.Identifikacija,
-                source.VremeFiskalizacije, source.Fiskalizovano, 0
+                source.VremeFiskalizacije, source.Fiskalizovano, 0, source.Kasir
             );";
 
 				await using (var cmd = new SqlCommand(mergeSql, connection, (SqlTransaction)transaction))
@@ -1523,6 +1585,7 @@ WHEN NOT MATCHED THEN
 					cmd.Parameters.AddWithValue("@VremeFiskalizacije", zaglavlje.VremeFiskalizacije);
 					cmd.Parameters.AddWithValue("@Fiskalizovano", zaglavlje.Fiskalizovano);
 					cmd.Parameters.AddWithValue("@Bekap", false);
+					cmd.Parameters.AddWithValue("@Kasir", zaglavlje.Kasir);
 
 					await cmd.ExecuteNonQueryAsync();
 				}
@@ -1790,9 +1853,10 @@ WHEN NOT MATCHED THEN
 					"dbo.FiskalniRacunStavke.ProdajnaCena FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunStavke ON dbo.FiskalniRacun.Prodavnica = " +
 					"dbo.FiskalniRacunStavke.Prodavnica AND dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunStavke.Kasa AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunStavke.Broj " +
 					"INNER JOIN dbo.Lager ON dbo.FiskalniRacunStavke.Prodavnica = dbo.Lager.Prodavnica AND dbo.FiskalniRacunStavke.SifraArtikla = dbo.Lager.SifraArtikla " +
-					"WHERE(dbo.FiskalniRacunStavke.Brisanje = 0) AND(dbo.FiskalniRacun.Datum = '" + Globals.ParseDatumString(datum) + "') " +
+					"WHERE(dbo.FiskalniRacunStavke.Brisanje = 0) AND(dbo.FiskalniRacun.Datum = '" + Globals.ParseDatumString(datum) + "')  " +
+					"AND (dbo.FiskalniRacun.Fiskalizovano = 1) AND (dbo.FiskalniRacun.VrstaRacuna = 1 OR dbo.FiskalniRacun.VrstaRacuna = 1) " +
 					"GROUP BY dbo.FiskalniRacun.Datum, dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.SifraArtikla, dbo.Lager.BarCod, dbo.FiskalniRacunStavke.NazivArtikla, " +
-					"dbo.FiskalniRacunStavke.ProdajnaCena ORDER BY dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.NazivArtikla", connection))
+					"dbo.FiskalniRacunStavke.ProdajnaCena,dbo.FiskalniRacun.VrstaRacuna ORDER BY dbo.FiskalniRacun.Kasa, dbo.FiskalniRacunStavke.NazivArtikla", connection))
 				{
 					using (SqlDataReader reader = command.ExecuteReader())
 					{
@@ -1816,6 +1880,46 @@ WHEN NOT MATCHED THEN
 			catch (Exception ex)
 			{
 				Console.WriteLine($"Error promet za knjigovodju: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<VrstePlacanja> DajVrstePlacanjaZaDatum(string datum)
+		{
+			List<VrstePlacanja> resp = new List<VrstePlacanja>();
+			SqlDataReader reader;
+
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand("SELECT SUM(dbo.FiskalniRacunVrstePlacanja.Iznos) AS Iznos, dbo.SifarnikVrstaPlacanja.Naziv " +
+					"FROM dbo.FiskalniRacun INNER JOIN dbo.FiskalniRacunStavke ON dbo.FiskalniRacun.Prodavnica = dbo.FiskalniRacunStavke.Prodavnica AND " +
+					"dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunStavke.Kasa AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunStavke.Broj INNER JOIN " +
+					"dbo.FiskalniRacunVrstePlacanja ON dbo.FiskalniRacun.Prodavnica = dbo.FiskalniRacunVrstePlacanja.Prodavnica AND " +
+					"dbo.FiskalniRacun.Kasa = dbo.FiskalniRacunVrstePlacanja.Kasa AND dbo.FiskalniRacun.Broj = dbo.FiskalniRacunVrstePlacanja.Broj INNER JOIN " +
+					"dbo.SifarnikVrstaPlacanja ON dbo.FiskalniRacunVrstePlacanja.VrstaPlacanja = dbo.SifarnikVrstaPlacanja.Sifra " +
+					"WHERE (dbo.FiskalniRacunVrstePlacanja.Datum = CONVERT(DATETIME, '" + datum + "', 102)) AND " +
+					"(dbo.FiskalniRacun.VrstaRacuna = 1) AND (dbo.FiskalniRacunStavke.Brisanje = 0) OR (dbo.FiskalniRacun.VrstaRacuna = 4) " +
+					"GROUP BY dbo.FiskalniRacunVrstePlacanja.VrstaPlacanja, dbo.SifarnikVrstaPlacanja.Naziv", connection);
+				reader = cmd.ExecuteReader();
+
+				while (reader.Read())
+				{
+					VrstePlacanja vrstePlacanja = new VrstePlacanja();
+					vrstePlacanja.VrstaPlacanja = reader["Naziv"].ToString();
+					vrstePlacanja.Iznos = Convert.ToDecimal(reader["Iznos"]);
+
+					resp.Add(vrstePlacanja);
+				}
+			}
+			catch(Exception ex)
+			{
+				LoggerFile.Log("DajVrstePlacanjaZaDatum :" + ex.Message);
 			}
 			finally
 			{
@@ -2056,8 +2160,8 @@ WHEN NOT MATCHED THEN
 				cmd.Parameters.Add("@Pasivan", SqlDbType.Bit).Value = art.Pasivan;
 				cmd.ExecuteNonQuery();
 
-				SqlCommand lagerCmd = new SqlCommand("UPDATE Lager SET Cena = @Cena, Zaliha = @Zaliha,@BarCod = @BarCod WHERE SifraArtikla = @Sifra"
-					+ " AND Prodavnica = @Prodavnica", connection);
+				SqlCommand lagerCmd = new SqlCommand("UPDATE Lager SET Cena = @Cena, Zaliha = @Zaliha,@BarCod = @BarCod " +
+					"WHERE SifraArtikla = @Sifra AND Prodavnica = @Prodavnica", connection);
 
 				lagerCmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = art.Prodavnica;
 
@@ -2069,7 +2173,73 @@ WHEN NOT MATCHED THEN
 
 				lagerCmd.Parameters.Add("@Zaliha", SqlDbType.Float).Value = art.Zaliha;
 
+				//lagerCmd.Parameters.Add("@Popust", SqlDbType.Decimal).Value = art.Popust;
+
+				//lagerCmd.Parameters.Add("@PAktivan", SqlDbType.Bit).Value = art.PopustAktivan;
+
 				lagerCmd.ExecuteNonQuery();
+
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+				LoggerFile.Log(e.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response BrisiArtikal(int sifra)
+		{
+			Response resp = new Response();
+
+			resp.Status = "OK";
+			resp.Message = "Artikal uspesno obrisan";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("DELETE FROM SifarnikArtikli WHERE Sifra = @Sifra", connection);
+				cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+				cmd.ExecuteNonQuery();
+
+				cmd = new SqlCommand("INSERT INTO SifreZaBrisanje VALUES(@Sifra)", connection);
+				cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+				cmd.ExecuteNonQuery();
+
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response PotvrdaObrisanogArtiklaZaKasu(int sifra, int kasa)
+		{
+			Response resp = new Response();
+
+			resp.Status = "OK";
+			resp.Message = "Artikal uspesno potvrdjen";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("INSERT INTO SifreObrisanePoKasama VALUES(@Sifra,@Kasa)", connection);
+				cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+				cmd.ExecuteNonQuery();
 
 			}
 			catch (SqlException e)
@@ -2091,9 +2261,14 @@ WHEN NOT MATCHED THEN
 			try
 			{
 				connection.Open();
-				using (SqlCommand command = new SqlCommand("SELECT dbo.SifarnikArtikli.*, dbo.Lager.Cena,dbo.Lager.Zaliha, dbo.Lager.Prodavnica FROM dbo.Lager INNER JOIN "
-					+ "dbo.SifarnikArtikli ON dbo.Lager.SifraArtikla = dbo.SifarnikArtikli.Sifra WHERE (dbo.Lager.Prodavnica = "
-					+ prodavnica + ") AND (ISNUMERIC(dbo.Lager.Cena) = 1) order by sifra desc", connection))
+				using (SqlCommand command = new SqlCommand("SELECT dbo.SifarnikArtikli.Grupa, dbo.SifarnikArtikli.Sifra, dbo.SifarnikArtikli.NazivSrpski, " +
+						"dbo.SifarnikArtikli.NazivKineski, dbo.SifarnikArtikli.Opis, dbo.SifarnikArtikli.KataloskiBroj, dbo.SifarnikArtikli.BarCod, " +
+						"dbo.SifarnikArtikli.JedinicaMere, dbo.SifarnikArtikli.TipPoreskeStope, dbo.SifarnikArtikli.Pasivan, dbo.SifarnikArtikli.Bekap, " +
+						"dbo.Lager.Cena, dbo.Lager.Zaliha, dbo.Lager.Prodavnica " +
+						"FROM dbo.Lager INNER JOIN " +
+						"dbo.SifarnikArtikli ON dbo.Lager.SifraArtikla = dbo.SifarnikArtikli.Sifra " +
+						"WHERE(dbo.Lager.Prodavnica = " + prodavnica + ") AND(ISNUMERIC(dbo.Lager.Cena) = 1) " +
+						"ORDER BY dbo.SifarnikArtikli.Sifra DESC", connection))
 				{
 					command.CommandTimeout = 300;
 					using (SqlDataReader reader = command.ExecuteReader())
@@ -2115,6 +2290,8 @@ WHEN NOT MATCHED THEN
 								Cena = Convert.ToDecimal(reader["Cena"]),
 								Pasivan = Convert.ToBoolean(reader["Pasivan"]),
 								Zaliha = Convert.ToDecimal(reader["Zaliha"])
+								//Popust = Convert.ToDecimal(reader["Popust"]),
+								//PopustAktivan = Convert.ToBoolean(reader["PopustAktivan"])
 							};
 							resp.Add(artikal);
 						}
@@ -2174,6 +2351,45 @@ WHEN NOT MATCHED THEN
 								Cena = Convert.ToDecimal(reader["Cena"]),
 								Pasivan = Convert.ToBoolean(reader["Pasivan"])
 							};
+							resp.Add(artikal);
+							count++;
+						}
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error fetching articles: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<long> DajArtikleZaBrisanje(int kasa)
+		{
+			List<long> resp = new List<long>();
+
+			string sql = @"SELECT DISTINCT Sifra
+							FROM dbo.SifreZaBrisanje AS z
+							WHERE (NOT EXISTS (SELECT 1 AS Expr1 FROM dbo.SifreObrisanePoKasama AS o WHERE (Sifra = z.Sifra) AND (Kasa = @Kasa)))";
+			int count = 0;
+
+			try
+			{
+				connection.Open();
+				using (SqlCommand command = new SqlCommand(sql, connection))
+				{
+					command.Parameters.AddWithValue("@Kasa", kasa);
+
+					using (SqlDataReader reader = command.ExecuteReader())
+					{
+						while (reader.Read())
+						{
+							long artikal = Convert.ToInt32(reader["Sifra"]);
 							resp.Add(artikal);
 							count++;
 						}
@@ -3345,7 +3561,8 @@ WHEN NOT MATCHED THEN
 			try
 			{
 				connection.Open();
-				using (SqlCommand command = new SqlCommand("SELECT dbo.SifarnikArtikli.*, dbo.Lager.Cena,dbo.Lager.Zaliha, dbo.Lager.Prodavnica FROM dbo.Lager INNER JOIN "
+				using (SqlCommand command = new SqlCommand("SELECT dbo.SifarnikArtikli.*, dbo.Lager.Cena,dbo.Lager.Zaliha, dbo.Lager.Prodavnica " +
+					"FROM dbo.Lager INNER JOIN "
 					+ "dbo.SifarnikArtikli ON dbo.Lager.SifraArtikla = dbo.SifarnikArtikli.Sifra WHERE (dbo.Lager.Prodavnica = " + prodavnica
 					+ " AND Bekap = 'false')", connection))
 				{
@@ -3368,6 +3585,8 @@ WHEN NOT MATCHED THEN
 								Cena = reader.GetDecimalSafe("Cena"),
 								Zaliha = reader.GetDecimalSafe("Zaliha"),
 								Pasivan = reader.GetBoolSafe("Pasivan")
+								//Popust = reader.GetDecimalSafe("Popust"),
+								//PopustAktivan = reader.GetBoolSafe("PopustAktivan")
 							};
 							resp.Add(artikal);
 						}
@@ -4003,9 +4222,128 @@ WHEN NOT MATCHED THEN
 			}
 		}
 
-		public void DaLiKolonePostoje(string schemaName, string tableName, List<ColumnDefinition> columns)
+		public void KreirajTabeluSifarnikKasira() 
 		{
 
+			connection.Open();
+
+			try
+			{
+				string sql = @"IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = @TableName AND schema_id = SCHEMA_ID('dbo'))
+				BEGIN
+                CREATE TABLE [dbo].[SifarnikKasira](
+	                        [Prodavnica] [int] NULL,
+	                        [Sifra] [int] IDENTITY(1,1) NOT NULL,
+	                        [Ime] [nvarchar](100) NULL,
+	                        [Lozinka] [nvarchar](20) NULL,
+	                        [Bekap] [bit] NULL)
+				END";
+
+				using (SqlCommand cmd = new SqlCommand(sql, connection))
+				{
+					cmd.Parameters.AddWithValue("@TableName", "SifarnikKasira");
+
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch(Exception ex)
+			{
+				Console.WriteLine(ex.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+		}
+
+		public void KreirajTabeluPreuzetiNoviKasiri()
+		{
+
+			connection.Open();
+
+			try
+			{
+				string sql = @"IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = @TableName AND schema_id = SCHEMA_ID('dbo'))
+				BEGIN
+                CREATE TABLE [dbo].[PreuzetiNoviKasiri](
+	                        [Prodavnica] [int] NULL,
+	                        [SifraKasira] [int] NULL,
+	                        [Kasa] [int] NULL)
+				END";
+
+				using (SqlCommand cmd = new SqlCommand(sql, connection))
+				{
+					cmd.Parameters.AddWithValue("@TableName", "PreuzetiNoviKasiri");
+
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine(ex.Message);
+			}
+			finally
+			{
+				Console.WriteLine("Tabela PreuzetiNoviKasiri kreirana");
+				LoggerFile.Log("Tabela PreuzetiNoviKasiri kreirana");
+				connection.Close();
+			}
+		}
+
+		//public void DaLiKolonePostoje(string schemaName, string tableName, List<ColumnDefinition> columns)
+		//{
+
+		//	connection.Open();
+		//	try
+		//	{
+		//		var sb = new StringBuilder();
+
+		//		foreach (var col in columns)
+		//		{
+		//			// Minimalna validacija (dovoljna za interni kod)
+		//			if (!Regex.IsMatch(col.Name!, @"^[a-zA-Z0-9_]+$"))
+		//				throw new Exception("Invalid column name");
+
+		//			string nullablePart = col.IsNullable ? "NULL" : "NOT NULL";
+		//			string defaultPart = "";
+
+		//			if (!string.IsNullOrWhiteSpace(col.DefaultValue))
+		//			{
+		//				defaultPart = $" DEFAULT {col.DefaultValue}";
+		//			}
+
+		//			sb.Append($@"IF NOT EXISTS ( SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
+		//						INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+		//						WHERE t.name = '{tableName}'
+		//						AND s.name = '{schemaName}'
+		//						AND c.name = '{col.Name}'
+		//					)
+		//					BEGIN
+		//						ALTER TABLE [{schemaName}].[{tableName}]
+		//						ADD [{col.Name}] {col.DataType} {nullablePart}{defaultPart}
+		//						END
+		//			");
+		//		}
+
+		//		using (SqlCommand cmd = new SqlCommand(sb.ToString(), connection))
+		//		{
+		//			cmd.ExecuteNonQuery();
+		//		}
+		//	}
+		//	catch (Exception ex)
+		//	{
+		//		Console.WriteLine($"Error checking/adding columns: {ex.Message}");
+		//		// Log the error as needed
+		//		throw; // Re-throw or handle as appropriate
+		//	}
+		//	finally
+		//	{
+		//		connection.Close();
+
+		//	}
+		//}
+		public void DaLiKolonePostoje(string schemaName, string tableName, List<ColumnDefinition> columns)
+		{
 			connection.Open();
 			try
 			{
@@ -4019,23 +4357,32 @@ WHEN NOT MATCHED THEN
 
 					string nullablePart = col.IsNullable ? "NULL" : "NOT NULL";
 					string defaultPart = "";
+					string withValuesPart = "";
 
 					if (!string.IsNullOrWhiteSpace(col.DefaultValue))
 					{
-						defaultPart = $" DEFAULT {col.DefaultValue}";
+						// Dobra praksa: Imenujemo constraint kako SQL Server ne bi pravio nasumična imena
+						string constraintName = $"DF_{tableName}_{col.Name}";
+						defaultPart = $" CONSTRAINT [{constraintName}] DEFAULT {col.DefaultValue}";
+
+						// Ključni dodatak: Ako tabela ima podatke, popuni ih ovom default vrednošću
+						withValuesPart = " WITH VALUES";
 					}
 
-					sb.Append($@"IF NOT EXISTS ( SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
-								INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
-								WHERE t.name = '{tableName}'
-								AND s.name = '{schemaName}'
-								AND c.name = '{col.Name}'
-							)
-							BEGIN
-								ALTER TABLE [{schemaName}].[{tableName}]
-								ADD [{col.Name}] {col.DataType} {nullablePart}{defaultPart}
-								END
-					");
+					sb.Append($@"
+                IF NOT EXISTS ( 
+                    SELECT 1 FROM sys.columns c 
+                    INNER JOIN sys.tables t ON c.object_id = t.object_id
+                    INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+                    WHERE t.name = '{tableName}'
+                    AND s.name = '{schemaName}'
+                    AND c.name = '{col.Name}'
+                )
+                BEGIN
+                    ALTER TABLE [{schemaName}].[{tableName}]
+                    ADD [{col.Name}] {col.DataType} {nullablePart}{defaultPart}{withValuesPart}
+                END
+            ");
 				}
 
 				using (SqlCommand cmd = new SqlCommand(sb.ToString(), connection))
@@ -4046,15 +4393,14 @@ WHEN NOT MATCHED THEN
 			catch (Exception ex)
 			{
 				Console.WriteLine($"Error checking/adding columns: {ex.Message}");
-				// Log the error as needed
-				throw; // Re-throw or handle as appropriate
+				throw;
 			}
 			finally
 			{
 				connection.Close();
-
 			}
 		}
+
 
 		public Response SetujTerminZaPromet(string termin,string mail,string emailzaknjigovodju)
 		{
@@ -4242,20 +4588,250 @@ WHEN NOT MATCHED THEN
 
 		public void IzvrsiSkriptSaGO(string script, SqlConnection connection)
 		{
-			var commands = Regex.Split(script, @"^\s*GO\s*$",
-				RegexOptions.Multiline | RegexOptions.IgnoreCase);
+			var commands = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
 
-			foreach (var cmdText in commands)
+			try
 			{
-				if (string.IsNullOrWhiteSpace(cmdText))
-					continue;
-
-				using (SqlCommand cmd = new SqlCommand(cmdText, connection))
+				foreach (var cmdText in commands)
 				{
-					cmd.CommandTimeout = 0;
-					cmd.ExecuteNonQuery();
+					if (string.IsNullOrWhiteSpace(cmdText))
+						continue;
+
+					using (SqlCommand cmd = new SqlCommand(cmdText, connection))
+					{
+						cmd.CommandTimeout = 0;
+						cmd.ExecuteNonQuery();
+					}
 				}
 			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error executing script: {ex.Message}");
+				LoggerFile.Log(ex.Message);
+			}
+		}
+
+		public async Task<string> IzvrsiAiUpitAsync(string sqlUpit)
+		{
+			string ociscenUpit = sqlUpit.Trim();
+
+			if (ProveriNedozvoljeneKomande(ociscenUpit))
+			{
+				throw new InvalidOperationException("Upit sadrži nedozvoljene komande za izmenu podataka (DML/DDL).");
+			}
+
+			System.Data.DataTable dataTable = new System.Data.DataTable();
+
+			using (SqlCommand komanda = new SqlCommand(ociscenUpit, connection))
+			{
+				try
+				{
+					await connection.OpenAsync();
+					using (SqlDataReader reader = await komanda.ExecuteReaderAsync())
+					{
+						dataTable.Load(reader);
+					}
+				}
+				catch (SqlException sqlEx)
+				{
+					throw new Exception($"Greška u SQL sintaksi: {sqlEx.Message}");
+				}
+			}
+
+			string json = JsonConvert.SerializeObject(dataTable, Newtonsoft.Json.Formatting.Indented);
+
+			return json;
+		}
+
+		public List<Kasir> DajKasire()
+		{
+			List<Kasir> resp = new List<Kasir>();
+			SqlCommand cmd;
+			SqlDataReader reader;
+
+			try
+			{
+				connection.Open();
+
+				cmd = new SqlCommand("SELECT * FROM SifarnikKasira ORDER BY Ime", connection);
+				reader = cmd.ExecuteReader();
+
+				while (reader.Read())
+				{
+					Kasir p = new Kasir();
+					p.Prodavnica = Convert.ToInt32(reader["Prodavnica"]);
+					p.Sifra = Convert.ToInt32(reader["Sifra"]);
+					p.Ime = Convert.ToString(reader["Ime"]);
+					p.Lozinka = Convert.ToString(reader["Lozinka"]);
+					resp.Add(p);
+				}
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine(e.Message);
+			}
+
+			return resp;
+		}
+
+		public Response SnimiKasira(int prodavnica,string ime, string lozinka)
+		{
+			Response resp = new Response();
+			SqlCommand cmd;
+			SqlDataReader reader;
+
+			resp.Status = "OK";
+			resp.Message = "Kasir uspesno snimljen";
+
+			try
+			{
+				connection.Open();
+
+				cmd = new SqlCommand("SELECT * FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection);
+				cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
+				cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				reader = cmd.ExecuteReader();
+
+				if(reader.HasRows == false)
+				{
+					cmd = new SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Ime, Lozinka,Bekap) VALUES(@Prodavnica, @Ime, @Lozinka,0)", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
+					cmd.ExecuteNonQueryAsync();
+
+					
+
+					cmd = new SqlCommand("SELECT * FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection);
+					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					reader = cmd.ExecuteReader();
+					if(reader.HasRows)
+					{
+						reader.Read();
+						resp.Message = reader["Sifra"].ToString()!;
+					}
+				}
+				else
+				{
+					resp.Status = "Error";
+					resp.Message = "Kasir sa ovim imenom vec postoji.";
+				}
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine(e.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public Response SetujBekapKasir(int prdavnica, string ime, string lozinka)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "Kasir bekapovan";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("UPDATE SifarnikKasira SET Bekap = 'true' WHERE Prodavnica = " + prdavnica + " AND Ime = @Ime AND Lozinka = @Lozinka" , connection);
+				cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
+				cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
+				cmd.ExecuteNonQuery();
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		public List<Kasir> DajNoveKasireZaKasu(int prodavnica, int kasa)
+		{
+			List<Kasir> resp = new List<Kasir>();
+
+			try
+			{
+				SqlDataReader reader;
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("SELECT Prodavnica, Sifra, Ime, Lozinka FROM dbo.SifarnikKasira WHERE " +
+					"(Sifra NOT IN (SELECT SifraKasira FROM dbo.PreuzetiNoviKasiri AS PreuzetiNoviKasiri WHERE Kasa = " + kasa + "))", connection);
+				reader = cmd.ExecuteReader();
+
+				while (reader.Read())
+				{
+					Kasir prod = new Kasir();
+					prod.Prodavnica = Convert.ToInt32(reader["Prodavnica"]);
+					prod.Sifra = Convert.ToInt32(reader["Sifra"]);
+					prod.Ime = reader["Ime"].ToString();
+					prod.Lozinka = reader["Lozinka"].ToString();
+					resp.Add(prod);
+				}
+			}
+			catch (SqlException e)
+			{
+				Console.WriteLine(e.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response PotvrdaKasiraZaKasu(int prodavnica, int kasa, int kasir)
+		{
+			Response resp = new Response();
+
+			resp.Status = "OK";
+			resp.Message = "Kasir potvrdjen";
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand("INSERT INTO PreuzetiNoviKasiri VALUES(@Prodavnica,@Sifra,@Kasa)", connection);
+				cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = kasir;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+				cmd.ExecuteNonQuery();
+			}
+			catch (SqlException e)
+			{
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		private bool ProveriNedozvoljeneKomande(string upit)
+		{
+			string gornjiUpit = upit.ToUpper();
+			return gornjiUpit.Contains("DROP ") ||
+				   gornjiUpit.Contains("DELETE ") ||
+				   gornjiUpit.Contains("UPDATE ") ||
+				   gornjiUpit.Contains("INSERT ") ||
+				   gornjiUpit.Contains("ALTER ") ||
+				   gornjiUpit.Contains("TRUNCATE ");
 		}
 	}
 }

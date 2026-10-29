@@ -15,6 +15,8 @@
 		public bool Pasivan { get; set; }
 		public decimal Cena { get; set; } = 0;
 		public decimal Zaliha { get; set; } = 0;
+		public decimal Popust { get; set; }
+		public bool PopustAktivan { get; set; }
 	}
 
 	public class Sifarnik

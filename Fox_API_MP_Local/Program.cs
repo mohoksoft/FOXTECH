@@ -101,6 +101,51 @@ try
 
 	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacunPFR", kolone2);
 
+	
+
+	var kolone3 = new List<ColumnDefinition>
+	{
+		new ColumnDefinition
+		{
+			Name = "Bekap",
+			DataType = "BIT",
+			DefaultValue = "0"
+		}
+	};
+
+	dbtool.DaLiKolonePostoje("dbo", "Nalepnica", kolone3);
+
+	var kolone4 = new List<ColumnDefinition>
+	{
+		new ColumnDefinition
+		{
+			Name = "Kasir",
+			DataType = "INT",
+			DefaultValue = "0"
+		}
+	};
+	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacun", kolone4);
+
+	//var kolone5 = new List<ColumnDefinition>
+	//{
+	//	new ColumnDefinition
+	//	{
+	//		Name = "Popust",
+	//		DataType = "DECIMAL(10,2)",
+	//		DefaultValue = "0"
+	//	},
+	//	new ColumnDefinition
+	//	{
+	//		Name = "PopustAktivan",
+	//		DataType = "BIT",
+	//		DefaultValue = "0"
+	//	}
+	//};
+	//dbtool.DaLiKolonePostoje("dbo", "Lager", kolone5);
+
+	dbtool.KreirajTabeluSifarnikKasira();
+	dbtool.KreirajTabeluPreuzetiNoviKasiri();
+
 	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicuAsync();
 
 	LoggerFile.Log("Stovanja email: " + Globals.setZaProdavnicu.EMailZaPromet + " termin: " + Globals.setZaProdavnicu.TerminZaPromet);
