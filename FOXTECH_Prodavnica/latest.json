@@ -1,9 +1,9 @@
 {
-  "Version": "3.5.5",
+  "Version": "3.5.9",
   "ReleaseNotes": "Fixed critical bugs\nImproved performance",
-  "PublishedDate": "2026-09-27T19:41:11",
-  "FileSize": 778240,
-  "Checksum": "3012f217620838eec75123a0a389199b3f4b0f0a9e5dfc92bcb0dc3274d79c68",
+  "PublishedDate": "2026-10-29T13:54:14",
+  "FileSize": 794112,
+  "Checksum": "1421661f23178f36c7ceda14d511c5575363f1575154078873f0f0c870727c42",
   "IsMandatory": false,
   "MinSupportedVersion": "1.0.0"
 }

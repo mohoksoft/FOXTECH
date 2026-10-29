@@ -30,6 +30,8 @@ Public Class ArtikliFront
     Dim TxtJM As New TextBox()
     Dim TxtOpis As New TextBox()
     Dim ChkPasivan As New CheckBox()
+    Dim ChkPopustAktivan As New CheckBox()
+    Dim TxtPopust As New TextBox
     Dim dGrid1 As DataGrid
     Dim selektovaniIndex As Integer
     Dim BarCodStampac As New QRCodePrinter(PrijavljeniBCPrinter)
@@ -74,6 +76,8 @@ Public Class ArtikliFront
                                                         ChkPasivan.IsChecked = selectedCategory.Pasivan
                                                         sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
                                                         selektovaniIndex = dGrid1.SelectedIndex
+                                                        TxtPopust.Text = selectedCategory.Popust
+                                                        ChkPopustAktivan.IsChecked = selectedCategory.PopustAktivan
                                                     Else
                                                         sPanel.Children.Clear()
                                                     End If
@@ -305,7 +309,7 @@ Public Class ArtikliFront
         Dim bcColumn As New DataGridTextColumn With {
             .Header = Recnik.DajRec("BarCod", Kineski),
             .Binding = New Binding("BarCod"),
-            .Width = New DataGridLength(100, DataGridLengthUnitType.Pixel)
+            .Width = New DataGridLength(120, DataGridLengthUnitType.Pixel)
         }
         dGrid1.Columns.Add(bcColumn)
 
@@ -331,6 +335,27 @@ Public Class ArtikliFront
         }
 
         dGrid1.Columns.Add(cenaColumn)
+
+
+        'Dim popustBinding As New Binding("Popust") With {
+        '    .StringFormat = "N2" ' Or "N2" for comma-separated thousands (e.g., 1,234.00)
+        '}
+
+        'Dim popustColumn As New DataGridTextColumn With {
+        '    .Header = Recnik.DajRec("Popust", Kineski),
+        '    .Binding = popustBinding,
+        '    .Width = New DataGridLength(70, DataGridLengthUnitType.Pixel),
+        '    .ElementStyle = rightAlignStyle
+        '}
+
+        'dGrid1.Columns.Add(popustColumn)
+
+        'Dim popustactiveColumn As New DataGridCheckBoxColumn With {
+        '    .Header = Recnik.DajRec("Pop. aktivan", Kineski),
+        '    .Binding = New Binding("PopustAktivan"),
+        '    .Width = New DataGridLength(70, DataGridLengthUnitType.Pixel)
+        '}
+        'dGrid1.Columns.Add(popustactiveColumn)
 
 
         Dim lagerColumn As New DataGridTextColumn With {
@@ -513,7 +538,7 @@ Public Class ArtikliFront
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 90,
+            .Width = 110,
             .Name = "TxtBarKod",
             .TabIndex = 2
         }
@@ -531,14 +556,14 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("P. stopa", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(825, 0, 0, 0)
+            .Margin = New Thickness(840, 0, 0, 0)
         })
 
         TxtPoreskaStopa = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(830, 0, 0, 0),
+            .Margin = New Thickness(850, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -560,14 +585,14 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Cena", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(885, 0, 0, 0)
+            .Margin = New Thickness(910, 0, 0, 0)
         })
 
         TxtCena = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(890, 0, 0, 0),
+            .Margin = New Thickness(910, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -584,19 +609,67 @@ Public Class ArtikliFront
         Grid.SetRow(TxtCena, 1)
         sPanel.Children.Add(TxtCena)
 
+        '' Popust
+        'sPanel.Children.Add(New Label With {
+        '    .Content = Recnik.DajRec("Popust", Kineski),
+        '    .FontSize = 14,
+        '    .Foreground = Brushes.Black,
+        '    .Margin = New Thickness(980, 0, 0, 0)
+        '})
+
+        'TxtPopust = New TextBox With {
+        '    .FontSize = 14,
+        '    .Foreground = Brushes.Black,
+        '    .Padding = New Thickness(0, 3, 0, 0),
+        '    .Margin = New Thickness(980, 0, 0, 0),
+        '    .HorizontalAlignment = HorizontalAlignment.Left,
+        '    .VerticalAlignment = VerticalAlignment.Top,
+        '    .Height = 25,
+        '    .Width = 60,
+        '    .Name = "TxtPopust",
+        '    .TabIndex = 2
+        '}
+        'AddHandler TxtPopust.KeyDown, Sub(s, e)
+        '                                  If e.Key = Key.Enter Then
+        '                                      TxtZaliha.Focus()
+        '                                      TxtZaliha.SelectAll()
+        '                                  End If
+        '                              End Sub
+        'Grid.SetRow(TxtPopust, 1)
+        'sPanel.Children.Add(TxtPopust)
+
+        '' Popust aktivan
+        'sPanel.Children.Add(New Label With {
+        '    .Content = Recnik.DajRec("Pop. aktivan", Kineski),
+        '    .FontSize = 14,
+        '    .Foreground = Brushes.Black,
+        '    .Margin = New Thickness(1030, 0, 0, 0)
+        '})
+        'ChkPopustAktivan = New CheckBox With {
+        '    .Margin = New Thickness(1070, 0, 0, 0),
+        '    .IsChecked = False,
+        '    .HorizontalAlignment = HorizontalAlignment.Left,
+        '    .VerticalAlignment = VerticalAlignment.Top,
+        '    .Height = 25,
+        '    .Width = 30,
+        '    .Name = "ChkPAktivan"
+        '}
+        'Grid.SetRow(ChkPopustAktivan, 1)
+        'sPanel.Children.Add(ChkPopustAktivan)
+
         ' Zaliha
         sPanel.Children.Add(New Label With {
             .Content = Recnik.DajRec("Lager", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(960, 0, 0, 0)
+            .Margin = New Thickness(980, 0, 0, 0)
         })
 
         TxtZaliha = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(960, 0, 0, 0),
+            .Margin = New Thickness(980, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -615,10 +688,10 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Pasivan", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(1030, 0, 0, 0)
+            .Margin = New Thickness(1070, 0, 0, 0)
         })
         ChkPasivan = New CheckBox With {
-            .Margin = New Thickness(1050, 0, 0, 0),
+            .Margin = New Thickness(1070, 0, 0, 0),
             .IsChecked = False,
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
@@ -630,8 +703,8 @@ Public Class ArtikliFront
         sPanel.Children.Add(ChkPasivan)
 
         ' OK and Cancel Buttons
-        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi podatke u bazu", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 1, 1090)
-        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 35, 1090)
+        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi podatke u bazu", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 1, 1140)
+        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 35, 1140)
 
         Grid.SetRow(cmdOK, 0)
         Grid.SetRow(cmdCancel, 0)

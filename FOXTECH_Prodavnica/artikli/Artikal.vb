@@ -12,6 +12,8 @@
     Public Property Pasivan As Boolean
     Public Property Cena As Single = 0.0F
     Public Property Zaliha As Single = 0.0F
+    Public Property Popust As Single = 0.0F
+    Public Property PopustAktivan As Boolean
 End Class
 
 Public Class ArtikalPopis
