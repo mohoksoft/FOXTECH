@@ -131,7 +131,7 @@ namespace Fox_API_MP.Controllers
 				}
 
 				// Find the update package
-				var packageFile = Path.Combine(UpdateFolder, filename);
+				var packageFile = Path.Combine(UpdateFolder,Path.GetFileNameWithoutExtension(filename), filename);
 				//var packageFile = Directory.GetFiles(updateFolder).FirstOrDefault();
 
 				if (packageFile == null)
