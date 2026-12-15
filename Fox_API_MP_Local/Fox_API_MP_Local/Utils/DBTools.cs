@@ -4303,6 +4303,92 @@ WHEN NOT MATCHED THEN
 			}
 		}
 
+		// Log bekapa stavki fiskalnih računa (paralelno sa LoggerFile "DTS Stavka bekapovana")
+		public void KreirajTabeluFRStavkeBekapLog()
+		{
+			try
+			{
+				connection.Open();
+
+				string sql = @"IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = @TableName AND schema_id = SCHEMA_ID('dbo'))
+				BEGIN
+                CREATE TABLE [dbo].[FRStavkeBekapLog](
+	                        [Id] [bigint] IDENTITY(1,1) NOT NULL PRIMARY KEY,
+	                        [Vreme] [datetime] NOT NULL DEFAULT (GETDATE()),
+	                        [Status] [nvarchar](20) NULL,
+	                        [Poruka] [nvarchar](max) NULL,
+	                        [Url] [nvarchar](500) NULL,
+	                        [Prodavnica] [int] NULL,
+	                        [Kasa] [int] NULL,
+	                        [Broj] [int] NULL,
+	                        [Rbr] [int] NULL,
+	                        [SifraArtikla] [int] NULL,
+	                        [NazivArtikla] [nvarchar](200) NULL,
+	                        [Cena] [decimal](18, 4) NULL,
+	                        [ProdajnaCena] [decimal](18, 4) NULL,
+	                        [Kolicina] [decimal](18, 4) NULL,
+	                        [Rabat] [decimal](18, 4) NULL,
+	                        [Iznos] [decimal](18, 4) NULL)
+				END";
+
+				using (SqlCommand cmd = new SqlCommand(sql, connection))
+				{
+					cmd.Parameters.AddWithValue("@TableName", "FRStavkeBekapLog");
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine(ex.Message);
+				LoggerFile.Log("Greska pri kreiranju tabele FRStavkeBekapLog: " + ex.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+		}
+
+		public void UpisiFRStavkuBekapLog(FiskalniRacunStavka item, string? status, string? poruka, string? url)
+		{
+			try
+			{
+				connection.Open();
+
+				string sql = @"INSERT INTO [dbo].[FRStavkeBekapLog]
+					(Status, Poruka, Url, Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, Cena, ProdajnaCena, Kolicina, Rabat, Iznos)
+					VALUES
+					(@Status, @Poruka, @Url, @Prodavnica, @Kasa, @Broj, @Rbr, @SifraArtikla, @NazivArtikla, @Cena, @ProdajnaCena, @Kolicina, @Rabat, @Iznos)";
+
+				using (SqlCommand cmd = new SqlCommand(sql, connection))
+				{
+					cmd.Parameters.AddWithValue("@Status", (object?)status ?? DBNull.Value);
+					cmd.Parameters.AddWithValue("@Poruka", (object?)poruka ?? DBNull.Value);
+					cmd.Parameters.AddWithValue("@Url", (object?)url ?? DBNull.Value);
+					cmd.Parameters.AddWithValue("@Prodavnica", item.Prodavnica);
+					cmd.Parameters.AddWithValue("@Kasa", item.Kasa);
+					cmd.Parameters.AddWithValue("@Broj", item.Broj);
+					cmd.Parameters.AddWithValue("@Rbr", item.RBR);
+					cmd.Parameters.AddWithValue("@SifraArtikla", item.SifraArtikla);
+					cmd.Parameters.AddWithValue("@NazivArtikla", (object?)item.NazivArtikla ?? DBNull.Value);
+					cmd.Parameters.AddWithValue("@Cena", (decimal)item.Cena);
+					cmd.Parameters.AddWithValue("@ProdajnaCena", (decimal)item.ProdajnaCena);
+					cmd.Parameters.AddWithValue("@Kolicina", (decimal)item.Kolicina);
+					cmd.Parameters.AddWithValue("@Rabat", (decimal)item.Rabat);
+					cmd.Parameters.AddWithValue("@Iznos", (decimal)item.Iznos);
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (Exception ex)
+			{
+				// log u bazu nikad ne sme da prekine bekap
+				LoggerFile.Log("Greska pri upisu u FRStavkeBekapLog: " + ex.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
+		}
+
 		//public void DaLiKolonePostoje(string schemaName, string tableName, List<ColumnDefinition> columns)
 		//{
 

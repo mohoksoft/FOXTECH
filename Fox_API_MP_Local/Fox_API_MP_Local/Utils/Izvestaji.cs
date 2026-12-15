@@ -400,7 +400,24 @@ ELSE
 		CAST(NULL AS nvarchar(100)) AS [Naziv srpski], CAST(NULL AS nvarchar(100)) AS [Naziv kineski],
 		CAST(NULL AS decimal(18,2)) AS [U sistemu], CAST(NULL AS decimal(18,2)) AS [Popisano], CAST(NULL AS decimal(18,2)) AS [Razlika],
 		CAST(NULL AS decimal(18,2)) AS [Cena], CAST(NULL AS decimal(18,2)) AS [Vrednost razlike], CAST(NULL AS nvarchar(2)) AS [Proknjiženo]
-	WHERE 1 = 0"
+	WHERE 1 = 0",
+
+			// Pracenje ispravki: stavke iz FRStavkeBekapLog koje su u periodu (po vremenu upisa) USPESNO bekapovane
+			// vise puta - ista sifra, kasa, rbr i broj (isto pravilo kao endpoint bekapduplikati)
+			["pracenje_ispravki"] = @"
+WITH L AS (
+	SELECT *, COUNT(*) OVER (PARTITION BY SifraArtikla, Kasa, Rbr, Broj) AS BrojPonavljanja
+	FROM FRStavkeBekapLog
+	WHERE Prodavnica = @P AND Status = 'OK' AND Vreme >= @Od AND Vreme < DATEADD(DAY, 1, @Do)
+)
+SELECT CAST(Vreme AS date) AS [Datum], CONVERT(varchar(8), Vreme, 108) AS [Vreme],
+	Kasa AS [Kasa], Broj AS [Broj], Rbr AS [Rb], SifraArtikla AS [Šifra], NazivArtikla AS [Artikal],
+	CAST(Cena AS decimal(18,2)) AS [Cena], CAST(ProdajnaCena AS decimal(18,2)) AS [Prodajna cena],
+	CAST(Kolicina AS decimal(18,2)) AS [Količina], CAST(Rabat AS decimal(18,2)) AS [Rabat],
+	CAST(Iznos AS decimal(18,2)) AS [Iznos], BrojPonavljanja AS [Broj ponavljanja]
+FROM L
+WHERE BrojPonavljanja > 1
+ORDER BY Kasa, Broj, Rbr, SifraArtikla, Vreme, Id"
 		};
 
 		public static bool Postoji(string vrsta) => Upiti.ContainsKey(vrsta);
@@ -425,6 +442,70 @@ ELSE
 			{
 				rez.Poruka = ex.Message;
 				LoggerFile.Log($"Error izvestaj {vrsta}: {ex.Message}");
+			}
+			return rez;
+		}
+
+		// Stavke iz FRStavkeBekapLog koje su u periodu (po Vreme upisa, od-do ukljucivo) upisane vise puta:
+		// ista SifraArtikla, Kasa, Rbr i Broj. Broje se samo uspesni bekapi (Status = 'OK'). Vraca sve redove svake takve grupe.
+		public FRStavkeBekapDuplikatiIzvestaj DajDuplikateBekapaStavki(int prodavnica, DateTime od, DateTime @do)
+		{
+			if (@do < od) (od, @do) = (@do, od);
+			FRStavkeBekapDuplikatiIzvestaj rez = new FRStavkeBekapDuplikatiIzvestaj
+			{
+				Od = od.ToString("yyyy-MM-dd"),
+				Do = @do.ToString("yyyy-MM-dd")
+			};
+
+			const string sql = @"
+WITH L AS (
+	SELECT *, COUNT(*) OVER (PARTITION BY SifraArtikla, Kasa, Rbr, Broj) AS BrojPonavljanja
+	FROM FRStavkeBekapLog
+	WHERE Prodavnica = @P AND Status = 'OK' AND Vreme >= @Od AND Vreme < DATEADD(DAY, 1, @Do)
+)
+SELECT Id, Vreme, Status, Poruka, Url, Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla,
+	Cena, ProdajnaCena, Kolicina, Rabat, Iznos, BrojPonavljanja
+FROM L
+WHERE BrojPonavljanja > 1
+ORDER BY Kasa, Broj, Rbr, SifraArtikla, Vreme, Id";
+
+			try
+			{
+				using SqlConnection con = new SqlConnection(konekcija);
+				using SqlCommand cmd = new SqlCommand(sql, con) { CommandTimeout = 120 };
+				cmd.Parameters.Add("@P", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Od", SqlDbType.Date).Value = od.Date;
+				cmd.Parameters.Add("@Do", SqlDbType.Date).Value = @do.Date;
+				con.Open();
+				using SqlDataReader r = cmd.ExecuteReader();
+				while (r.Read())
+				{
+					rez.Stavke.Add(new FRStavkaBekapLog
+					{
+						Id = Convert.ToInt64(r["Id"]),
+						Vreme = Convert.ToDateTime(r["Vreme"]),
+						Status = r["Status"] as string,
+						Poruka = r["Poruka"] as string,
+						Url = r["Url"] as string,
+						Prodavnica = r["Prodavnica"] == DBNull.Value ? 0 : Convert.ToInt32(r["Prodavnica"]),
+						Kasa = r["Kasa"] == DBNull.Value ? 0 : Convert.ToInt32(r["Kasa"]),
+						Broj = r["Broj"] == DBNull.Value ? 0 : Convert.ToInt32(r["Broj"]),
+						Rbr = r["Rbr"] == DBNull.Value ? 0 : Convert.ToInt32(r["Rbr"]),
+						SifraArtikla = r["SifraArtikla"] == DBNull.Value ? 0 : Convert.ToInt32(r["SifraArtikla"]),
+						NazivArtikla = r["NazivArtikla"] as string,
+						Cena = r["Cena"] == DBNull.Value ? 0m : Convert.ToDecimal(r["Cena"]),
+						ProdajnaCena = r["ProdajnaCena"] == DBNull.Value ? 0m : Convert.ToDecimal(r["ProdajnaCena"]),
+						Kolicina = r["Kolicina"] == DBNull.Value ? 0m : Convert.ToDecimal(r["Kolicina"]),
+						Rabat = r["Rabat"] == DBNull.Value ? 0m : Convert.ToDecimal(r["Rabat"]),
+						Iznos = r["Iznos"] == DBNull.Value ? 0m : Convert.ToDecimal(r["Iznos"]),
+						BrojPonavljanja = Convert.ToInt32(r["BrojPonavljanja"])
+					});
+				}
+			}
+			catch (Exception ex)
+			{
+				rez.Poruka = ex.Message;
+				LoggerFile.Log($"Error izvestaj duplikati bekapa stavki: {ex.Message}");
 			}
 			return rez;
 		}

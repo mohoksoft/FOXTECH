@@ -154,6 +154,7 @@ try
 
 	dbtool.KreirajTabeluSifarnikKasira();
 	dbtool.KreirajTabeluPreuzetiNoviKasiri();
+	dbtool.KreirajTabeluFRStavkeBekapLog();
 
 	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicuAsync();
 

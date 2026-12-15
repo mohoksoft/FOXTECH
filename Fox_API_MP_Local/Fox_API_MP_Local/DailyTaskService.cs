@@ -131,12 +131,14 @@ namespace Fox_API_MP_Local
                     {
                         _logger.LogInformation("Fiskalna stavka snimljena: {Id}", brojac++);
                         dbtool.SetujBekapFRStavku(item.Broj, item.Kasa);
+                        dbtool.UpisiFRStavkuBekapLog(item, resp.Status, resp.Message, url);
                         LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " RBR: " + item.RBR + " Sifra: " + item.SifraArtikla + " Naziv: " + item.NazivArtikla + " Cena: " + item.Cena + " Prodajna cena: " + item.ProdajnaCena + " Kolicina: " + item.Kolicina + " Rabat: " + item.Rabat + " Iznos: " + item.Iznos);
                     }
                     else
                     {
                         _logger.LogError("Greška pri snimanju fiskalne stavke: {Message}", resp.Message);
-                        LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " RBR: " + item.RBR + " Sifra: " + item.SifraArtikla + " Naziv: " + item.NazivArtikla + " Cena: " + item.Cena + " Prodajna cena: " + item.ProdajnaCena + " Kolicina: " + item.Kolicina + " Rabat: " + item.Rabat + " Iznos: " + item.Iznos);
+						dbtool.UpisiFRStavkuBekapLog(item, resp.Status, resp.Message, url);
+						LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " RBR: " + item.RBR + " Sifra: " + item.SifraArtikla + " Naziv: " + item.NazivArtikla + " Cena: " + item.Cena + " Prodajna cena: " + item.ProdajnaCena + " Kolicina: " + item.Kolicina + " Rabat: " + item.Rabat + " Iznos: " + item.Iznos);
                     }
                 }
 

@@ -399,7 +399,8 @@ namespace Fox_API_MP_Local.Controllers
                 if (resp.Status == "OK")
                 {
                     dbtool.SetujBekapFStavka(model.Broj, model.RBR, model.Kasa);
-                    await _filelogger.LogAsync("Stavka bekapovana: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+					dbtool.UpisiFRStavkuBekapLog(model, resp.Status, resp.Message, url);
+					await _filelogger.LogAsync("Stavka bekapovana: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
                 }
                 else
                 {
@@ -408,7 +409,8 @@ namespace Fox_API_MP_Local.Controllers
             }
             else
             {
-                await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+				dbtool.UpisiFRStavkuBekapLog(model, resp.Status, resp.Message, url);
+				await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
             }
 
             return resp;
