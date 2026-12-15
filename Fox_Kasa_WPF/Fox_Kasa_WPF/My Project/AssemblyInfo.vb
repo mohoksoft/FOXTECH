@@ -52,5 +52,5 @@ Imports System.Windows
 '      Revision
 '
 
-<Assembly: AssemblyVersion("4.0.0.0")>
+<Assembly: AssemblyVersion("4.0.1.0")>
 <Assembly: AssemblyFileVersion("4.0.1.0")>
