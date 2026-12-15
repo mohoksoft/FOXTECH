@@ -1,0 +1,85 @@
+﻿<Window x:Class="winPredracun"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Fox_Kasa_WPF"
+        mc:Ignorable="d"
+        Title="PREDARČUN" Background="#FF4F6D7A" Height="700" Width="1100" WindowStartupLocation="CenterScreen" 
+                 WindowStyle="ToolWindow" ResizeMode="NoResize" Loaded="Window_Loaded">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="96*"/>
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="5*" />
+            <RowDefinition Height="90*" />
+            <RowDefinition Height="5*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Column="1" Grid.Row="0" Margin="0,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="10*" />
+            </Grid.ColumnDefinitions>
+
+           
+        </Grid>
+        <DataGrid x:Name="GrdPredracuni" Grid.Column="1" Grid.Row="1" Margin="0,0,0,0" AutoGenerateColumns="False" RowHeaderWidth="15"
+        CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" IsReadOnly="False" SelectionMode="Single" SelectionUnit="FullRow"
+        HeadersVisibility="Column" FontSize="16" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalAlignment="Stretch" 
+       PreviewKeyDown="GrdPredracuni_PreviewKeyDown"  MouseLeftButtonUp="GrdPredracuni_MouseLeftButtonUp">
+
+            <!-- 👇 Stil za red (pozadina, selekcija itd.) -->
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Setter Property="Background" Value="#D6E5EA"/>
+                    <!--osnovna boja reda-->
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="#a7b6bc"/>
+                            <!--tvoja boja selekcije-->
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+
+            <!--👇 Stil za ćelije (da sve ćelije prate istu boju selekcije)-->
+            <DataGrid.CellStyle>
+                <Style TargetType="DataGridCell">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="Black"/>
+                    <Style.Triggers>
+                        <Trigger Property="DataGridCell.IsSelected" Value="True">
+                            <Setter Property="Background" Value="#a7b6bc"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.CellStyle>
+
+            <DataGrid.Columns>
+                <DataGridTextColumn x:Name="Broj" Header="Broj" Binding="{Binding Broj}" Width="1*"/>
+                <DataGridTextColumn x:Name="Datum" Header="Datum" Binding="{Binding Datum, StringFormat={}{0:dd-MMM-yyyy}}" Width="1.2*"/>
+                <DataGridTextColumn x:Name="Iznos" Header="Iznos" Binding="{Binding Iznos, StringFormat={}{0:N2}}" Width="1.2*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextAlignment" Value="Right"/>
+                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0,0,5,0"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn x:Name="PFR" Header="PFR" Binding="{Binding InvoiceNumber}" Width="2.5*"/>
+                <DataGridTextColumn x:Name="DatumPFR" Header="Datum PFR" Binding="{Binding sdcDateTime}" Width="3*"/>
+                
+            </DataGrid.Columns>
+        </DataGrid>
+
+
+    </Grid>
+</Window>

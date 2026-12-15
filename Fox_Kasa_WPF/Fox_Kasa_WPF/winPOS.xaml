@@ -1,0 +1,18 @@
+﻿<Window x:Class="winPOS"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Fox_Kasa_WPF"
+        mc:Ignorable="d"
+        Title="POS" Background="#FF4F6D7A" Height="199" Width="564" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" ResizeMode="NoResize" Closed="Window_Closed">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <Label x:Name="lblMsg" Foreground="White" BorderThickness="1" BorderBrush="Aqua" Content="" HorizontalAlignment="Center" Margin="0,34,0,0" VerticalAlignment="Top" Height="43" Width="522" FontSize="24"/>
+        <Label x:Name="lblStatus" BorderThickness="1" BorderBrush="Aqua" Foreground="White" Content="" HorizontalAlignment="Center" Margin="0,113,0,0" VerticalAlignment="Top" Height="43" Width="346" FontSize="24"/>
+        <Image x:Name="imgStatus" HorizontalAlignment="Left" Height="58" Margin="21,98,0,0" VerticalAlignment="Top" Width="59" Source="/odobreno32.png"/>
+
+    </Grid>
+</Window>

@@ -1,0 +1,19 @@
+Novo u verziji 4.0.0 :
+- Akcijski popusti: kasa preuzima popuste artikala sa servera (pri pokretanju i odmah posle izmene u Prodavnici)
+  i sama ih primenjuje pri unosu artikla. Stavke na akciji su oznacene narandzastom bojom.
+- Prelaz misem preko stavke racuna prikazuje vrstu popusta: Akcija, Lojalnost, Rabat (rucni), Rabat na sve ili Vaucer.
+- Kupac lojalnosti: skeniranjem ili unosom koda kupca (FXK...) u polje Artikal kupac se vezuje za racun
+  i stavke dobijaju popust po njegovom nivou. Prikazuju se ime kupca, nivo i tokeni,
+  a tu su i tasteri "Ukloni kupca" i "Kupovine" (racuni kupca u tekucem periodu, sa svih kasa).
+- Ako artikal ima i akciju i popust kupca, vazi veci popust. Kada se kupac ukloni, stavka se vraca na akcijsku cenu.
+- Rabat na sve i vaucer se ne primenjuju na stavke koje vec imaju akciju ili popust kupca.
+- Rucno unet rabat (ili prodajna cena) isti kao akcija ili popust kupca vodi se kao Akcija, odnosno Lojalnost.
+  Posle rucne izmene prodajne cene rabat se sam preracunava iz nove cene.
+- Tokene donose samo fiskalizovani racuni. Refundacija oduzima tokene kupcu sa originalnog racuna.
+- Kasa radi i kada server nije dostupan: kupce, nivoe i tokene racuna sama, a podatke salje kada se veza uspostavi.
+- Pri prvom pokretanju nove verzije kasa sama dopunjuje svoju bazu (nove tabele i polja).
+  Greska pri tome ne zaustavlja pokretanje kase.
+- Logovi se cuvaju u folderu LOG pored programa, u posebnom fajlu za svaki dan (log_GGGGMMDD.txt).
+  Logovi stariji od 90 dana se brisu automatski. Neocekivane greske se upisuju u log, bez poruke kasiru.
+- Dodati prevodi na kineski za sve nove tekstove.
+- VAZNO: za rad nove verzije potrebno je azurirati i API servis prodavnice (izvestaji, popusti i lojalnost).

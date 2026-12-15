@@ -1,0 +1,519 @@
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{AF384A59-EC21-41AA-9303-26B3693B51D1}</ProjectGuid>
+    <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{F184B08F-C81C-45F6-A57F-5ABD9991F28F}</ProjectTypeGuids>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Fox_Kasa_WPF</RootNamespace>
+    <AssemblyName>Fox_Kasa_WPF</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <MyType>Custom</MyType>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <Deterministic>true</Deterministic>
+    <NuGetPackageImportStamp>
+    </NuGetPackageImportStamp>
+    <IsWebBootstrapper>false</IsWebBootstrapper>
+    <PublishUrl>publish\</PublishUrl>
+    <Install>true</Install>
+    <InstallFrom>Disk</InstallFrom>
+    <UpdateEnabled>false</UpdateEnabled>
+    <UpdateMode>Foreground</UpdateMode>
+    <UpdateInterval>7</UpdateInterval>
+    <UpdateIntervalUnits>Days</UpdateIntervalUnits>
+    <UpdatePeriodically>false</UpdatePeriodically>
+    <UpdateRequired>false</UpdateRequired>
+    <MapFileExtensions>true</MapFileExtensions>
+    <ApplicationRevision>0</ApplicationRevision>
+    <ApplicationVersion>4.0.0.%2a</ApplicationVersion>
+    <UseApplicationTrust>false</UseApplicationTrust>
+    <BootstrapperEnabled>true</BootstrapperEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <IncrementalBuild>true</IncrementalBuild>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DocumentationFile>Fox_Kasa_WPF.xml</DocumentationFile>
+    <NoWarn>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036,42314</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <IncrementalBuild>false</IncrementalBuild>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DocumentationFile>Fox_Kasa_WPF.xml</DocumentationFile>
+    <NoWarn>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036,42314</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionExplicit>On</OptionExplicit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionCompare>Binary</OptionCompare>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionStrict>Off</OptionStrict>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionInfer>On</OptionInfer>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>LOGO_Icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.9, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.10.0.9\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.Extensions.DependencyInjection, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.DependencyInjection.10.0.9\lib\net462\Microsoft.Extensions.DependencyInjection.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.DependencyInjection.Abstractions.10.0.9\lib\net462\Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.Logging.10.0.9\lib\net462\Microsoft.Extensions.Logging.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.Logging.Abstractions.10.0.9\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Options, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.Options.10.0.9\lib\net462\Microsoft.Extensions.Options.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Primitives, Version=10.0.0.9, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Extensions.Primitives.10.0.9\lib\net462\Microsoft.Extensions.Primitives.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=91e4789cfb0609e0, processorArchitecture=MSIL">
+      <HintPath>..\packages\PdfiumViewer.2.13.0.0\lib\net20\PdfiumViewer.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.BarCodes, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.BarCodes.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Charting, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.Charting.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Cryptography, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.Cryptography.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Quality, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.Quality.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Shared, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.Shared.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Snippets, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.Snippets.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.System, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.System.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.WPFonts, Version=6.2.4.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\PDFsharp.6.2.4\lib\netstandard2.0\PdfSharp.WPFonts.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Buffers, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Buffers.4.6.1\lib\net462\System.Buffers.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Diagnostics.DiagnosticSource, Version=10.0.0.9, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Diagnostics.DiagnosticSource.10.0.9\lib\net462\System.Diagnostics.DiagnosticSource.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IdentityModel" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.IO.Pipelines, Version=10.0.0.9, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.IO.Pipelines.10.0.9\lib\net462\System.IO.Pipelines.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Memory, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Memory.4.6.3\lib\net462\System.Memory.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics.Vectors, Version=4.1.6.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Numerics.Vectors.4.6.1\lib\net462\System.Numerics.Vectors.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Printing" />
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=6.0.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.6.1.2\lib\net462\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Security" />
+    <Reference Include="System.Security.Cryptography.Pkcs, Version=8.0.0.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Security.Cryptography.Pkcs.8.0.1\lib\net462\System.Security.Cryptography.Pkcs.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Text.Encodings.Web, Version=10.0.0.9, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Text.Encodings.Web.10.0.9\lib\net462\System.Text.Encodings.Web.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Text.Json, Version=10.0.0.9, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Text.Json.10.0.9\lib\net462\System.Text.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.6.3\lib\net462\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ValueTuple" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xaml">
+      <RequiredTargetFramework>4.0</RequiredTargetFramework>
+    </Reference>
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="Application.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </ApplicationDefinition>
+    <Compile Include="api\ApiBackGround.vb" />
+    <Compile Include="api\APIFunkcije.vb" />
+    <Compile Include="api\APITaskManager.vb" />
+    <Compile Include="Application.xaml.vb">
+      <DependentUpon>Application.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Crtanje.vb" />
+    <Compile Include="CustomFontResolver.vb" />
+    <Compile Include="fiskalni racun\Predracuni.vb" />
+    <Compile Include="Globalne.vb" />
+    <Compile Include="kupci\Kupci.vb" />
+    <Compile Include="MainWindow.xaml.vb">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PDFDokument.vb" />
+    <Compile Include="Response.vb" />
+    <Compile Include="SufFajl\SufFajl.vb" />
+    <Compile Include="update-web\UpdateService.vb" />
+    <Compile Include="update-web\WebSocketAPI.vb" />
+    <Compile Include="update-web\winProgress.xaml.vb">
+      <DependentUpon>winProgress.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="update-web\winUpdate.xaml.vb">
+      <DependentUpon>winUpdate.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="utils\DataExtensions.vb" />
+    <Compile Include="utils\DBHelper.vb" />
+    <Compile Include="utils\DnevniPromet.vb" />
+    <Compile Include="utils\EcrTcpClientS.vb" />
+    <Compile Include="utils\FSWatcher.vb" />
+    <Compile Include="utils\IngenicoECRClient.vb" />
+    <Compile Include="utils\Lista.vb" />
+    <Compile Include="utils\POSDisplay.vb" />
+    <Compile Include="utils\PrinterDrawingHelper.vb" />
+    <Compile Include="utils\RazniApdejti.vb" />
+    <Compile Include="utils\TasterZaFront.vb" />
+    <Compile Include="utils\TranslatedWords.vb" />
+    <Compile Include="winFiskalizacija.xaml.vb">
+      <DependentUpon>winFiskalizacija.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winLogIn.xaml.vb">
+      <DependentUpon>winLogIn.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winLogInKasira.xaml.vb">
+      <DependentUpon>winLogInKasira.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winLozinka.xaml.vb">
+      <DependentUpon>winLozinka.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winPodesavanja.xaml.vb">
+      <DependentUpon>winPodesavanja.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winPOS.xaml.vb">
+      <DependentUpon>winPOS.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winPredracun.xaml.vb">
+      <DependentUpon>winPredracun.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winRefundacija.xaml.vb">
+      <DependentUpon>winRefundacija.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="System.Threading.Tasks" />
+    <Import Include="System.Linq" />
+    <Import Include="System.Xml.Linq" />
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+    <Import Include="System.Collections" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Diagnostics" />
+    <Import Include="System.Windows" />
+    <Import Include="System.Windows.Controls" />
+    <Import Include="System.Windows.Data" />
+    <Import Include="System.Windows.Documents" />
+    <Import Include="System.Windows.Input" />
+    <Import Include="System.Windows.Shapes" />
+    <Import Include="System.Windows.Media" />
+    <Import Include="System.Windows.Media.Imaging" />
+    <Import Include="System.Windows.Navigation" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="artikli\Artikal.vb" />
+    <Compile Include="artikli\ArtikalPopust.vb" />
+    <Compile Include="artikli\Stavka.vb" />
+    <Compile Include="artikli\StavkaListe.vb" />
+    <Compile Include="ecr\ECRData.vb" />
+    <Compile Include="ecr\ECRTcpClient.vb" />
+    <Compile Include="ecr\MainViewModel.vb" />
+    <Compile Include="fiskalni racun\FiskalniRacun.vb" />
+    <Compile Include="fiskalni racun\VrstePlacanjaFR.vb" />
+    <Compile Include="My Project\AssemblyInfo.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="My Project\MyExtensions\MyWpfExtension.vb">
+      <VBMyExtensionTemplateID>Microsoft.VisualBasic.WPF.MyExtension</VBMyExtensionTemplateID>
+      <VBMyExtensionTemplateVersion>1.0.0.0</VBMyExtensionTemplateVersion>
+    </Compile>
+    <Compile Include="My Project\Resources.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="My Project\Settings.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <EmbeddedResource Include="My Project\Resources.resx">
+      <Generator>VbMyResourcesResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.vb</LastGenOutput>
+      <CustomToolNamespace>My.Resources</CustomToolNamespace>
+    </EmbeddedResource>
+    <None Include="My Project\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.vb</LastGenOutput>
+    </None>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="icons\accept32.png" />
+    <Resource Include="icons\admin32.png" />
+    <Resource Include="icons\AnyDesk.png" />
+    <Resource Include="icons\Artikal.png" />
+    <Resource Include="icons\back32.png" />
+    <Resource Include="icons\BarCod.png" />
+    <Resource Include="icons\barcode2_32.png" />
+    <Resource Include="icons\barcode32.png" />
+    <Resource Include="icons\Brisanje.png" />
+    <Resource Include="icons\CANCEL active.png" />
+    <Resource Include="icons\cancel.png" />
+    <Resource Include="icons\cancel16.png" />
+    <Resource Include="icons\cancel1_32.png" />
+    <Resource Include="icons\cancel2_32.png" />
+    <Resource Include="icons\cancel_.png" />
+    <Resource Include="icons\categories32.png" />
+    <Resource Include="icons\check16.png" />
+    <Resource Include="icons\check32.png" />
+    <Resource Include="icons\checked16.png" />
+    <Resource Include="icons\checked32.png" />
+    <Resource Include="icons\CHINA.png" />
+    <Resource Include="icons\CHINAactive.png" />
+    <Resource Include="icons\clear32.png" />
+    <Resource Include="icons\collections32.png" />
+    <Resource Include="icons\DnevniPromet.png" />
+    <Resource Include="icons\dudico32.png" />
+    <Resource Include="icons\edit32.png" />
+    <Resource Include="icons\error16.png" />
+    <Resource Include="icons\error32.png" />
+    <Resource Include="icons\export32.png" />
+    <Resource Include="icons\find2_32.png" />
+    <Resource Include="icons\find32.png" />
+    <Resource Include="icons\findall32.png" />
+    <Resource Include="icons\findean32.png" />
+    <Resource Include="icons\first32.png" />
+    <Resource Include="icons\Fiskalizacija.png" />
+    <Resource Include="icons\gembird32.png" />
+    <Resource Include="icons\Gembird_logo.png" />
+    <Resource Include="icons\Import.png" />
+    <Resource Include="icons\import32.png" />
+    <Resource Include="icons\information16.png" />
+    <Resource Include="icons\information32.png" />
+    <Resource Include="icons\init32.png" />
+    <Resource Include="icons\kasa32.png" />
+    <Resource Include="icons\Kategorije.png" />
+    <Resource Include="icons\later32.png" />
+    <Resource Include="icons\LOGO_Icon.ico" />
+    <Resource Include="icons\LOGO_Icon.png" />
+    <Resource Include="icons\match2_32.png" />
+    <Resource Include="icons\match32.png" />
+    <Resource Include="icons\Mohok soft logo.png" />
+    <Resource Include="icons\Napred.png" />
+    <Resource Include="icons\napred32.png" />
+    <Resource Include="icons\Nazad.png" />
+    <Resource Include="icons\nazad32.png" />
+    <Resource Include="icons\Nefiskalizovani active.png" />
+    <Resource Include="icons\Nefiskalizovani.png" />
+    <Resource Include="icons\Nefiskalizovani_.png" />
+    <Resource Include="icons\netset32.png" />
+    <Resource Include="icons\NEW.png" />
+    <Resource Include="icons\new2_32.png" />
+    <Resource Include="icons\new32.png" />
+    <Resource Include="icons\new3_32.png" />
+    <Resource Include="icons\new4_32.png" />
+    <Resource Include="icons\news32.png" />
+    <Resource Include="icons\NEW_.png" />
+    <Resource Include="icons\new_act_main.png" />
+    <Resource Include="icons\new_main.png" />
+    <Resource Include="icons\Novosti.png" />
+    <Resource Include="icons\odbijeno32.png" />
+    <Resource Include="icons\odobreno32.png" />
+    <Resource Include="icons\OK active.png" />
+    <Resource Include="icons\ok.png" />
+    <Resource Include="icons\openfile32.png" />
+    <Resource Include="icons\platforms32.png" />
+    <Resource Include="icons\Predhodni_FR active.png" />
+    <Resource Include="icons\Predhodni_FR.png" />
+    <Resource Include="icons\prekinuto32.png" />
+    <Resource Include="icons\preview32.png" />
+    <Resource Include="icons\printer16.png" />
+    <Resource Include="icons\printer24.png" />
+    <Resource Include="icons\printer32.png" />
+    <Resource Include="icons\prodavnica32.png" />
+    <Resource Include="icons\products1_32.png" />
+    <Resource Include="icons\products2_32.png" />
+    <Resource Include="icons\question16.png" />
+    <Resource Include="icons\question32.png" />
+    <Resource Include="icons\refresh.png" />
+    <Resource Include="icons\refresh32.png" />
+    <Resource Include="icons\remaindmelater32.png" />
+    <Resource Include="icons\robnakuca32.png" />
+    <Resource Include="icons\RockIcon.ico" />
+    <Resource Include="icons\RockIcon.png" />
+    <Resource Include="icons\save32.png" />
+    <Resource Include="icons\scrap32.png" />
+    <Resource Include="icons\search.png" />
+    <Resource Include="icons\search_active.png" />
+    <Resource Include="icons\SERBIA.png" />
+    <Resource Include="icons\SERBIAactive.png" />
+    <Resource Include="icons\server.ico" />
+    <Resource Include="icons\SETTINGS active.png" />
+    <Resource Include="icons\SETTINGS.png" />
+    <Resource Include="icons\SETTINGS_.png" />
+    <Resource Include="icons\shopify32.png" />
+    <Resource Include="icons\SledeciFR.png" />
+    <Resource Include="icons\Sledeci_FR active.png" />
+    <Resource Include="icons\Sledeci_FR.png" />
+    <Resource Include="icons\STAMPA barcode.png" />
+    <Resource Include="icons\STAMPA.png" />
+    <Resource Include="icons\STAMPA_.png" />
+    <Resource Include="icons\STAMPA_F.png" />
+    <Resource Include="icons\suppliers32.png" />
+    <Resource Include="icons\synchronize32.png" />
+    <Resource Include="icons\table32.png" />
+    <Resource Include="icons\tags32.png" />
+    <Resource Include="icons\terra32.png" />
+    <Resource Include="icons\twogsoft.png" />
+    <Resource Include="icons\types32.png" />
+    <Resource Include="icons\unchecked16.png" />
+    <Resource Include="icons\unchecked16b.png" />
+    <Resource Include="icons\unchecked32.png" />
+    <Resource Include="icons\unchecked32b.png" />
+    <Resource Include="icons\update2_32.png" />
+    <Resource Include="icons\update32.png" />
+    <Resource Include="icons\updatenow32.png" />
+    <Resource Include="icons\warehouse32.png" />
+    <Resource Include="icons\warning16.png" />
+    <Resource Include="icons\warning32.png" />
+    <Resource Include="icons\warningWEBsocket.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="MainWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="update-web\winProgress.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="update-web\winUpdate.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winFiskalizacija.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winLogIn.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winLozinka.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="winLogInKasira.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="winPodesavanja.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winPOS.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winPredracun.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="winRefundacija.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="LOGO_Icon.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <BootstrapperPackage Include=".NETFramework,Version=v4.8">
+      <Visible>False</Visible>
+      <ProductName>Microsoft .NET Framework 4.8 %28x86 and x64%29</ProductName>
+      <Install>true</Install>
+    </BootstrapperPackage>
+    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
+      <Visible>False</Visible>
+      <ProductName>.NET Framework 3.5 SP1</ProductName>
+      <Install>false</Install>
+    </BootstrapperPackage>
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="icons\search_R.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="icons\ok_.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="icons\Kasir.png" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+  <Import Project="..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets'))" />
+  </Target>
+</Project>
