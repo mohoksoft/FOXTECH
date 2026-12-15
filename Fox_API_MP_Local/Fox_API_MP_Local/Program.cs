@@ -22,6 +22,8 @@ builder.Services.AddScoped<IFileLogger, FileLogger>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 //builder.Services.AddHostedService(provider => provider.GetRequiredService<DailyTaskService>());
 builder.Services.AddHostedService<DailyTaskService>();
+// FOX lojalnost: uskladjivanje loyalty podataka sa centralom (aplikacija za telefon), svakog minuta
+builder.Services.AddHostedService<LoyaltySinhronizacijaServis>();
 
 builder.Services.AddCors(options =>
 {
@@ -125,6 +127,13 @@ try
 		}
 	};
 	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacun", kolone4);
+
+	// FOX lojalnost: izvor rabata na stavci, tekst (Bez popusta / Akcija / Rabat / Rabat na sve / Vaucer; kasnije lojalnost)
+	var koloneIzvorRabata = new List<ColumnDefinition>
+	{
+		new ColumnDefinition { Name = "IzvorRabata", DataType = "NVARCHAR(20)", IsNullable = false, DefaultValue = "N'Bez popusta'" }
+	};
+	dbtool.DaLiKolonePostoje("dbo", "FiskalniRacunStavke", koloneIzvorRabata);
 
 	//var kolone5 = new List<ColumnDefinition>
 	//{

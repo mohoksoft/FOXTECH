@@ -389,29 +389,29 @@ namespace Fox_API_MP_Local.Controllers
 			Response resp = await dbtool.SnimiFRStavkuAsync(model);
 			string url = "";
 
-			if (resp.Status == "OK")
-			{
-				APIFun _apiFun = new APIFun();
+            if (resp.Status == "OK")
+            {
+                APIFun _apiFun = new APIFun();
 
-				url = Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze ;
+                url = Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze;
 
-				resp = _apiFun.PostAPI(url, JsonConvert.SerializeObject(model)).Result;
-				if (resp.Status == "OK")
-				{
-					dbtool.SetujBekapFStavka(model.Broj, model.RBR, model.Kasa);
-					await _filelogger.LogAsync("Stavka bekapovana: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa);
-				}
-				else
-				{
-					await _filelogger.LogAsync("Greska 88 pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa);
-				}
-			}
-			else
-			{
-				await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa);
-			}
+                resp = _apiFun.PostAPI(url, JsonConvert.SerializeObject(model)).Result;
+                if (resp.Status == "OK")
+                {
+                    dbtool.SetujBekapFStavka(model.Broj, model.RBR, model.Kasa);
+                    await _filelogger.LogAsync("Stavka bekapovana: " + resp.Message + " Broj: " + model.Broj!.ToString() + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+                }
+                else
+                {
+                    await _filelogger.LogAsync("Greska 88 pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+                }
+            }
+            else
+            {
+                await _filelogger.LogAsync("Stavka baza: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+            }
 
-			return resp;
+            return resp;
 		}
 
 		[Route("snimifiskalniracun")]
@@ -1292,6 +1292,329 @@ namespace Fox_API_MP_Local.Controllers
 
 			return resp;
 		}
+
+		// ---------- Akcije artikala: fiksni popust (tabela ArtikliPopust) ----------
+		[HttpGet]
+		[Route("dajartiklepopust/{prodavnica}")]
+		public List<ArtikalPopust> DajArtiklePopust(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajArtiklePopust(prodavnica);
+		}
+
+		[HttpPost]
+		[Route("snimiartikalpopust")]
+		public Response SnimiArtikalPopust([FromBody] ArtikalPopust model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.SnimiArtikalPopust(model);
+			if (resp.Status == "OK") ObavestiKaseOPopustima(model.Prodavnica);
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("setujstatusartiklapopust/{prodavnica}/{sifraartikla}/{status}")]
+		public Response SetujStatusArtiklaPopust(int prodavnica, int sifraartikla, bool status, [FromQuery] string? korisnik = null)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.SetujStatusArtiklaPopust(prodavnica, sifraartikla, status, korisnik);
+			if (resp.Status == "OK") ObavestiKaseOPopustima(prodavnica);
+			return resp;
+		}
+
+		// Websocket poruka kasama: "preuzmite nove popuste". Kasa sama povlaci popuste
+		// preko dajnovepopustezakasu, pa poruka ne nosi podatke (kasa koja nije povezana
+		// preuzima popuste pri pokretanju / ponovnom povezivanju).
+		private void ObavestiKaseOPopustima(int prodavnica)
+		{
+			MessageWS mw = new MessageWS
+			{
+				Prodavnica = (short)prodavnica,
+				MsgCode = "NoviPopusti",
+				Message = "Popusti artikala su izmenjeni."
+			};
+			_ = _webSocketManager.BroadcastAsync(mw);
+		}
+
+		[HttpGet]
+		[Route("dajnovepopustezakasu/{prodavnica}/{kasa}")]
+		public List<ArtikalPopust> DajNovePopusteZaKasu(int prodavnica, int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajNovePopusteZaKasu(prodavnica, kasa);
+		}
+
+		[HttpPost]
+		[Route("potvrdapopustazakasu/{prodavnica}/{kasa}")]
+		public Response PotvrdaPopustaZaKasu([FromBody] List<ArtikalPopust> model, int prodavnica, int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.PotvrdaPopustaZaKasu(model, prodavnica, kasa);
+		}
+
+		// sifraartikla = 0 -> poslednje izmene za sve artikle prodavnice
+		[HttpGet]
+		[Route("dajistorijuartiklipopust/{prodavnica}/{sifraartikla}")]
+		public List<ArtikalPopustIstorija> DajIstorijuArtikliPopust(int prodavnica, int sifraartikla)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajIstorijuArtikliPopust(prodavnica, sifraartikla);
+		}
+
+		// ---------- Lojalnost: obracunski periodi i nivoi (tabele LoyaltyPeriodi, LoyaltyNivoi) ----------
+		// Svi periodi prodavnice sa vazecim nivoima. Ako za tekucu godinu nema perioda, prave se dva.
+		[HttpGet]
+		[Route("dajloyaltyperiode/{prodavnica}")]
+		public List<LoyaltyPeriod> DajLoyaltyPeriode(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyPeriode(prodavnica);
+		}
+
+		// Novi period (Id = 0) ili izmena postojeceg, zajedno sa nivoima
+		[HttpPost]
+		[Route("snimiloyaltyperiod")]
+		public Response SnimiLoyaltyPeriod([FromBody] LoyaltyPeriod model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.SnimiLoyaltyPeriod(model);
+			if (resp.Status == "OK" && model != null) ObavestiKaseOLojalnosti(model.Prodavnica);
+			return resp;
+		}
+
+		// Brisanje - samo buduci period
+		[HttpGet]
+		[Route("obrisiloyaltyperiod/{prodavnica}/{periodid}")]
+		public Response ObrisiLoyaltyPeriod(int prodavnica, int periodid)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.ObrisiLoyaltyPeriod(prodavnica, periodid);
+			if (resp.Status == "OK") ObavestiKaseOLojalnosti(prodavnica);
+			return resp;
+		}
+
+		// Nivoi koji vaze danas (nivoi tekuceg perioda); prazna lista = danas nije ni u jednom periodu
+		[HttpGet]
+		[Route("dajloyaltynivoe/{prodavnica}")]
+		public List<LoyaltyNivo> DajLoyaltyNivoe(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyNivoe(prodavnica);
+		}
+
+		// Sve verzije nivoa za period, najnovija prva
+		[HttpGet]
+		[Route("dajistorijuloyaltynivoa/{prodavnica}/{periodid}")]
+		public List<LoyaltyNivo> DajIstorijuLoyaltyNivoa(int prodavnica, int periodid)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajIstorijuLoyaltyNivoa(prodavnica, periodid);
+		}
+
+		// ---------- Lojalnost: kupci (tabele LoyaltyKupci, LoyaltyKupciIstorija) ----------
+		// Kupci prodavnice; ?trazi= deo koda, imena, prezimena, telefona ili e-maila (prazno = svi)
+		[HttpGet]
+		[Route("dajloyaltykupce/{prodavnica}")]
+		public List<LoyaltyKupac> DajLoyaltyKupce(int prodavnica, [FromQuery] string? trazi = null)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyKupceSaStanjem(prodavnica, trazi);
+		}
+
+		// Kupac po loyalty kodu (QR), sa tokenima, nivoom i popustom - za kasu. 404 ako ne postoji.
+		[HttpGet]
+		[Route("dajkupcapokodu/{prodavnica}/{kod}")]
+		public ActionResult<LoyaltyKupac> DajKupcaPoKodu(int prodavnica, string kod)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			LoyaltyKupac? kupac = dbtool.DajLoyaltyKupcaPoKodu(prodavnica, kod);
+			if (kupac == null) return NotFound();
+			return kupac;
+		}
+
+		// Kasa: kupac skeniran na racunu, promenjen iznos racuna, refundacija (ili uklonjen sa racuna, Brisanje = true)
+		[HttpPost]
+		[Route("snimiloyaltyracun")]
+		public Response SnimiLoyaltyRacun([FromBody] LoyaltyRacun model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.SnimiLoyaltyRacun(model);
+			if (resp.Status == "OK") ObavestiKaseOLojalnosti(model.Prodavnica);
+			return resp;
+		}
+
+		// Kasa: loyalty podaci (periodi, nivoi, kupci, racuni tekuceg perioda) koje jos nije preuzela
+		[HttpGet]
+		[Route("dajloyaltypodatkezakasu/{prodavnica}/{kasa}")]
+		public LoyaltyPodaciZaKasu DajLoyaltyPodatkeZaKasu(int prodavnica, int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyPodatkeZaKasu(prodavnica, kasa);
+		}
+
+		// Kasa: potvrda da je preuzete loyalty podatke upisala u svoju bazu
+		[HttpPost]
+		[Route("potvrdaloyaltypodatakazakasu/{prodavnica}/{kasa}")]
+		public Response PotvrdaLoyaltyPodatakaZaKasu([FromBody] LoyaltyPodaciZaKasu model, int prodavnica, int kasa)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.PotvrdaLoyaltyPodatakaZaKasu(model, prodavnica, kasa);
+		}
+
+		// ---------- Lojalnost: Promo - reklame, uputstva, saglasnost (sadrzaj za aplikaciju na telefonu) ----------
+		[HttpGet]
+		[Route("dajloyaltypromo/{prodavnica}")]
+		public List<LoyaltyPromo> DajLoyaltyPromo(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyPromo(prodavnica);
+		}
+
+		// Nova reklama (Id = 0) ili izmena; Slika = JPEG (base64 u JSON-u), pri izmeni null = ista slika
+		[HttpPost]
+		[Route("snimiloyaltypromo")]
+		[RequestSizeLimit(10 * 1024 * 1024)]
+		public Response SnimiLoyaltyPromo([FromBody] LoyaltyPromo model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.SnimiLoyaltyPromo(model);
+		}
+
+		[HttpGet]
+		[Route("obrisiloyaltypromo/{prodavnica}/{id}")]
+		public Response ObrisiLoyaltyPromo(int prodavnica, int id)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.ObrisiLoyaltyPromo(prodavnica, id);
+		}
+
+		// smer: -1 = gore, 1 = dole
+		[HttpGet]
+		[Route("pomeriloyaltypromo/{prodavnica}/{id}/{smer}")]
+		public Response PomeriLoyaltyPromo(int prodavnica, int id, int smer)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.PomeriLoyaltyPromo(prodavnica, id, smer);
+		}
+
+		[HttpGet]
+		[Route("dajloyaltyuputstva/{prodavnica}")]
+		public List<LoyaltyUputstvo> DajLoyaltyUputstva(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltyUputstva(prodavnica);
+		}
+
+		[HttpPost]
+		[Route("snimiloyaltyuputstvo")]
+		public Response SnimiLoyaltyUputstvo([FromBody] LoyaltyUputstvo model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.SnimiLoyaltyUputstvo(model);
+		}
+
+		[HttpGet]
+		[Route("obrisiloyaltyuputstvo/{prodavnica}/{id}")]
+		public Response ObrisiLoyaltyUputstvo(int prodavnica, int id)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.ObrisiLoyaltyUputstvo(prodavnica, id);
+		}
+
+		[HttpGet]
+		[Route("pomeriloyaltyuputstvo/{prodavnica}/{id}/{smer}")]
+		public Response PomeriLoyaltyUputstvo(int prodavnica, int id, int smer)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.PomeriLoyaltyUputstvo(prodavnica, id, smer);
+		}
+
+		// Sve verzije saglasnosti (najnovija prva) sa brojem kupaca i statusom VAZECA / BUDUCA / RANIJA
+		[HttpGet]
+		[Route("dajloyaltysaglasnosti/{prodavnica}")]
+		public List<LoyaltySaglasnost> DajLoyaltySaglasnosti(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajLoyaltySaglasnosti(prodavnica);
+		}
+
+		// Verzija koja vazi sada (za unos novog kupca); 404 ako nijedna ne vazi
+		[HttpGet]
+		[Route("dajvazeculoyaltysaglasnost/{prodavnica}")]
+		public ActionResult<LoyaltySaglasnost> DajVazecuLoyaltySaglasnost(int prodavnica)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			LoyaltySaglasnost? s = dbtool.DajVazecuLoyaltySaglasnost(prodavnica);
+			if (s == null) return NotFound();
+			return s;
+		}
+
+		[HttpPost]
+		[Route("snimiloyaltysaglasnost")]
+		public Response SnimiLoyaltySaglasnost([FromBody] LoyaltySaglasnost model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.SnimiLoyaltySaglasnost(model);
+		}
+
+		[HttpGet]
+		[Route("obrisiloyaltysaglasnost/{prodavnica}/{id}")]
+		public Response ObrisiLoyaltySaglasnost(int prodavnica, int id)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.ObrisiLoyaltySaglasnost(prodavnica, id);
+		}
+
+		// Websocket poruka kasama: "preuzmite nove loyalty podatke" (kao NoviPopusti - poruka ne nosi podatke)
+		private void ObavestiKaseOLojalnosti(int prodavnica)
+		{
+			MessageWS mw = new MessageWS
+			{
+				Prodavnica = (short)prodavnica,
+				MsgCode = "NoviLoyalty",
+				Message = "Loyalty podaci su izmenjeni."
+			};
+			_ = _webSocketManager.BroadcastAsync(mw);
+		}
+
+		// Racuni kupca (prodaje i refundacije) sa tokenima, najnoviji prvi
+		[HttpGet]
+		[Route("dajkupovineloyaltykupca/{prodavnica}/{kupacid}")]
+		public List<LoyaltyKupovina> DajKupovineLoyaltyKupca(int prodavnica, int kupacid)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajKupovineLoyaltyKupca(prodavnica, kupacid);
+		}
+
+		// Novi kupac (Id = 0) ili izmena podataka; vraca i ID i loyalty kod kupca
+		[HttpPost]
+		[Route("snimiloyaltykupca")]
+		public LoyaltyKupacResponse SnimiLoyaltyKupca([FromBody] LoyaltyKupac model)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			LoyaltyKupacResponse resp = dbtool.SnimiLoyaltyKupca(model);
+			if (resp.Status == "OK" && model != null) ObavestiKaseOLojalnosti(model.Prodavnica);
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("setujstatusloyaltykupca/{prodavnica}/{kupacid}/{status}")]
+		public Response SetujStatusLoyaltyKupca(int prodavnica, int kupacid, bool status, [FromQuery] string? korisnik = null)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			Response resp = dbtool.SetujStatusLoyaltyKupca(prodavnica, kupacid, status, korisnik);
+			if (resp.Status == "OK") ObavestiKaseOLojalnosti(prodavnica);
+			return resp;
+		}
+
+		[HttpGet]
+		[Route("dajistorijuloyaltykupca/{prodavnica}/{kupacid}")]
+		public List<LoyaltyKupacIstorija> DajIstorijuLoyaltyKupca(int prodavnica, int kupacid)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
+			return dbtool.DajIstorijuLoyaltyKupca(prodavnica, kupacid);
+		}
+		//******************************************* loyalty  *****************************************************
 
 		[HttpGet]
 		[Route("dajexcelzaknjigovodju/{datum}")]

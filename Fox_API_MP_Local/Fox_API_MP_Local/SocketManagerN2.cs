@@ -11,9 +11,38 @@ namespace Fox_API_MP_Local
 	{
 		private readonly ConcurrentDictionary<string, WebSocket> _sockets = new ConcurrentDictionary<string, WebSocket>();
 
+		// WebSocket dozvoljava samo jedno slanje u isto vreme. Odgovor na PING, poruke kasi i broadcast
+		// mogu da se poklope, pa svaki socket ima svoju bravu za slanje.
+		private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _sendLocks = new ConcurrentDictionary<WebSocket, SemaphoreSlim>();
+
+		// Kad se kasa ponovo poveze, nova veza uvek zamenjuje staru (ranije TryAdd nije upisivao novu vezu
+		// dok stara jos postoji, pa server kasi nije slao poruke iako je bila povezana).
 		public void AddSocket(string userId, WebSocket socket)
 		{
-			_sockets.TryAdd(userId, socket);
+			_sockets[userId] = socket;
+		}
+
+		// Brise upis samo ako je to i dalje ista veza - gasenje stare veze ne sme da obrise novu.
+		private void RemoveSocketIfSame(string userId, WebSocket socket)
+		{
+			((ICollection<KeyValuePair<string, WebSocket>>)_sockets).Remove(new KeyValuePair<string, WebSocket>(userId, socket));
+
+			// brava se ne Dispose-uje: neko slanje mozda bas ceka na nju (GC je cisti)
+			_sendLocks.TryRemove(socket, out _);
+		}
+
+		private async Task SendToSocketAsync(WebSocket socket, ArraySegment<byte> segment)
+		{
+			var sl = _sendLocks.GetOrAdd(socket, _ => new SemaphoreSlim(1, 1));
+			await sl.WaitAsync();
+			try
+			{
+				await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
+			}
+			finally
+			{
+				sl.Release();
+			}
 		}
 
 		public WebSocket GetSocket(string userId)
@@ -46,7 +75,7 @@ namespace Fox_API_MP_Local
 					var buffer = Encoding.UTF8.GetBytes(msg);
 					var segment = new ArraySegment<byte>(buffer);
 
-					await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
+					await SendToSocketAsync(socket, segment);
 					Console.WriteLine("Send: " + msg + " -> " + paket.Kasa.ToString()!.ToString());
 				}
 				else
@@ -66,8 +95,7 @@ namespace Fox_API_MP_Local
 		public async Task HandleSocketAsync(WebSocket socket, string userId)
 		{
 			var buffer = new byte[1024 * 4];
-			_sockets.TryAdd(userId, socket);
-			MessageWS paket = new MessageWS();
+			AddSocket(userId, socket);
 
 			try
 			{
@@ -78,7 +106,28 @@ namespace Fox_API_MP_Local
 					if (result.MessageType == WebSocketMessageType.Text)
 					{
 						var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-						JsonConvert.PopulateObject(message, paket);
+
+						// nova poruka svaki put (ranije su ostajala polja iz prethodne poruke)
+						MessageWS? paket = null;
+						try
+						{
+							paket = JsonConvert.DeserializeObject<MessageWS>(message);
+						}
+						catch (Exception ex)
+						{
+							Console.WriteLine($"WebSocket: neispravna poruka od {userId}: {ex.Message}");
+						}
+						if (paket == null) continue;
+
+						if (paket.MsgCode == "PING")
+						{
+							// provera veze sa kase: PONG se vraca direktno na istu vezu (ne zavisi od polja Kasa)
+							var pong = new MessageWS { MsgCode = "PONG", Prodavnica = paket.Prodavnica, Kasa = paket.Kasa };
+							var pongBytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(pong));
+							await SendToSocketAsync(socket, new ArraySegment<byte>(pongBytes));
+							continue;
+						}
+
 						Console.WriteLine($"Received message from {userId}: {message}");
 
 						// Echo the message back to the client (or handle it differently)
@@ -87,18 +136,17 @@ namespace Fox_API_MP_Local
 					else if (result.MessageType == WebSocketMessageType.Close)
 					{
 						await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None);
-						RemoveSocket(userId);
 						Console.WriteLine($"User {userId}: disconnected.");
 					}
 				}
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine($"WebSocket error: {ex.Message}");
+				Console.WriteLine($"WebSocket error ({userId}): {ex.Message}");
 			}
 			finally
 			{
-				_sockets.TryRemove(userId, out _);
+				RemoveSocketIfSame(userId, socket);
 				socket.Dispose();
 			}
 		}
@@ -109,7 +157,7 @@ namespace Fox_API_MP_Local
 			var buffer = Encoding.UTF8.GetBytes(msg);
 			var segment = new ArraySegment<byte>(buffer);
 
-			List<string> closedSockets = new List<string>();
+			List<KeyValuePair<string, WebSocket>> closedSockets = new List<KeyValuePair<string, WebSocket>>();
 
 			foreach (var kvp in _sockets)
 			{
@@ -119,25 +167,25 @@ namespace Fox_API_MP_Local
 				{
 					try
 					{
-						await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
+						await SendToSocketAsync(socket, segment);
 						Console.WriteLine($"Broadcast to {kvp.Key}: {msg}");
 					}
 					catch (Exception ex)
 					{
 						Console.WriteLine($"Broadcast error to {kvp.Key}: {ex.Message}");
-						closedSockets.Add(kvp.Key); // označi za kasnije uklanjanje
+						closedSockets.Add(kvp); // označi za kasnije uklanjanje
 					}
 				}
 				else
 				{
-					closedSockets.Add(kvp.Key); // socket nije otvoren, ukloniti ga
+					closedSockets.Add(kvp); // socket nije otvoren, ukloniti ga
 				}
 			}
 
-			// očisti zatvorene sockete
-			foreach (var userId in closedSockets)
+			// očisti zatvorene sockete (samo ako u međuvremenu nije stigla nova veza za istu kasu)
+			foreach (var kvp in closedSockets)
 			{
-				_sockets.TryRemove(userId, out _);
+				RemoveSocketIfSame(kvp.Key, kvp.Value);
 			}
 		}
 

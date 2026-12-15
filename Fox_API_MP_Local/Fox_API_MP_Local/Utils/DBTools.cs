@@ -1047,7 +1047,8 @@ namespace Fox_API_MP_Local.Utils
 				if (reader.HasRows)
 				{
 					cmd = new SqlCommand("UPDATE FiskalniRacunStavke SET Kolicina = @Kolicina, Iznos = @Iznos, Rabat = @Rabat, Cena = @Cena, ProdajnaCena = @ProdajnaCena, "
-						+ "Brisanje = @Brisanje WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND SifraArtikla = @SifraArtikla AND RBR = @RBR", connection);
+						+ "Brisanje = @Brisanje, IzvorRabata = @IzvorRabata WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND SifraArtikla = @SifraArtikla AND RBR = @RBR", connection);
+					cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(stavka.IzvorRabata) ? "Bez popusta" : stavka.IzvorRabata;
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;
@@ -1074,8 +1075,11 @@ namespace Fox_API_MP_Local.Utils
 					//		NoviRBR = Convert.ToInt32(reader["Poslednji"].ToString()) + 1;
 					//}
 
-					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
-						+ "@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,@Bekap)", connection);
+					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, "
+						+ "PDVTarifa, Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata) "
+						+ "VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
+						+ "@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,@Bekap,@IzvorRabata)", connection);
+					cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(stavka.IzvorRabata) ? "Bez popusta" : stavka.IzvorRabata;
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;
@@ -1127,8 +1131,13 @@ namespace Fox_API_MP_Local.Utils
 				if (!reader.HasRows)
 				{
 
-					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
-						+ "@PDVTarifa,@Kolicina,@Rabat,@Cena,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,0)", connection);
+					// eksplicitne kolone - ranije je INSERT bio bez spiska kolona sa redosledom @Kolicina,@Rabat,@Cena,
+					// pa su se Cena, Kolicina i Rabat upisivali u pogresne kolone
+					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, "
+						+ "PDVTarifa, Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata) "
+						+ "VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
+						+ "@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje,0,@IzvorRabata)", connection);
+					cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(stavka.IzvorRabata) ? "Bez popusta" : stavka.IzvorRabata;
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;
@@ -1236,8 +1245,9 @@ namespace Fox_API_MP_Local.Utils
 							Rabat = @Rabat, 
 							Cena = @Cena, 
 							ProdajnaCena = @ProdajnaCena,
-							Brisanje = @Brisanje 
-								WHERE Prodavnica = @Prodavnica 
+							Brisanje = @Brisanje,
+							IzvorRabata = @IzvorRabata
+								WHERE Prodavnica = @Prodavnica
 								AND Kasa = @Kasa 
 								AND Broj = @Broj 
 								AND SifraArtikla = @SifraArtikla 
@@ -1254,6 +1264,7 @@ namespace Fox_API_MP_Local.Utils
 							cmdUpdate.Parameters.AddWithValue("@Cena", stavka.Cena);
 							cmdUpdate.Parameters.AddWithValue("@ProdajnaCena", stavka.ProdajnaCena);
 							cmdUpdate.Parameters.AddWithValue("@Brisanje", stavka.Brisanje);
+							cmdUpdate.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(stavka.IzvorRabata) ? "Bez popusta" : stavka.IzvorRabata;
 
 							await cmdUpdate.ExecuteNonQueryAsync();
 						}
@@ -1262,9 +1273,10 @@ namespace Fox_API_MP_Local.Utils
 					{
 						// INSERT
 						using (SqlCommand cmdInsert = new SqlCommand(
-							@"INSERT INTO FiskalniRacunStavke
+							@"INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere,
+									PDVTarifa, Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata)
 								VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,
-									@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos, @VremeUnosa,@Brisanje,0)", connection))
+									@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos, @VremeUnosa,@Brisanje,0,@IzvorRabata)", connection))
 						{
 							cmdInsert.Parameters.AddWithValue("@Prodavnica", stavka.Prodavnica);
 							cmdInsert.Parameters.AddWithValue("@Kasa", stavka.Kasa);
@@ -1289,6 +1301,7 @@ namespace Fox_API_MP_Local.Utils
 								cmdInsert.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = DateTime.Now;
 							}
 							cmdInsert.Parameters.AddWithValue("@Brisanje", stavka.Brisanje);
+							cmdInsert.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(stavka.IzvorRabata) ? "Bez popusta" : stavka.IzvorRabata;
 
 							await cmdInsert.ExecuteNonQueryAsync();
 						}
@@ -4565,6 +4578,2189 @@ WHEN NOT MATCHED THEN
 			}
 			return resp;
 		}
+
+		#region Artikli popust (fiksni popust)
+		public List<ArtikalPopust> DajArtiklePopust(int prodavnica)
+		{
+			List<ArtikalPopust> resp = new List<ArtikalPopust>();
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand(@"SELECT ap.Prodavnica, ap.SifraArtikla, ap.Cena, ap.Rabat, ap.ProdajnaCena,
+						ap.Aktivacija, ap.Aktivan, ap.VremeSinhronizacije, sa.NazivSrpski, sa.NazivKineski
+					FROM ArtikliPopust ap
+					LEFT JOIN SifarnikArtikli sa ON sa.Sifra = ap.SifraArtikla
+					WHERE ap.Prodavnica = @Prodavnica
+					ORDER BY ap.Aktivacija DESC, ap.SifraArtikla", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+					{
+						ArtikalPopust ap = new ArtikalPopust
+						{
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							SifraArtikla = Convert.ToInt32(reader["SifraArtikla"]),
+							NazivSrpski = reader["NazivSrpski"] == DBNull.Value ? "" : reader["NazivSrpski"].ToString(),
+							NazivKineski = reader["NazivKineski"] == DBNull.Value ? "" : reader["NazivKineski"].ToString(),
+							Cena = reader["Cena"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["Cena"]),
+							Rabat = reader["Rabat"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["Rabat"]),
+							ProdajnaCena = reader["ProdajnaCena"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["ProdajnaCena"]),
+							Aktivacija = reader["Aktivacija"] == DBNull.Value ? null : Convert.ToDateTime(reader["Aktivacija"]),
+							Aktivan = Convert.ToBoolean(reader["Aktivan"]),
+							VremeSinhronizacije = reader["VremeSinhronizacije"] == DBNull.Value ? null : Convert.ToDateTime(reader["VremeSinhronizacije"])
+						};
+						resp.Add(ap);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error ArtikliPopust: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Upis ili izmena popusta za artikal. Zapis se nikad ne brise.
+		// Kod stvarne izmene brisu se potvrde iz PreuzetiArtikliPopust, pa sve kase ponovo preuzimaju popust.
+		// (VremeSinhronizacije se vise ne koristi za sinhronizaciju - jedna kolona ne moze da prati vise kasa.)
+		public Response SnimiArtikalPopust(ArtikalPopust model)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "Popust je snimljen.";
+
+			if (model.SifraArtikla <= 0)
+			{
+				resp.Status = "Error";
+				resp.Message = "Nije izabran artikal.";
+				return resp;
+			}
+			if (model.Rabat <= 0 || model.Rabat >= 100)
+			{
+				resp.Status = "Error";
+				resp.Message = "Rabat mora biti veći od 0 i manji od 100%.";
+				return resp;
+			}
+			if (model.Aktivacija == null)
+			{
+				resp.Status = "Error";
+				resp.Message = "Datum aktivacije je obavezan.";
+				return resp;
+			}
+
+			try
+			{
+				connection.Open();
+
+				// Izmena popusta i upis u istoriju u jednoj transakciji.
+				// Istorija se upisuje samo ako se nesto stvarno promenilo.
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+
+					DECLARE @Postoji bit = 0, @sCena decimal(10,2), @sRabat decimal(10,2), @sProdajnaCena decimal(10,2),
+						@sAktivacija datetime, @sAktivan bit;
+
+					SELECT @Postoji = 1, @sCena = Cena, @sRabat = Rabat, @sProdajnaCena = ProdajnaCena,
+						@sAktivacija = Aktivacija, @sAktivan = Aktivan
+					FROM ArtikliPopust WITH (UPDLOCK, HOLDLOCK)
+					WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+
+					DECLARE @VrednostiPromenjene bit = CASE WHEN @Postoji = 0
+						OR ISNULL(@sCena, -1) <> @Cena OR ISNULL(@sRabat, -1) <> @Rabat
+						OR ISNULL(@sProdajnaCena, -1) <> @ProdajnaCena
+						OR ISNULL(@sAktivacija, '19000101') <> @Aktivacija THEN 1 ELSE 0 END;
+					DECLARE @StatusPromenjen bit = CASE WHEN @Postoji = 1 AND @sAktivan <> @Aktivan THEN 1 ELSE 0 END;
+
+					IF @Postoji = 1
+						UPDATE ArtikliPopust
+						SET Cena = @Cena, Rabat = @Rabat, ProdajnaCena = @ProdajnaCena, Aktivacija = @Aktivacija,
+							Aktivan = @Aktivan, VremeSinhronizacije = NULL
+						WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+					ELSE
+						INSERT INTO ArtikliPopust (Prodavnica, SifraArtikla, Cena, Rabat, ProdajnaCena, Aktivacija, Aktivan, VremeSinhronizacije)
+						VALUES (@Prodavnica, @SifraArtikla, @Cena, @Rabat, @ProdajnaCena, @Aktivacija, @Aktivan, NULL);
+
+					IF @VrednostiPromenjene = 1 OR @StatusPromenjen = 1
+					BEGIN
+						INSERT INTO ArtikliPopustIstorija (Prodavnica, SifraArtikla, VremeIzmene, VrstaIzmene, Korisnik,
+							Cena, Rabat, ProdajnaCena, Aktivacija, Aktivan,
+							StaraCena, StariRabat, StaraProdajnaCena, StaraAktivacija, StariAktivan)
+						VALUES (@Prodavnica, @SifraArtikla, GETDATE(),
+							CASE WHEN @Postoji = 0 THEN 'KREIRANJE'
+								 WHEN @VrednostiPromenjene = 1 THEN 'IZMENA'
+								 WHEN @Aktivan = 1 THEN 'UKLJUCEN' ELSE 'ISKLJUCEN' END,
+							@Korisnik,
+							@Cena, @Rabat, @ProdajnaCena, @Aktivacija, @Aktivan,
+							@sCena, @sRabat, @sProdajnaCena, @sAktivacija, @sAktivan);
+
+						-- sve kase moraju ponovo da preuzmu ovaj popust
+						DELETE FROM PreuzetiArtikliPopust WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+					END
+
+					COMMIT;", connection);
+
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = model.SifraArtikla;
+				cmd.Parameters.Add(new SqlParameter("@Cena", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = model.Cena });
+				cmd.Parameters.Add(new SqlParameter("@Rabat", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = model.Rabat });
+				cmd.Parameters.Add(new SqlParameter("@ProdajnaCena", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = model.ProdajnaCena });
+				cmd.Parameters.Add("@Aktivacija", SqlDbType.DateTime).Value = model.Aktivacija.Value;
+				cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = model.Aktivan;
+
+				cmd.ExecuteNonQuery();
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error ArtikliPopust: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response SetujStatusArtiklaPopust(int prodavnica, int sifraartikla, bool status, string? korisnik = null)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = status ? "Popust je uključen." : "Popust je isključen.";
+
+			try
+			{
+				connection.Open();
+
+				// Vraca: 0 = zapis ne postoji, 1 = status promenjen, 2 = status je vec bio takav
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+
+					DECLARE @Postoji bit = 0, @sAktivan bit, @Cena decimal(10,2), @Rabat decimal(10,2),
+						@ProdajnaCena decimal(10,2), @Aktivacija datetime, @Rezultat int = 0;
+
+					SELECT @Postoji = 1, @sAktivan = Aktivan, @Cena = Cena, @Rabat = Rabat,
+						@ProdajnaCena = ProdajnaCena, @Aktivacija = Aktivacija
+					FROM ArtikliPopust WITH (UPDLOCK, HOLDLOCK)
+					WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+
+					IF @Postoji = 1 AND @sAktivan = @Aktivan SET @Rezultat = 2;
+
+					IF @Postoji = 1 AND @sAktivan <> @Aktivan
+					BEGIN
+						UPDATE ArtikliPopust SET Aktivan = @Aktivan, VremeSinhronizacije = NULL
+						WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+
+						INSERT INTO ArtikliPopustIstorija (Prodavnica, SifraArtikla, VremeIzmene, VrstaIzmene, Korisnik,
+							Cena, Rabat, ProdajnaCena, Aktivacija, Aktivan,
+							StaraCena, StariRabat, StaraProdajnaCena, StaraAktivacija, StariAktivan)
+						VALUES (@Prodavnica, @SifraArtikla, GETDATE(),
+							CASE WHEN @Aktivan = 1 THEN 'UKLJUCEN' ELSE 'ISKLJUCEN' END, @Korisnik,
+							@Cena, @Rabat, @ProdajnaCena, @Aktivacija, @Aktivan,
+							@Cena, @Rabat, @ProdajnaCena, @Aktivacija, @sAktivan);
+
+						-- sve kase moraju ponovo da preuzmu ovaj popust
+						DELETE FROM PreuzetiArtikliPopust WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+
+						SET @Rezultat = 1;
+					END
+
+					COMMIT;
+					SELECT @Rezultat;", connection);
+				cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = status;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = sifraartikla;
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)korisnik ?? DBNull.Value;
+
+				int rezultat = Convert.ToInt32(cmd.ExecuteScalar());
+				if (rezultat == 0)
+				{
+					resp.Status = "Error";
+					resp.Message = "Popust za artikal ne postoji.";
+				}
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error ArtikliPopust: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Istorija izmena popusta; sifraartikla = 0 -> poslednje izmene za sve artikle prodavnice
+		public List<ArtikalPopustIstorija> DajIstorijuArtikliPopust(int prodavnica, int sifraartikla = 0, int koliko = 500)
+		{
+			List<ArtikalPopustIstorija> resp = new List<ArtikalPopustIstorija>();
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand(@"SELECT TOP (@Koliko) i.*, sa.NazivSrpski
+					FROM ArtikliPopustIstorija i
+					LEFT JOIN SifarnikArtikli sa ON sa.Sifra = i.SifraArtikla
+					WHERE i.Prodavnica = @Prodavnica AND (@SifraArtikla = 0 OR i.SifraArtikla = @SifraArtikla)
+					ORDER BY i.VremeIzmene DESC, i.ID DESC", connection);
+				cmd.Parameters.Add("@Koliko", SqlDbType.Int).Value = koliko;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = sifraartikla;
+
+				decimal? Dec(object o) => o == DBNull.Value ? null : Convert.ToDecimal(o);
+				DateTime? Dat(object o) => o == DBNull.Value ? null : Convert.ToDateTime(o);
+
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+					{
+						resp.Add(new ArtikalPopustIstorija
+						{
+							Id = Convert.ToInt32(reader["ID"]),
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							SifraArtikla = Convert.ToInt32(reader["SifraArtikla"]),
+							NazivSrpski = reader["NazivSrpski"] == DBNull.Value ? "" : reader["NazivSrpski"].ToString(),
+							VremeIzmene = Convert.ToDateTime(reader["VremeIzmene"]),
+							VrstaIzmene = reader["VrstaIzmene"].ToString(),
+							Korisnik = reader["Korisnik"] == DBNull.Value ? "" : reader["Korisnik"].ToString(),
+							Cena = Dec(reader["Cena"]),
+							Rabat = Dec(reader["Rabat"]),
+							ProdajnaCena = Dec(reader["ProdajnaCena"]),
+							Aktivacija = Dat(reader["Aktivacija"]),
+							Aktivan = Convert.ToBoolean(reader["Aktivan"]),
+							StaraCena = Dec(reader["StaraCena"]),
+							StariRabat = Dec(reader["StariRabat"]),
+							StaraProdajnaCena = Dec(reader["StaraProdajnaCena"]),
+							StaraAktivacija = Dat(reader["StaraAktivacija"]),
+							StariAktivan = reader["StariAktivan"] == DBNull.Value ? null : Convert.ToBoolean(reader["StariAktivan"])
+						});
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error ArtikliPopustIstorija: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// ---------- Lojalnost: obracunski periodi i nivoi (tabele LoyaltyPeriodi, LoyaltyNivoi) ----------
+		// Pravila izmene perioda: zavrsen period je zakljucan; tekucem periodu moze da se promeni samo
+		// DatumDo (ne pre danasnjeg dana); buduci period moze da se menja i brise; periodi se ne preklapaju.
+
+		// Ako za tekucu godinu ne postoji nijedan period, pravi dva (01.01-30.06 i 01.07-31.12)
+		// sa nivoima iz poslednjeg perioda (ili predlozenim 10.000/5%, 15.000/10%, 30.000/15%).
+		public void ObezbediLoyaltyPeriode(int prodavnica)
+		{
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+					DECLARE @Pocetak date = DATEFROMPARTS(@Godina, 1, 1), @Kraj date = DATEFROMPARTS(@Godina, 12, 31);
+					IF NOT EXISTS (SELECT 1 FROM LoyaltyPeriodi WITH (UPDLOCK, HOLDLOCK)
+					               WHERE Prodavnica = @Prodavnica AND DatumOd <= @Kraj AND DatumDo >= @Pocetak)
+					BEGIN
+						DECLARE @Sada datetime = GETDATE();
+						DECLARE @Nivoi TABLE (Redosled tinyint, Naziv nvarchar(20), PragTokena int, Popust decimal(5,2));
+						DECLARE @PoslednjiPeriod int = (SELECT TOP 1 ID FROM LoyaltyPeriodi
+						                                WHERE Prodavnica = @Prodavnica ORDER BY DatumDo DESC);
+						INSERT INTO @Nivoi
+						SELECT Redosled, Naziv, PragTokena, Popust FROM LoyaltyNivoi
+						WHERE PeriodID = @PoslednjiPeriod AND Aktivan = 1
+						  AND VaziOd = (SELECT MAX(VaziOd) FROM LoyaltyNivoi WHERE PeriodID = @PoslednjiPeriod);
+						IF NOT EXISTS (SELECT 1 FROM @Nivoi)
+							INSERT INTO @Nivoi VALUES (1, N'SILVER', 10000, 5), (2, N'GOLD', 15000, 10), (3, N'PLATINUM', 30000, 15);
+
+						DECLARE @Periodi TABLE (ID int);
+						INSERT INTO LoyaltyPeriodi (Prodavnica, DatumOd, DatumDo, Korisnik, VremeUnosa)
+						OUTPUT inserted.ID INTO @Periodi
+						VALUES (@Prodavnica, @Pocetak, DATEFROMPARTS(@Godina, 6, 30), N'SISTEM', @Sada),
+						       (@Prodavnica, DATEFROMPARTS(@Godina, 7, 1), @Kraj, N'SISTEM', @Sada);
+
+						INSERT INTO LoyaltyNivoi (Prodavnica, PeriodID, Redosled, Naziv, PragTokena, Popust, VaziOd, Aktivan, Korisnik, VremeUnosa, Bekap)
+						SELECT @Prodavnica, p.ID, n.Redosled, n.Naziv, n.PragTokena, n.Popust, @Sada, 1, N'SISTEM', @Sada, 0
+						FROM @Periodi p CROSS JOIN @Nivoi n;
+					END
+					COMMIT;", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Godina", SqlDbType.Int).Value = DateTime.Today.Year;
+				cmd.ExecuteNonQuery();
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyPeriodi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+		}
+
+		// Svi periodi prodavnice (po datumu) sa vazecim nivoima (poslednja verzija za svaki period)
+		public List<LoyaltyPeriod> DajLoyaltyPeriode(int prodavnica)
+		{
+			ObezbediLoyaltyPeriode(prodavnica);
+
+			List<LoyaltyPeriod> resp = new List<LoyaltyPeriod>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT * FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica ORDER BY DatumOd;
+					SELECT n.* FROM LoyaltyNivoi n
+					INNER JOIN LoyaltyPeriodi p ON p.ID = n.PeriodID
+					WHERE p.Prodavnica = @Prodavnica AND n.Aktivan = 1
+					  AND n.VaziOd = (SELECT MAX(VaziOd) FROM LoyaltyNivoi WHERE PeriodID = n.PeriodID)
+					ORDER BY n.PeriodID, n.Redosled;", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read()) resp.Add(CitajLoyaltyPeriod(reader));
+					reader.NextResult();
+					while (reader.Read())
+					{
+						LoyaltyNivo n = CitajLoyaltyNivo(reader);
+						resp.FirstOrDefault(p => p.Id == n.PeriodId)?.Nivoi.Add(n);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyPeriodi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Vazeci nivoi na dan (podrazumevano danas): nivoi perioda u koji pada taj dan.
+		// Prazna lista = taj dan nije ni u jednom periodu.
+		public List<LoyaltyNivo> DajLoyaltyNivoe(int prodavnica, DateTime? naDan = null)
+		{
+			ObezbediLoyaltyPeriode(prodavnica);
+
+			List<LoyaltyNivo> resp = new List<LoyaltyNivo>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"DECLARE @PeriodID int = (SELECT TOP 1 ID FROM LoyaltyPeriodi
+						WHERE Prodavnica = @Prodavnica AND @Dan BETWEEN DatumOd AND DatumDo);
+					SELECT * FROM LoyaltyNivoi
+					WHERE PeriodID = @PeriodID AND Aktivan = 1
+					  AND VaziOd = (SELECT MAX(VaziOd) FROM LoyaltyNivoi WHERE PeriodID = @PeriodID)
+					ORDER BY Redosled", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Dan", SqlDbType.Date).Value = (naDan ?? DateTime.Today).Date;
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read()) resp.Add(CitajLoyaltyNivo(reader));
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyNivoi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Sve verzije nivoa za period, najnovija prva
+		public List<LoyaltyNivo> DajIstorijuLoyaltyNivoa(int prodavnica, int periodId)
+		{
+			List<LoyaltyNivo> resp = new List<LoyaltyNivo>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT * FROM LoyaltyNivoi
+					WHERE Prodavnica = @Prodavnica AND PeriodID = @PeriodID
+					ORDER BY VaziOd DESC, Redosled", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@PeriodID", SqlDbType.Int).Value = periodId;
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read()) resp.Add(CitajLoyaltyNivo(reader));
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyNivoi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		private static LoyaltyPeriod CitajLoyaltyPeriod(SqlDataReader reader)
+		{
+			return new LoyaltyPeriod
+			{
+				Id = Convert.ToInt32(reader["ID"]),
+				Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+				DatumOd = Convert.ToDateTime(reader["DatumOd"]),
+				DatumDo = Convert.ToDateTime(reader["DatumDo"]),
+				Korisnik = reader["Korisnik"] == DBNull.Value ? "" : reader["Korisnik"].ToString(),
+				VremeUnosa = Convert.ToDateTime(reader["VremeUnosa"]),
+				VremeIzmene = reader["VremeIzmene"] == DBNull.Value ? null : Convert.ToDateTime(reader["VremeIzmene"])
+			};
+		}
+
+		private static LoyaltyNivo CitajLoyaltyNivo(SqlDataReader reader)
+		{
+			return new LoyaltyNivo
+			{
+				Id = Convert.ToInt32(reader["ID"]),
+				Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+				PeriodId = reader["PeriodID"] == DBNull.Value ? 0 : Convert.ToInt32(reader["PeriodID"]),
+				Redosled = Convert.ToInt32(reader["Redosled"]),
+				Naziv = reader["Naziv"].ToString(),
+				PragTokena = Convert.ToInt32(reader["PragTokena"]),
+				Popust = Convert.ToDecimal(reader["Popust"]),
+				VaziOd = Convert.ToDateTime(reader["VaziOd"]),
+				Aktivan = Convert.ToBoolean(reader["Aktivan"]),
+				Korisnik = reader["Korisnik"] == DBNull.Value ? "" : reader["Korisnik"].ToString(),
+				VremeUnosa = Convert.ToDateTime(reader["VremeUnosa"])
+			};
+		}
+
+		// Provera nivoa: nazivi, prag > 0, popust izmedju 0 i 100, svaki sledeci nivo veci prag i bar isti popust.
+		// Vraca poruku o gresci ili null.
+		private static string? ProveriLoyaltyNivoe(List<LoyaltyNivo> lista)
+		{
+			if (lista.Count == 0) return "Nisu poslati nivoi.";
+			if (lista.Select(x => x.Redosled).Distinct().Count() != lista.Count) return "Neispravni podaci o nivoima.";
+			for (int i = 0; i < lista.Count; i++)
+			{
+				var n = lista[i];
+				if (string.IsNullOrWhiteSpace(n.Naziv)) return "Nivo mora imati naziv.";
+				if (n.PragTokena <= 0) return $"Prag tokena za {n.Naziv} mora biti veći od 0.";
+				if (n.Popust <= 0 || n.Popust >= 100) return $"Popust za {n.Naziv} mora biti veći od 0 i manji od 100%.";
+				if (i > 0 && (n.PragTokena <= lista[i - 1].PragTokena || n.Popust < lista[i - 1].Popust))
+					return "Svaki sledeći nivo mora imati veći prag i bar isti popust kao prethodni.";
+			}
+			return null;
+		}
+
+		// Snimanje perioda (novi ili izmena) zajedno sa nivoima.
+		// Nivoi se upisuju kao nova verzija samo ako su drugaciji od vazecih za taj period.
+		public Response SnimiLoyaltyPeriod(LoyaltyPeriod model)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (model == null)
+			{
+				resp.Message = "Nisu poslati podaci o periodu.";
+				return resp;
+			}
+
+			DateTime danas = DateTime.Today;
+			DateTime od = model.DatumOd.Date, @do = model.DatumDo.Date;
+			var nivoi = (model.Nivoi ?? new List<LoyaltyNivo>()).OrderBy(x => x.Redosled).ToList();
+
+			if (od > @do)
+			{
+				resp.Message = "Datum početka perioda mora biti pre datuma kraja.";
+				return resp;
+			}
+			string? greska = ProveriLoyaltyNivoe(nivoi);
+			if (greska != null)
+			{
+				resp.Message = greska;
+				return resp;
+			}
+
+			SqlTransaction? tran = null;
+			try
+			{
+				connection.Open();
+				tran = connection.BeginTransaction(IsolationLevel.Serializable);
+
+				int periodId = model.Id;
+				bool periodPromenjen = false;
+
+				if (periodId > 0)
+				{
+					SqlCommand cmdStari = new SqlCommand("SELECT DatumOd, DatumDo FROM LoyaltyPeriodi WITH (UPDLOCK) WHERE ID = @ID AND Prodavnica = @Prodavnica", connection, tran);
+					cmdStari.Parameters.Add("@ID", SqlDbType.Int).Value = periodId;
+					cmdStari.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					DateTime? staroOd = null, staroDo = null;
+					using (SqlDataReader r = cmdStari.ExecuteReader())
+					{
+						if (r.Read())
+						{
+							staroOd = Convert.ToDateTime(r["DatumOd"]).Date;
+							staroDo = Convert.ToDateTime(r["DatumDo"]).Date;
+						}
+					}
+					if (staroOd == null)
+					{
+						tran.Rollback();
+						resp.Message = "Period ne postoji.";
+						return resp;
+					}
+					if (staroDo < danas)
+					{
+						tran.Rollback();
+						resp.Message = "Period je završen i ne može da se menja.";
+						return resp;
+					}
+					if (staroOd <= danas)
+					{
+						// tekuci period: samo kraj perioda, ne pre danas
+						if (od != staroOd)
+						{
+							tran.Rollback();
+							resp.Message = "Tekućem periodu ne može da se menja datum početka.";
+							return resp;
+						}
+						if (@do < danas)
+						{
+							tran.Rollback();
+							resp.Message = "Kraj tekućeg perioda ne može biti pre današnjeg dana.";
+							return resp;
+						}
+					}
+					else if (od < danas)
+					{
+						tran.Rollback();
+						resp.Message = "Početak budućeg perioda ne može biti u prošlosti.";
+						return resp;
+					}
+					periodPromenjen = od != staroOd || @do != staroDo;
+				}
+				else if (od < danas)
+				{
+					tran.Rollback();
+					resp.Message = "Novi period ne može da počne u prošlosti.";
+					return resp;
+				}
+
+				// preklapanje sa drugim periodima
+				SqlCommand cmdPreklop = new SqlCommand(@"SELECT TOP 1 DatumOd, DatumDo FROM LoyaltyPeriodi
+					WHERE Prodavnica = @Prodavnica AND ID <> @ID AND DatumOd <= @Do AND DatumDo >= @Od
+					ORDER BY DatumOd", connection, tran);
+				cmdPreklop.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmdPreklop.Parameters.Add("@ID", SqlDbType.Int).Value = periodId;
+				cmdPreklop.Parameters.Add("@Od", SqlDbType.Date).Value = od;
+				cmdPreklop.Parameters.Add("@Do", SqlDbType.Date).Value = @do;
+				using (SqlDataReader r = cmdPreklop.ExecuteReader())
+				{
+					if (r.Read())
+					{
+						string drugi = Convert.ToDateTime(r["DatumOd"]).ToString("dd.MM.yyyy") + " - " + Convert.ToDateTime(r["DatumDo"]).ToString("dd.MM.yyyy");
+						r.Close();
+						tran.Rollback();
+						resp.Message = "Period se preklapa sa periodom " + drugi + ".";
+						return resp;
+					}
+				}
+
+				DateTime sada = Convert.ToDateTime(new SqlCommand("SELECT GETDATE()", connection, tran).ExecuteScalar());
+
+				if (periodId == 0)
+				{
+					SqlCommand cmdNovi = new SqlCommand(@"INSERT INTO LoyaltyPeriodi (Prodavnica, DatumOd, DatumDo, Korisnik, VremeUnosa)
+						OUTPUT inserted.ID VALUES (@Prodavnica, @Od, @Do, @Korisnik, @Sada)", connection, tran);
+					cmdNovi.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					cmdNovi.Parameters.Add("@Od", SqlDbType.Date).Value = od;
+					cmdNovi.Parameters.Add("@Do", SqlDbType.Date).Value = @do;
+					cmdNovi.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+					cmdNovi.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+					periodId = Convert.ToInt32(cmdNovi.ExecuteScalar());
+				}
+				else if (periodPromenjen)
+				{
+					SqlCommand cmdIzmena = new SqlCommand(@"UPDATE LoyaltyPeriodi SET DatumOd = @Od, DatumDo = @Do, VremeIzmene = @Sada, Korisnik = @Korisnik, Bekap = 0
+						WHERE ID = @ID", connection, tran);
+					cmdIzmena.Parameters.Add("@ID", SqlDbType.Int).Value = periodId;
+					cmdIzmena.Parameters.Add("@Od", SqlDbType.Date).Value = od;
+					cmdIzmena.Parameters.Add("@Do", SqlDbType.Date).Value = @do;
+					cmdIzmena.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+					cmdIzmena.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+					cmdIzmena.ExecuteNonQuery();
+				}
+
+				// vazeci nivoi perioda - nova verzija samo ako je nesto promenjeno
+				var vazeci = new List<LoyaltyNivo>();
+				SqlCommand cmdNivoi = new SqlCommand(@"SELECT * FROM LoyaltyNivoi
+					WHERE PeriodID = @PeriodID AND Aktivan = 1
+					  AND VaziOd = (SELECT MAX(VaziOd) FROM LoyaltyNivoi WHERE PeriodID = @PeriodID)
+					ORDER BY Redosled", connection, tran);
+				cmdNivoi.Parameters.Add("@PeriodID", SqlDbType.Int).Value = periodId;
+				using (SqlDataReader r = cmdNivoi.ExecuteReader())
+				{
+					while (r.Read()) vazeci.Add(CitajLoyaltyNivo(r));
+				}
+				bool nivoiIsti = vazeci.Count == nivoi.Count && vazeci.Zip(nivoi, (a, b) =>
+					a.Redosled == b.Redosled && a.Naziv == b.Naziv!.Trim() && a.PragTokena == b.PragTokena && a.Popust == b.Popust).All(x => x);
+
+				if (!nivoiIsti)
+				{
+					foreach (var n in nivoi)
+					{
+						SqlCommand cmd = new SqlCommand(@"INSERT INTO LoyaltyNivoi
+							(Prodavnica, PeriodID, Redosled, Naziv, PragTokena, Popust, VaziOd, Aktivan, Korisnik, VremeUnosa, Bekap)
+							VALUES (@Prodavnica, @PeriodID, @Redosled, @Naziv, @PragTokena, @Popust, @Sada, 1, @Korisnik, @Sada, 0)", connection, tran);
+						cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+						cmd.Parameters.Add("@PeriodID", SqlDbType.Int).Value = periodId;
+						cmd.Parameters.Add("@Redosled", SqlDbType.TinyInt).Value = n.Redosled;
+						cmd.Parameters.Add("@Naziv", SqlDbType.NVarChar, 20).Value = n.Naziv!.Trim();
+						cmd.Parameters.Add("@PragTokena", SqlDbType.Int).Value = n.PragTokena;
+						cmd.Parameters.Add(new SqlParameter("@Popust", SqlDbType.Decimal) { Precision = 5, Scale = 2, Value = n.Popust });
+						cmd.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+						cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+						cmd.ExecuteNonQuery();
+					}
+				}
+
+				tran.Commit();
+				resp.Status = "OK";
+				resp.Message = (model.Id == 0 || periodPromenjen || !nivoiIsti) ? "Period i nivoi su snimljeni." : "Nema izmena.";
+			}
+			catch (Exception ex)
+			{
+				try { tran?.Rollback(); } catch { }
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyPeriodi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Brisanje perioda - samo buduci period (jos nije poceo), zajedno sa njegovim nivoima
+		public Response ObrisiLoyaltyPeriod(int prodavnica, int periodId)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+					DECLARE @Rezultat int = 0;   -- 0 = ne postoji, 1 = obrisan, 2 = tekuci, 3 = zavrsen
+					DECLARE @Od date, @Do date;
+					SELECT @Od = DatumOd, @Do = DatumDo FROM LoyaltyPeriodi WITH (UPDLOCK) WHERE ID = @ID AND Prodavnica = @Prodavnica;
+					IF @Od IS NOT NULL AND @Od <= CAST(GETDATE() AS date) SET @Rezultat = CASE WHEN @Do < CAST(GETDATE() AS date) THEN 3 ELSE 2 END;
+					IF @Od IS NOT NULL AND @Od > CAST(GETDATE() AS date)
+					BEGIN
+						DELETE FROM LoyaltyNivoi WHERE PeriodID = @ID;
+						DELETE FROM LoyaltyPeriodi WHERE ID = @ID;
+						SET @Rezultat = 1;
+					END
+					COMMIT;
+					SELECT @Rezultat;", connection);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = periodId;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				int rezultat = Convert.ToInt32(cmd.ExecuteScalar());
+				if (rezultat == 1)
+				{
+					resp.Status = "OK";
+					resp.Message = "Period je obrisan.";
+				}
+				else if (rezultat == 2)
+					resp.Message = "Period je već počeo i ne može da se obriše. Tekućem periodu možete da promenite datum kraja.";
+				else if (rezultat == 3)
+					resp.Message = "Period je završen i ne može da se obriše.";
+				else
+					resp.Message = "Period ne postoji.";
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyPeriodi: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// ---------- Lojalnost: kupci (tabele LoyaltyKupci, LoyaltyKupciIstorija) ----------
+
+		// Telefon se cuva samo kao cifre (sa + na pocetku ako je unet), da bi provera duplikata radila
+		// bez obzira na razmake, crtice i kose crte. null = nije unet; "" = neispravan.
+		private static string? NormalizujTelefon(string? telefon)
+		{
+			if (string.IsNullOrWhiteSpace(telefon)) return null;
+			string t = telefon.Trim();
+			string cifre = new string(t.Where(char.IsDigit).ToArray());
+			if (cifre.Length < 6 || cifre.Length > 15) return "";
+			return (t.StartsWith("+") ? "+" : "") + cifre;
+		}
+
+		// E-mail malim slovima. null = nije unet; "" = neispravan.
+		private static string? NormalizujEmail(string? email)
+		{
+			if (string.IsNullOrWhiteSpace(email)) return null;
+			string e = email.Trim().ToLowerInvariant();
+			return Regex.IsMatch(e, @"^[^@\s]+@[^@\s]+\.[^@\s]+$") ? e : "";
+		}
+
+		private static string LoyaltyKodZa(int prodavnica, int id) => "FXK" + prodavnica.ToString("D3") + id.ToString("D7");
+
+		private static LoyaltyKupac CitajLoyaltyKupca(SqlDataReader reader)
+		{
+			string? Tekst(string kolona) => reader[kolona] == DBNull.Value ? null : reader[kolona].ToString();
+			DateTime? Dat(string kolona) => reader[kolona] == DBNull.Value ? null : Convert.ToDateTime(reader[kolona]);
+			return new LoyaltyKupac
+			{
+				Id = Convert.ToInt32(reader["ID"]),
+				Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+				LoyaltyKod = Tekst("LoyaltyKod"),
+				Ime = Tekst("Ime"),
+				Prezime = Tekst("Prezime"),
+				Telefon = Tekst("Telefon"),
+				Email = Tekst("Email"),
+				DatumRegistracije = Dat("DatumRegistracije"),
+				SaglasnostDatum = Dat("SaglasnostDatum"),
+				SaglasnostVerzija = Tekst("SaglasnostVerzija"),
+				Aktivan = Convert.ToBoolean(reader["Aktivan"]),
+				Anonimizovan = Convert.ToBoolean(reader["Anonimizovan"]),
+				Korisnik = Tekst("Korisnik"),
+				VremeIzmene = Dat("VremeIzmene")
+			};
+		}
+
+		// Kupci prodavnice; trazi = deo koda, imena, prezimena, telefona ili e-maila (prazno = svi)
+		public List<LoyaltyKupac> DajLoyaltyKupce(int prodavnica, string? trazi = null, int koliko = 1000)
+		{
+			List<LoyaltyKupac> resp = new List<LoyaltyKupac>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT TOP (@Koliko) * FROM LoyaltyKupci
+					WHERE Prodavnica = @Prodavnica
+					  AND (@Trazi IS NULL
+					       OR LoyaltyKod LIKE @Uzorak OR Ime LIKE @Uzorak OR Prezime LIKE @Uzorak
+					       OR (Ime + ' ' + Prezime) LIKE @Uzorak OR (Prezime + ' ' + Ime) LIKE @Uzorak
+					       OR Email LIKE @Uzorak
+					       OR (@Cifre IS NOT NULL AND Telefon LIKE @UzorakCifre))
+					ORDER BY Prezime, Ime, ID", connection);
+				string? t = string.IsNullOrWhiteSpace(trazi) ? null : trazi.Trim();
+				string Escape(string s) => s.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
+				string cifre = t == null ? "" : new string(t.Where(char.IsDigit).ToArray());
+				cmd.Parameters.Add("@Koliko", SqlDbType.Int).Value = koliko;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Trazi", SqlDbType.NVarChar, 100).Value = (object?)t ?? DBNull.Value;
+				cmd.Parameters.Add("@Uzorak", SqlDbType.NVarChar, 110).Value = t == null ? DBNull.Value : "%" + Escape(t) + "%";
+				cmd.Parameters.Add("@Cifre", SqlDbType.NVarChar, 30).Value = cifre.Length >= 3 ? cifre : DBNull.Value;
+				cmd.Parameters.Add("@UzorakCifre", SqlDbType.NVarChar, 40).Value = "%" + cifre + "%";
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read()) resp.Add(CitajLoyaltyKupca(reader));
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyKupci: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Novi kupac (Id = 0) ili izmena podataka postojeceg. Status (aktivan) se menja posebnom metodom.
+		// Istorija se upisuje u istoj transakciji, samo ako se nesto promenilo.
+		public LoyaltyKupacResponse SnimiLoyaltyKupca(LoyaltyKupac model)
+		{
+			LoyaltyKupacResponse resp = new LoyaltyKupacResponse { Status = "Error", Message = "" };
+			if (model == null)
+			{
+				resp.Message = "Nisu poslati podaci o kupcu.";
+				return resp;
+			}
+
+			string ime = (model.Ime ?? "").Trim();
+			string prezime = (model.Prezime ?? "").Trim();
+			string? telefon = NormalizujTelefon(model.Telefon);
+			string? email = NormalizujEmail(model.Email);
+
+			if (model.Prodavnica <= 0 || model.Prodavnica > 999)
+			{
+				resp.Message = "Neispravna šifra prodavnice.";
+				return resp;
+			}
+			if (ime == "" || prezime == "")
+			{
+				resp.Message = "Ime i prezime su obavezni.";
+				return resp;
+			}
+			if (ime.Length > 50 || prezime.Length > 50)
+			{
+				resp.Message = "Ime i prezime mogu imati najviše 50 znakova.";
+				return resp;
+			}
+			if (telefon == "")
+			{
+				resp.Message = "Telefon nije ispravan (treba da ima od 6 do 15 cifara).";
+				return resp;
+			}
+			if (email == "")
+			{
+				resp.Message = "E-mail nije ispravan.";
+				return resp;
+			}
+			if (email != null && email.Length > 100)
+			{
+				resp.Message = "E-mail može imati najviše 100 znakova.";
+				return resp;
+			}
+			if (telefon == null && email == null)
+			{
+				resp.Message = "Unesite telefon ili e-mail kupca.";
+				return resp;
+			}
+			if (model.Id == 0 && string.IsNullOrWhiteSpace(model.SaglasnostVerzija))
+			{
+				resp.Message = "Kupac mora dati saglasnost za obradu podataka o ličnosti.";
+				return resp;
+			}
+
+			SqlTransaction? tran = null;
+			try
+			{
+				connection.Open();
+				tran = connection.BeginTransaction(IsolationLevel.Serializable);
+
+				// telefon i e-mail ne smeju da postoje kod drugog kupca iste prodavnice
+				SqlCommand cmdDup = new SqlCommand(@"SELECT TOP 1 LoyaltyKod, Ime, Prezime,
+						CASE WHEN @Telefon IS NOT NULL AND Telefon = @Telefon THEN 1 ELSE 0 END AS IstiTelefon
+					FROM LoyaltyKupci
+					WHERE Prodavnica = @Prodavnica AND ID <> @ID
+					  AND ((@Telefon IS NOT NULL AND Telefon = @Telefon) OR (@Email IS NOT NULL AND Email = @Email))", connection, tran);
+				cmdDup.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmdDup.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+				cmdDup.Parameters.Add("@Telefon", SqlDbType.NVarChar, 30).Value = (object?)telefon ?? DBNull.Value;
+				cmdDup.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = (object?)email ?? DBNull.Value;
+				using (SqlDataReader r = cmdDup.ExecuteReader())
+				{
+					if (r.Read())
+					{
+						string koji = Convert.ToInt32(r["IstiTelefon"]) == 1 ? "telefonom" : "e-mailom";
+						string ko = $"{r["Ime"]} {r["Prezime"]} ({r["LoyaltyKod"]})";
+						r.Close();
+						tran.Rollback();
+						resp.Message = $"Kupac sa ovim {koji} već postoji: {ko}.";
+						return resp;
+					}
+				}
+
+				DateTime sada = Convert.ToDateTime(new SqlCommand("SELECT GETDATE()", connection, tran).ExecuteScalar());
+
+				if (model.Id == 0)
+				{
+					// verzija saglasnosti mora da postoji i da vazi (Lojalnost -> Promo -> Saglasnost)
+					SqlCommand cmdSag = new SqlCommand("SELECT COUNT(*) FROM LoyaltySaglasnosti WHERE Prodavnica = @Prodavnica AND Verzija = @Verzija AND VaziOd <= GETDATE()", connection, tran);
+					cmdSag.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					cmdSag.Parameters.Add("@Verzija", SqlDbType.NVarChar, 20).Value = model.SaglasnostVerzija!.Trim();
+					if (Convert.ToInt32(cmdSag.ExecuteScalar()) == 0)
+					{
+						tran.Rollback();
+						resp.Message = "Verzija saglasnosti " + model.SaglasnostVerzija.Trim() + " ne postoji ili još ne važi (Lojalnost -> Aplikacija -> Saglasnost).";
+						return resp;
+					}
+
+					// privremeni kod, pa pravi kod iz dodeljenog ID-a
+					SqlCommand cmdNovi = new SqlCommand(@"INSERT INTO LoyaltyKupci
+						(Prodavnica, LoyaltyKod, Ime, Prezime, Telefon, Email, DatumRegistracije, SaglasnostDatum, SaglasnostVerzija, Aktivan, Anonimizovan, Korisnik, Bekap)
+						OUTPUT inserted.ID
+						VALUES (@Prodavnica, @TmpKod, @Ime, @Prezime, @Telefon, @Email, @Sada, @Sada, @SaglasnostVerzija, 1, 0, @Korisnik, 0)", connection, tran);
+					cmdNovi.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					cmdNovi.Parameters.Add("@TmpKod", SqlDbType.NVarChar, 20).Value = "TMP" + Guid.NewGuid().ToString("N").Substring(0, 17);
+					cmdNovi.Parameters.Add("@Ime", SqlDbType.NVarChar, 50).Value = ime;
+					cmdNovi.Parameters.Add("@Prezime", SqlDbType.NVarChar, 50).Value = prezime;
+					cmdNovi.Parameters.Add("@Telefon", SqlDbType.NVarChar, 30).Value = (object?)telefon ?? DBNull.Value;
+					cmdNovi.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = (object?)email ?? DBNull.Value;
+					cmdNovi.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+					cmdNovi.Parameters.Add("@SaglasnostVerzija", SqlDbType.NVarChar, 20).Value = model.SaglasnostVerzija!.Trim();
+					cmdNovi.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+					int id = Convert.ToInt32(cmdNovi.ExecuteScalar());
+					string kod = LoyaltyKodZa(model.Prodavnica, id);
+
+					SqlCommand cmdKod = new SqlCommand(@"UPDATE LoyaltyKupci SET LoyaltyKod = @Kod, VremeIzmene = @Sada WHERE ID = @ID;
+						INSERT INTO LoyaltyKupciIstorija (KupacID, Prodavnica, VremeIzmene, VrstaIzmene, Opis, Korisnik)
+						VALUES (@ID, @Prodavnica, @Sada, 'KREIRANJE', @Opis, @Korisnik);", connection, tran);
+					cmdKod.Parameters.Add("@Kod", SqlDbType.NVarChar, 20).Value = kod;
+					cmdKod.Parameters.Add("@ID", SqlDbType.Int).Value = id;
+					cmdKod.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					cmdKod.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+					cmdKod.Parameters.Add("@Opis", SqlDbType.NVarChar, 1000).Value =
+						$"Novi kupac {kod}: {ime} {prezime}, telefon {telefon ?? "-"}, e-mail {email ?? "-"}, saglasnost {model.SaglasnostVerzija!.Trim()}";
+					cmdKod.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+					cmdKod.ExecuteNonQuery();
+
+					resp.KupacId = id;
+					resp.LoyaltyKod = kod;
+					resp.Message = "Kupac je snimljen.";
+				}
+				else
+				{
+					SqlCommand cmdStari = new SqlCommand("SELECT * FROM LoyaltyKupci WITH (UPDLOCK) WHERE ID = @ID AND Prodavnica = @Prodavnica", connection, tran);
+					cmdStari.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+					cmdStari.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					LoyaltyKupac? stari = null;
+					using (SqlDataReader r = cmdStari.ExecuteReader())
+					{
+						if (r.Read()) stari = CitajLoyaltyKupca(r);
+					}
+					if (stari == null)
+					{
+						tran.Rollback();
+						resp.Message = "Kupac ne postoji.";
+						return resp;
+					}
+					if (stari.Anonimizovan)
+					{
+						tran.Rollback();
+						resp.Message = "Podaci kupca su obrisani (anonimizovan) i ne mogu da se menjaju.";
+						return resp;
+					}
+
+					var izmene = new List<string>();
+					void Uporedi(string naziv, string? staro, string? novo)
+					{
+						if ((staro ?? "") != (novo ?? "")) izmene.Add($"{naziv}: {(string.IsNullOrEmpty(staro) ? "-" : staro)} → {(string.IsNullOrEmpty(novo) ? "-" : novo)}");
+					}
+					Uporedi("ime", stari.Ime, ime);
+					Uporedi("prezime", stari.Prezime, prezime);
+					Uporedi("telefon", stari.Telefon, telefon);
+					Uporedi("e-mail", stari.Email, email);
+
+					resp.KupacId = stari.Id;
+					resp.LoyaltyKod = stari.LoyaltyKod;
+
+					if (izmene.Count == 0)
+					{
+						tran.Rollback();
+						resp.Status = "OK";
+						resp.Message = "Nema izmena.";
+						return resp;
+					}
+
+					SqlCommand cmdIzmena = new SqlCommand(@"UPDATE LoyaltyKupci
+						SET Ime = @Ime, Prezime = @Prezime, Telefon = @Telefon, Email = @Email, Korisnik = @Korisnik, VremeIzmene = @Sada, Bekap = 0
+						WHERE ID = @ID;
+						INSERT INTO LoyaltyKupciIstorija (KupacID, Prodavnica, VremeIzmene, VrstaIzmene, Opis, Korisnik)
+						VALUES (@ID, @Prodavnica, @Sada, 'IZMENA', @Opis, @Korisnik);", connection, tran);
+					cmdIzmena.Parameters.Add("@ID", SqlDbType.Int).Value = stari.Id;
+					cmdIzmena.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					cmdIzmena.Parameters.Add("@Ime", SqlDbType.NVarChar, 50).Value = ime;
+					cmdIzmena.Parameters.Add("@Prezime", SqlDbType.NVarChar, 50).Value = prezime;
+					cmdIzmena.Parameters.Add("@Telefon", SqlDbType.NVarChar, 30).Value = (object?)telefon ?? DBNull.Value;
+					cmdIzmena.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = (object?)email ?? DBNull.Value;
+					cmdIzmena.Parameters.Add("@Sada", SqlDbType.DateTime).Value = sada;
+					cmdIzmena.Parameters.Add("@Opis", SqlDbType.NVarChar, 1000).Value = string.Join(", ", izmene);
+					cmdIzmena.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+					cmdIzmena.ExecuteNonQuery();
+					resp.Message = "Podaci kupca su snimljeni.";
+				}
+
+				tran.Commit();
+				resp.Status = "OK";
+			}
+			catch (Exception ex)
+			{
+				try { tran?.Rollback(); } catch { }
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyKupci: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Aktivacija / deaktivacija kupca (deaktiviran kupac ne dobija popust, racuni ostaju vezani)
+		public Response SetujStatusLoyaltyKupca(int prodavnica, int kupacId, bool status, string? korisnik = null)
+		{
+			Response resp = new Response { Status = "OK", Message = status ? "Kupac je aktiviran." : "Kupac je deaktiviran." };
+			try
+			{
+				connection.Open();
+				// 0 = ne postoji, 1 = promenjen, 2 = vec je bio takav
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+					DECLARE @Rezultat int = 0, @sAktivan bit;
+					SELECT @sAktivan = Aktivan FROM LoyaltyKupci WITH (UPDLOCK) WHERE ID = @ID AND Prodavnica = @Prodavnica;
+					IF @sAktivan IS NOT NULL SET @Rezultat = CASE WHEN @sAktivan = @Aktivan THEN 2 ELSE 1 END;
+					IF @Rezultat = 1
+					BEGIN
+						UPDATE LoyaltyKupci SET Aktivan = @Aktivan, Korisnik = @Korisnik, VremeIzmene = GETDATE(), Bekap = 0 WHERE ID = @ID;
+						INSERT INTO LoyaltyKupciIstorija (KupacID, Prodavnica, VremeIzmene, VrstaIzmene, Opis, Korisnik)
+						VALUES (@ID, @Prodavnica, GETDATE(), CASE WHEN @Aktivan = 1 THEN 'AKTIVIRAN' ELSE 'DEAKTIVIRAN' END,
+						        CASE WHEN @Aktivan = 1 THEN N'Kupac aktiviran' ELSE N'Kupac deaktiviran' END, @Korisnik);
+					END
+					COMMIT;
+					SELECT @Rezultat;", connection);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = kupacId;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = status;
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)korisnik ?? DBNull.Value;
+				int rezultat = Convert.ToInt32(cmd.ExecuteScalar());
+				if (rezultat == 0)
+				{
+					resp.Status = "Error";
+					resp.Message = "Kupac ne postoji.";
+				}
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyKupci: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Istorija izmena kupca, najnovija prva
+		public List<LoyaltyKupacIstorija> DajIstorijuLoyaltyKupca(int prodavnica, int kupacId)
+		{
+			List<LoyaltyKupacIstorija> resp = new List<LoyaltyKupacIstorija>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT * FROM LoyaltyKupciIstorija
+					WHERE Prodavnica = @Prodavnica AND KupacID = @KupacID
+					ORDER BY VremeIzmene DESC, ID DESC", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = kupacId;
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+					{
+						resp.Add(new LoyaltyKupacIstorija
+						{
+							Id = Convert.ToInt32(reader["ID"]),
+							KupacId = Convert.ToInt32(reader["KupacID"]),
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							VremeIzmene = Convert.ToDateTime(reader["VremeIzmene"]),
+							VrstaIzmene = reader["VrstaIzmene"].ToString(),
+							Opis = reader["Opis"] == DBNull.Value ? "" : reader["Opis"].ToString(),
+							Korisnik = reader["Korisnik"] == DBNull.Value ? "" : reader["Korisnik"].ToString()
+						});
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyKupciIstorija: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// ---------- Lojalnost: tokeni i nivo kupca (tabela LoyaltyRacuni, pogled vLoyaltyTokeni) ----------
+		// Pravila (potvrdila korisnica 13.11.2026, izmena 14.11.2026):
+		// - tokeni po periodu = zbir tokena racuna Promet Prodaja minus Promet Refundacija (i nefiskalizovani);
+		//   tokene racuna upisuje kasa u LoyaltyRacuni.Tokeni
+		// - tokeni vaze samo u tekucem periodu: nivo i popust zavise samo od tokena tekuceg perioda
+		//   (nivo vazi odmah po prelasku praga, do kraja tekuceg perioda)
+		// - deaktiviran kupac nema popust
+
+		// Zbir tokena po kupcu i periodu (kupacId = 0 -> svi kupci prodavnice)
+		private Dictionary<(int Kupac, int Period), int> DajTokenePoPeriodima(int prodavnica, int kupacId = 0)
+		{
+			var resp = new Dictionary<(int, int), int>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT t.KupacID, p.ID AS PeriodID, SUM(t.Tokeni) AS Tokeni
+					FROM vLoyaltyTokeni t
+					INNER JOIN LoyaltyPeriodi p ON p.Prodavnica = t.Prodavnica AND t.DatumObracuna BETWEEN p.DatumOd AND p.DatumDo
+					WHERE t.Prodavnica = @Prodavnica AND (@KupacID = 0 OR t.KupacID = @KupacID)
+					GROUP BY t.KupacID, p.ID", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = kupacId;
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+						resp[(Convert.ToInt32(reader["KupacID"]), Convert.ToInt32(reader["PeriodID"]))] = Convert.ToInt32(reader["Tokeni"]);
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error vLoyaltyTokeni: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Popunjava tokene, nivo i popust kupca na danas
+		private static void IzracunajStanjeKupca(LoyaltyKupac k, List<LoyaltyPeriod> periodi, Dictionary<(int Kupac, int Period), int> tokeni)
+		{
+			DateTime danas = DateTime.Today;
+			LoyaltyPeriod? tekuci = periodi.FirstOrDefault(p => p.DatumOd.Date <= danas && danas <= p.DatumDo.Date);
+			DateTime granica = tekuci != null ? tekuci.DatumOd.Date : danas;
+			LoyaltyPeriod? prosli = periodi.Where(p => p.DatumDo.Date < granica).OrderBy(p => p.DatumDo).LastOrDefault();
+
+			int Tok(LoyaltyPeriod? p) => p != null && tokeni.TryGetValue((k.Id, p.Id), out int t) ? t : 0;
+			LoyaltyNivo? Dostignut(LoyaltyPeriod? p, int t) =>
+				p?.Nivoi.Where(n => n.PragTokena <= t).OrderByDescending(n => n.Redosled).FirstOrDefault();
+
+			k.TokeniTekuci = Tok(tekuci);
+			k.TokeniProsli = Tok(prosli);
+			k.TekuciPeriodOd = tekuci?.DatumOd; k.TekuciPeriodDo = tekuci?.DatumDo;
+			k.ProsliPeriodOd = prosli?.DatumOd; k.ProsliPeriodDo = prosli?.DatumDo;
+
+			// nivo zavisi samo od tokena tekuceg perioda (tokeni se na kraju perioda vracaju na nulu);
+			// isto pravilo racuna i kasa iz svoje lokalne baze
+			LoyaltyNivo? nivo = Dostignut(tekuci, k.TokeniTekuci);
+			k.NivoIzPerioda = nivo != null ? "TEKUCI" : null;
+
+			if (nivo != null)
+			{
+				k.Nivo = nivo.Naziv;
+				k.Popust = k.Aktivan ? nivo.Popust : 0;
+				k.NivoVaziDo = tekuci?.DatumDo;
+			}
+
+			// sledeci nivo po tekucim pravilima: koliko tokena u tekucem periodu fali
+			if (tekuci != null)
+			{
+				int trenutniRedosled = nivo?.Redosled ?? 0;
+				LoyaltyNivo? sledeciNivo = tekuci.Nivoi.Where(n => n.Redosled > trenutniRedosled).OrderBy(n => n.Redosled).FirstOrDefault();
+				if (sledeciNivo != null)
+				{
+					k.SledeciNivo = sledeciNivo.Naziv;
+					k.DoSledecegNivoa = Math.Max(0, sledeciNivo.PragTokena - k.TokeniTekuci);
+				}
+			}
+		}
+
+		// Kupci sa stanjem (tokeni, nivo, popust)
+		public List<LoyaltyKupac> DajLoyaltyKupceSaStanjem(int prodavnica, string? trazi = null)
+		{
+			List<LoyaltyKupac> kupci = DajLoyaltyKupce(prodavnica, trazi);
+			if (kupci.Count == 0) return kupci;
+			List<LoyaltyPeriod> periodi = DajLoyaltyPeriode(prodavnica);
+			var tokeni = DajTokenePoPeriodima(prodavnica);
+			foreach (var k in kupci) IzracunajStanjeKupca(k, periodi, tokeni);
+			return kupci;
+		}
+
+		// Kupac po loyalty kodu (sadrzaj QR koda), sa stanjem - za kasu. null = ne postoji.
+		public LoyaltyKupac? DajLoyaltyKupcaPoKodu(int prodavnica, string kod)
+		{
+			LoyaltyKupac? kupac = null;
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand("SELECT * FROM LoyaltyKupci WHERE Prodavnica = @Prodavnica AND LoyaltyKod = @Kod", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Kod", SqlDbType.NVarChar, 20).Value = (kod ?? "").Trim().ToUpperInvariant();
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					if (reader.Read()) kupac = CitajLoyaltyKupca(reader);
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyKupci: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			if (kupac == null) return null;
+
+			List<LoyaltyPeriod> periodi = DajLoyaltyPeriode(prodavnica);
+			IzracunajStanjeKupca(kupac, periodi, DajTokenePoPeriodima(prodavnica, kupac.Id));
+			return kupac;
+		}
+
+		// Racuni kupca (prodaje i refundacije) sa tokenima, najnoviji prvi
+		public List<LoyaltyKupovina> DajKupovineLoyaltyKupca(int prodavnica, int kupacId)
+		{
+			List<LoyaltyKupovina> resp = new List<LoyaltyKupovina>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SELECT t.*, p.DatumOd AS PeriodOd, p.DatumDo AS PeriodDo
+					FROM vLoyaltyTokeni t
+					LEFT JOIN LoyaltyPeriodi p ON p.Prodavnica = t.Prodavnica AND t.DatumObracuna BETWEEN p.DatumOd AND p.DatumDo
+					WHERE t.Prodavnica = @Prodavnica AND t.KupacID = @KupacID
+					ORDER BY t.Datum DESC, t.Kasa, t.Broj DESC", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = kupacId;
+				int? Int(object o) => o == DBNull.Value ? null : Convert.ToInt32(o);
+				DateTime? Dat(object o) => o == DBNull.Value ? null : Convert.ToDateTime(o);
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+					{
+						resp.Add(new LoyaltyKupovina
+						{
+							KupacId = Convert.ToInt32(reader["KupacID"]),
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							Kasa = Convert.ToInt32(reader["Kasa"]),
+							Broj = Convert.ToInt32(reader["Broj"]),
+							Datum = Convert.ToDateTime(reader["Datum"]),
+							DatumObracuna = Convert.ToDateTime(reader["DatumObracuna"]),
+							Transakcija = Convert.ToInt32(reader["Transakcija"]),
+							Fiskalizovano = reader["Fiskalizovano"] != DBNull.Value && Convert.ToBoolean(reader["Fiskalizovano"]),
+							Iznos = Convert.ToDecimal(reader["Iznos"]),
+							Tokeni = Convert.ToInt32(reader["Tokeni"]),
+							LoyaltyNivo = reader["LoyaltyNivo"] == DBNull.Value ? null : reader["LoyaltyNivo"].ToString(),
+							LoyaltyPopust = reader["LoyaltyPopust"] == DBNull.Value ? null : Convert.ToDecimal(reader["LoyaltyPopust"]),
+							OriginalKasa = Int(reader["OriginalKasa"]),
+							OriginalBroj = Int(reader["OriginalBroj"]),
+							PeriodOd = Dat(reader["PeriodOd"]),
+							PeriodDo = Dat(reader["PeriodDo"])
+						});
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error vLoyaltyTokeni: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Upis / izmena / brisanje veze kupca i racuna (LoyaltyRacuni) - poziva kasa (skeniranje kupca,
+		// promena iznosa racuna, refundacija, uklanjanje kupca). Iznos i tokene racuna racuna kasa.
+		// Kupac se uvek pronalazi po kodu. Nepoznat kod vraca Status "Error" (HTTP 200), da kasa ne bi ponavljala slanje.
+		// Kao kod ArtikliPopust: pri izmeni se brisu potvrde tog racuna (druge kase ga preuzimaju ponovo);
+		// kasa koja je poslala red ga vec ima, pa se za nju potvrda upisuje odmah.
+		// Brisanje: red se brise, a potvrde drugih kasa ostaju - po njima kase saznaju da treba da ga obrisu.
+		public Response SnimiLoyaltyRacun(LoyaltyRacun model)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (model == null || model.Broj <= 0)
+			{
+				resp.Message = "Nisu poslati podaci o računu.";
+				return resp;
+			}
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					DECLARE @KupacID int = (SELECT ID FROM LoyaltyKupci WHERE Prodavnica = @Prodavnica AND LoyaltyKod = @Kod);
+					IF @Brisanje = 1
+					BEGIN
+						BEGIN TRAN;
+						DELETE FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj;
+						DELETE FROM PreuzetiLoyaltyRacuni WHERE Prodavnica = @Prodavnica AND RacunKasa = @Kasa AND Broj = @Broj AND Kasa = @Kasa;
+						COMMIT;
+						SELECT -1;
+					END
+					ELSE IF @KupacID IS NULL
+						SELECT 0;
+					ELSE
+					BEGIN
+						BEGIN TRAN;
+						IF EXISTS (SELECT 1 FROM LoyaltyRacuni WITH (UPDLOCK, HOLDLOCK) WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj)
+							UPDATE LoyaltyRacuni SET KupacID = @KupacID, LoyaltyKod = @Kod, LoyaltyNivo = @Nivo, LoyaltyPopust = @Popust,
+								Datum = @Datum, Transakcija = @Transakcija, Iznos = @Iznos, Tokeni = @Tokeni, Kasir = @Kasir, Bekap = 0
+							WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj;
+						ELSE
+							INSERT INTO LoyaltyRacuni (Prodavnica, Kasa, Broj, KupacID, LoyaltyKod, LoyaltyNivo, LoyaltyPopust, Datum, Transakcija, Iznos, Tokeni, Kasir, Bekap)
+							VALUES (@Prodavnica, @Kasa, @Broj, @KupacID, @Kod, @Nivo, @Popust, @Datum, @Transakcija, @Iznos, @Tokeni, @Kasir, 0);
+						DELETE FROM PreuzetiLoyaltyRacuni WHERE Prodavnica = @Prodavnica AND RacunKasa = @Kasa AND Broj = @Broj;
+						INSERT INTO PreuzetiLoyaltyRacuni (Prodavnica, RacunKasa, Broj, Kasa, VremePreuzimanja)
+						VALUES (@Prodavnica, @Kasa, @Broj, @Kasa, GETDATE());
+						COMMIT;
+						SELECT @KupacID;
+					END", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = model.Kasa;
+				cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = model.Broj;
+				cmd.Parameters.Add("@Brisanje", SqlDbType.Bit).Value = model.Brisanje;
+				cmd.Parameters.Add("@Kod", SqlDbType.NVarChar, 20).Value = (model.LoyaltyKod ?? "").Trim().ToUpperInvariant();
+				cmd.Parameters.Add("@Nivo", SqlDbType.NVarChar, 20).Value = string.IsNullOrWhiteSpace(model.LoyaltyNivo) ? DBNull.Value : model.LoyaltyNivo.Trim();
+				cmd.Parameters.Add(new SqlParameter("@Popust", SqlDbType.Decimal) { Precision = 5, Scale = 2, Value = (object?)model.LoyaltyPopust ?? DBNull.Value });
+				cmd.Parameters.Add("@Datum", SqlDbType.Date).Value = (model.Datum ?? DateTime.Today).Date;
+				cmd.Parameters.Add("@Transakcija", SqlDbType.Int).Value = model.Transakcija == 2 ? 2 : 1;
+				cmd.Parameters.Add(new SqlParameter("@Iznos", SqlDbType.Decimal) { Precision = 18, Scale = 2, Value = model.Iznos });
+				cmd.Parameters.Add("@Tokeni", SqlDbType.Int).Value = model.Tokeni;
+				cmd.Parameters.Add("@Kasir", SqlDbType.Int).Value = (object?)model.Kasir ?? DBNull.Value;
+				int kupacId = Convert.ToInt32(cmd.ExecuteScalar());
+				if (kupacId == -1)
+				{
+					resp.Status = "OK";
+					resp.Message = "Kupac je uklonjen sa računa.";
+				}
+				else if (kupacId == 0)
+				{
+					resp.Message = "Nepoznat kod kupca: " + model.LoyaltyKod;
+					Console.WriteLine($"LoyaltyRacuni: {resp.Message} (kasa {model.Kasa}, račun {model.Broj})");
+				}
+				else
+				{
+					resp.Status = "OK";
+					resp.Message = "Kupac je upisan na račun.";
+				}
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyRacuni: {ex.Message}");
+				throw;   // greska baze -> HTTP 500, kasa ponavlja slanje
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// ---------- Lojalnost: preuzimanje na kase (kao ArtikliPopust) ----------
+		// Kasa cuva iste tabele i sama racuna stanje kupca, pa radi i kada server nije dostupan.
+		// Salje se samo ono sto kasa jos nema (ili je u medjuvremenu izmenjeno):
+		//   - periodi i nivoi: cele tabele, kada se Verzija razlikuje od potvrdjene za tu kasu
+		//   - kupci: redovi cija verzija (VremeIzmene) nije potvrdjena
+		//   - racuni: redovi tekuceg perioda (sa svih kasa) bez potvrde za tu kasu
+		//   - obrisani: racuni koje je kasa potvrdila, a vise ne postoje (kupac uklonjen sa racuna)
+
+		private const string VerzijaLoyaltyPeriodaSql = @"SELECT CONCAT(
+				(SELECT COUNT(*) FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica), '|',
+				(SELECT ISNULL(SUM(CAST(ID AS bigint)), 0) FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica), '|',
+				(SELECT CONVERT(varchar(23), MAX(COALESCE(VremeIzmene, VremeUnosa)), 121) FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica), '|',
+				(SELECT COUNT(*) FROM LoyaltyNivoi WHERE Prodavnica = @Prodavnica), '|',
+				(SELECT CONVERT(varchar(23), MAX(VremeUnosa), 121) FROM LoyaltyNivoi WHERE Prodavnica = @Prodavnica))";
+
+		public LoyaltyPodaciZaKasu DajLoyaltyPodatkeZaKasu(int prodavnica, int kasa)
+		{
+			ObezbediLoyaltyPeriode(prodavnica);
+
+			LoyaltyPodaciZaKasu resp = new LoyaltyPodaciZaKasu();
+			try
+			{
+				connection.Open();
+				SqlCommand cmdV = new SqlCommand(VerzijaLoyaltyPeriodaSql, connection);
+				cmdV.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				string verzija = Convert.ToString(cmdV.ExecuteScalar()) ?? "";
+
+				SqlCommand cmdP = new SqlCommand("SELECT Verzija FROM PreuzetiLoyaltyPeriodi WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa", connection);
+				cmdP.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmdP.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+				string? potvrdjena = cmdP.ExecuteScalar() as string;
+
+				if (potvrdjena != verzija)
+				{
+					resp.Verzija = verzija;
+					SqlCommand cmd = new SqlCommand(@"SELECT * FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica ORDER BY DatumOd;
+						SELECT * FROM LoyaltyNivoi WHERE Prodavnica = @Prodavnica ORDER BY PeriodID, VaziOd, Redosled;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					using (SqlDataReader reader = cmd.ExecuteReader())
+					{
+						while (reader.Read()) resp.Periodi.Add(CitajLoyaltyPeriod(reader));
+						reader.NextResult();
+						while (reader.Read()) resp.Nivoi.Add(CitajLoyaltyNivo(reader));
+					}
+				}
+
+				SqlCommand cmdK = new SqlCommand(@"SELECT k.* FROM LoyaltyKupci k
+					WHERE k.Prodavnica = @Prodavnica
+					  AND NOT EXISTS (SELECT 1 FROM PreuzetiLoyaltyKupci p
+						WHERE p.Prodavnica = k.Prodavnica AND p.KupacID = k.ID AND p.Kasa = @Kasa AND p.VremeIzmene = k.VremeIzmene)
+					ORDER BY k.ID", connection);
+				cmdK.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmdK.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+				using (SqlDataReader reader = cmdK.ExecuteReader())
+				{
+					while (reader.Read()) resp.Kupci.Add(CitajLoyaltyKupca(reader));
+				}
+
+				SqlCommand cmdR = new SqlCommand(@"DECLARE @Danas date = CAST(GETDATE() AS date);
+					DECLARE @Od date, @Do date;
+					SELECT TOP 1 @Od = DatumOd, @Do = DatumDo FROM LoyaltyPeriodi
+					WHERE Prodavnica = @Prodavnica AND @Danas BETWEEN DatumOd AND DatumDo;
+					SELECT lr.* FROM LoyaltyRacuni lr
+					WHERE lr.Prodavnica = @Prodavnica AND lr.Datum BETWEEN @Od AND @Do
+					  AND NOT EXISTS (SELECT 1 FROM PreuzetiLoyaltyRacuni p
+						WHERE p.Prodavnica = lr.Prodavnica AND p.RacunKasa = lr.Kasa AND p.Broj = lr.Broj AND p.Kasa = @Kasa)
+					ORDER BY lr.Kasa, lr.Broj;
+					SELECT p.Prodavnica, p.RacunKasa, p.Broj FROM PreuzetiLoyaltyRacuni p
+					WHERE p.Prodavnica = @Prodavnica AND p.Kasa = @Kasa
+					  AND NOT EXISTS (SELECT 1 FROM LoyaltyRacuni lr
+						WHERE lr.Prodavnica = p.Prodavnica AND lr.Kasa = p.RacunKasa AND lr.Broj = p.Broj);", connection);
+				cmdR.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmdR.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+				using (SqlDataReader reader = cmdR.ExecuteReader())
+				{
+					while (reader.Read()) resp.Racuni.Add(CitajLoyaltyRacun(reader));
+					reader.NextResult();
+					while (reader.Read())
+						resp.Obrisani.Add(new LoyaltyRacun
+						{
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							Kasa = Convert.ToInt32(reader["RacunKasa"]),
+							Broj = Convert.ToInt32(reader["Broj"])
+						});
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error DajLoyaltyPodatkeZaKasu: {ex.Message}");
+				throw;   // kasa ne sme da zakljuci da nema novih podataka
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		private static LoyaltyRacun CitajLoyaltyRacun(SqlDataReader reader)
+		{
+			return new LoyaltyRacun
+			{
+				Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+				Kasa = Convert.ToInt32(reader["Kasa"]),
+				Broj = Convert.ToInt32(reader["Broj"]),
+				KupacId = Convert.ToInt32(reader["KupacID"]),
+				LoyaltyKod = reader["LoyaltyKod"] == DBNull.Value ? null : reader["LoyaltyKod"].ToString(),
+				LoyaltyNivo = reader["LoyaltyNivo"] == DBNull.Value ? null : reader["LoyaltyNivo"].ToString(),
+				LoyaltyPopust = reader["LoyaltyPopust"] == DBNull.Value ? null : Convert.ToDecimal(reader["LoyaltyPopust"]),
+				Datum = reader["Datum"] == DBNull.Value ? null : Convert.ToDateTime(reader["Datum"]),
+				Transakcija = Convert.ToInt32(reader["Transakcija"]),
+				Iznos = Convert.ToDecimal(reader["Iznos"]),
+				Tokeni = Convert.ToInt32(reader["Tokeni"]),
+				Kasir = reader["Kasir"] == DBNull.Value ? null : Convert.ToInt32(reader["Kasir"])
+			};
+		}
+
+		// Kasa potvrdjuje sta je upisala u svoju bazu. Kao kod ArtikliPopust, potvrda se upisuje samo ako
+		// su vrednosti iste kao trenutne - ako je red u medjuvremenu izmenjen, kasa ga preuzima ponovo.
+		public Response PotvrdaLoyaltyPodatakaZaKasu(LoyaltyPodaciZaKasu model, int prodavnica, int kasa)
+		{
+			Response resp = new Response { Status = "OK", Message = "" };
+			if (model == null) return resp;
+			int potvrdjeno = 0;
+			try
+			{
+				connection.Open();
+
+				if (!string.IsNullOrEmpty(model.Verzija))
+				{
+					SqlCommand cmd = new SqlCommand($@"DECLARE @Trenutna nvarchar(100) = ({VerzijaLoyaltyPeriodaSql});
+						IF @Trenutna = @Verzija
+						BEGIN
+							UPDATE PreuzetiLoyaltyPeriodi SET Verzija = @Verzija, VremePreuzimanja = GETDATE() WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa;
+							IF @@ROWCOUNT = 0
+								INSERT INTO PreuzetiLoyaltyPeriodi (Prodavnica, Kasa, Verzija, VremePreuzimanja) VALUES (@Prodavnica, @Kasa, @Verzija, GETDATE());
+							SELECT 1;
+						END
+						ELSE SELECT 0;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@Verzija", SqlDbType.NVarChar, 100).Value = model.Verzija;
+					potvrdjeno += Convert.ToInt32(cmd.ExecuteScalar());
+				}
+
+				foreach (var k in model.Kupci ?? new List<LoyaltyKupac>())
+				{
+					if (k.VremeIzmene == null) continue;
+					SqlCommand cmd = new SqlCommand(@"IF EXISTS (SELECT 1 FROM LoyaltyKupci WHERE ID = @KupacID AND Prodavnica = @Prodavnica AND VremeIzmene = @VremeIzmene)
+						BEGIN
+							UPDATE PreuzetiLoyaltyKupci SET VremeIzmene = @VremeIzmene, VremePreuzimanja = GETDATE()
+							WHERE Prodavnica = @Prodavnica AND KupacID = @KupacID AND Kasa = @Kasa;
+							IF @@ROWCOUNT = 0
+								INSERT INTO PreuzetiLoyaltyKupci (Prodavnica, KupacID, Kasa, VremeIzmene, VremePreuzimanja)
+								VALUES (@Prodavnica, @KupacID, @Kasa, @VremeIzmene, GETDATE());
+							SELECT 1;
+						END
+						ELSE SELECT 0;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = k.Id;
+					cmd.Parameters.Add("@VremeIzmene", SqlDbType.DateTime).Value = k.VremeIzmene.Value;
+					potvrdjeno += Convert.ToInt32(cmd.ExecuteScalar());
+				}
+
+				foreach (var r in model.Racuni ?? new List<LoyaltyRacun>())
+				{
+					SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+						BEGIN TRAN;
+						INSERT INTO PreuzetiLoyaltyRacuni (Prodavnica, RacunKasa, Broj, Kasa, VremePreuzimanja)
+						SELECT lr.Prodavnica, lr.Kasa, lr.Broj, @Kasa, GETDATE()
+						FROM LoyaltyRacuni lr WITH (UPDLOCK, HOLDLOCK)
+						WHERE lr.Prodavnica = @Prodavnica AND lr.Kasa = @RacunKasa AND lr.Broj = @Broj
+						  AND lr.KupacID = @KupacID AND lr.Iznos = @Iznos AND lr.Tokeni = @Tokeni AND lr.Transakcija = @Transakcija
+						  AND ISNULL(lr.Datum, '19000101') = ISNULL(@Datum, '19000101')
+						  AND ISNULL(lr.LoyaltyNivo, '') = ISNULL(@Nivo, '') AND ISNULL(lr.LoyaltyPopust, -1) = ISNULL(@Popust, -1)
+						  AND NOT EXISTS (SELECT 1 FROM PreuzetiLoyaltyRacuni p
+							WHERE p.Prodavnica = lr.Prodavnica AND p.RacunKasa = lr.Kasa AND p.Broj = lr.Broj AND p.Kasa = @Kasa);
+						SELECT @@ROWCOUNT;
+						COMMIT;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@RacunKasa", SqlDbType.Int).Value = r.Kasa;
+					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = r.Broj;
+					cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = r.KupacId;
+					cmd.Parameters.Add(new SqlParameter("@Iznos", SqlDbType.Decimal) { Precision = 18, Scale = 2, Value = r.Iznos });
+					cmd.Parameters.Add("@Tokeni", SqlDbType.Int).Value = r.Tokeni;
+					cmd.Parameters.Add("@Transakcija", SqlDbType.Int).Value = r.Transakcija;
+					cmd.Parameters.Add("@Datum", SqlDbType.Date).Value = (object?)r.Datum?.Date ?? DBNull.Value;
+					cmd.Parameters.Add("@Nivo", SqlDbType.NVarChar, 20).Value = (object?)r.LoyaltyNivo ?? DBNull.Value;
+					cmd.Parameters.Add(new SqlParameter("@Popust", SqlDbType.Decimal) { Precision = 5, Scale = 2, Value = (object?)r.LoyaltyPopust ?? DBNull.Value });
+					potvrdjeno += Convert.ToInt32(cmd.ExecuteScalar());
+				}
+
+				// kasa je obrisala racune - njene potvrde za njih vise nisu potrebne (samo ako red i dalje ne postoji)
+				foreach (var r in model.Obrisani ?? new List<LoyaltyRacun>())
+				{
+					SqlCommand cmd = new SqlCommand(@"DELETE p FROM PreuzetiLoyaltyRacuni p
+						WHERE p.Prodavnica = @Prodavnica AND p.RacunKasa = @RacunKasa AND p.Broj = @Broj AND p.Kasa = @Kasa
+						  AND NOT EXISTS (SELECT 1 FROM LoyaltyRacuni lr WHERE lr.Prodavnica = p.Prodavnica AND lr.Kasa = p.RacunKasa AND lr.Broj = p.Broj);
+						SELECT @@ROWCOUNT;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@RacunKasa", SqlDbType.Int).Value = r.Kasa;
+					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = r.Broj;
+					potvrdjeno += Convert.ToInt32(cmd.ExecuteScalar());
+				}
+				resp.Message = "Potvrđeno: " + potvrdjeno;
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error PotvrdaLoyaltyPodatakaZaKasu: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// ---------- Lojalnost: Promo - reklame, uputstva, saglasnost (tabele LoyaltyPromo, LoyaltyUputstva, LoyaltySaglasnosti) ----------
+		// Sadrzaj za aplikaciju na telefonu. Za sada se cuva u bazi prodavnice (kasnije prenos na centralni server).
+
+		private const int MaxVelicinaSlike = 3 * 1024 * 1024;   // Prodavnica salje sliku smanjenu na 800 px (oko 100 KB)
+
+		private static LoyaltyPromo CitajLoyaltyPromo(SqlDataReader r, bool saSlikom)
+		{
+			return new LoyaltyPromo
+			{
+				Id = Convert.ToInt32(r["ID"]),
+				Prodavnica = Convert.ToInt32(r["Prodavnica"]),
+				Naslov = r["Naslov"].ToString(),
+				Opis = r["Opis"] == DBNull.Value ? "" : r["Opis"].ToString(),
+				Slika = saSlikom && r["Slika"] != DBNull.Value ? (byte[])r["Slika"] : null,
+				SlikaTip = r["SlikaTip"].ToString(),
+				Sirina = r["Sirina"] == DBNull.Value ? null : Convert.ToInt32(r["Sirina"]),
+				Visina = r["Visina"] == DBNull.Value ? null : Convert.ToInt32(r["Visina"]),
+				Redosled = Convert.ToInt32(r["Redosled"]),
+				VaziOd = r["VaziOd"] == DBNull.Value ? null : Convert.ToDateTime(r["VaziOd"]),
+				VaziDo = r["VaziDo"] == DBNull.Value ? null : Convert.ToDateTime(r["VaziDo"]),
+				Aktivan = Convert.ToBoolean(r["Aktivan"]),
+				Korisnik = r["Korisnik"] == DBNull.Value ? "" : r["Korisnik"].ToString(),
+				VremeUnosa = Convert.ToDateTime(r["VremeUnosa"]),
+				VremeIzmene = r["VremeIzmene"] == DBNull.Value ? null : Convert.ToDateTime(r["VremeIzmene"])
+			};
+		}
+
+		// Sve reklame prodavnice po redosledu (i sakrivene i istekle - Prodavnica ih prikazuje sa statusom)
+		public List<LoyaltyPromo> DajLoyaltyPromo(int prodavnica)
+		{
+			var resp = new List<LoyaltyPromo>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand("SELECT * FROM LoyaltyPromo WHERE Prodavnica = @Prodavnica ORDER BY Redosled, ID", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				using (SqlDataReader r = cmd.ExecuteReader())
+				{
+					while (r.Read()) resp.Add(CitajLoyaltyPromo(r, true));
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyPromo: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Nova reklama (Id = 0, ide na prvo mesto) ili izmena. Pri izmeni Slika = null -> slika ostaje ista.
+		public Response SnimiLoyaltyPromo(LoyaltyPromo model)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (model == null) { resp.Message = "Nisu poslati podaci o reklami."; return resp; }
+			string naslov = (model.Naslov ?? "").Trim();
+			string opis = (model.Opis ?? "").Trim();
+			if (naslov == "") { resp.Message = "Unesite naslov reklame."; return resp; }
+			if (naslov.Length > 100) { resp.Message = "Naslov može imati najviše 100 znakova."; return resp; }
+			if (opis.Length > 500) { resp.Message = "Opis može imati najviše 500 znakova."; return resp; }
+			if (model.Id == 0 && (model.Slika == null || model.Slika.Length == 0)) { resp.Message = "Izaberite sliku reklame."; return resp; }
+			if (model.Slika != null && model.Slika.Length > MaxVelicinaSlike) { resp.Message = "Slika je prevelika."; return resp; }
+			if (model.VaziOd.HasValue && model.VaziDo.HasValue && model.VaziOd.Value.Date > model.VaziDo.Value.Date)
+			{
+				resp.Message = "Datum početka prikazivanja mora biti pre datuma kraja.";
+				return resp;
+			}
+
+			try
+			{
+				connection.Open();
+				SqlCommand cmd;
+				if (model.Id == 0)
+				{
+					cmd = new SqlCommand(@"SET XACT_ABORT ON;
+						BEGIN TRAN;
+						DECLARE @Redosled int = ISNULL((SELECT MIN(Redosled) FROM LoyaltyPromo WITH (UPDLOCK, HOLDLOCK) WHERE Prodavnica = @Prodavnica), 1) - 1;
+						INSERT INTO LoyaltyPromo (Prodavnica, Naslov, Opis, Slika, SlikaTip, Sirina, Visina, Redosled, VaziOd, VaziDo, Aktivan, Korisnik, VremeUnosa, Bekap)
+						VALUES (@Prodavnica, @Naslov, @Opis, @Slika, @SlikaTip, @Sirina, @Visina, @Redosled, @VaziOd, @VaziDo, @Aktivan, @Korisnik, GETDATE(), 0);
+						COMMIT;
+						SELECT 1;", connection);
+				}
+				else
+				{
+					cmd = new SqlCommand(@"UPDATE LoyaltyPromo SET Naslov = @Naslov, Opis = @Opis,
+							Slika = ISNULL(@Slika, Slika), SlikaTip = CASE WHEN @Slika IS NULL THEN SlikaTip ELSE @SlikaTip END,
+							Sirina = CASE WHEN @Slika IS NULL THEN Sirina ELSE @Sirina END, Visina = CASE WHEN @Slika IS NULL THEN Visina ELSE @Visina END,
+							VaziOd = @VaziOd, VaziDo = @VaziDo, Aktivan = @Aktivan, Korisnik = @Korisnik, VremeIzmene = GETDATE(), Bekap = 0
+						WHERE ID = @ID AND Prodavnica = @Prodavnica;
+						SELECT @@ROWCOUNT;", connection);
+					cmd.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+				}
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmd.Parameters.Add("@Naslov", SqlDbType.NVarChar, 100).Value = naslov;
+				cmd.Parameters.Add("@Opis", SqlDbType.NVarChar, 500).Value = opis == "" ? DBNull.Value : opis;
+				cmd.Parameters.Add("@Slika", SqlDbType.VarBinary, -1).Value = (object?)model.Slika ?? DBNull.Value;
+				cmd.Parameters.Add("@SlikaTip", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(model.SlikaTip) ? "image/jpeg" : model.SlikaTip;
+				cmd.Parameters.Add("@Sirina", SqlDbType.Int).Value = (object?)model.Sirina ?? DBNull.Value;
+				cmd.Parameters.Add("@Visina", SqlDbType.Int).Value = (object?)model.Visina ?? DBNull.Value;
+				cmd.Parameters.Add("@VaziOd", SqlDbType.Date).Value = (object?)model.VaziOd?.Date ?? DBNull.Value;
+				cmd.Parameters.Add("@VaziDo", SqlDbType.Date).Value = (object?)model.VaziDo?.Date ?? DBNull.Value;
+				cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = model.Aktivan;
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+				if (Convert.ToInt32(cmd.ExecuteScalar()) == 0)
+				{
+					resp.Message = "Reklama ne postoji.";
+					return resp;
+				}
+				resp.Status = "OK";
+				resp.Message = "Reklama je snimljena.";
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyPromo: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public Response ObrisiLoyaltyPromo(int prodavnica, int id) => ObrisiLoyaltyRed("LoyaltyPromo", prodavnica, id, "Reklama je obrisana.", "Reklama ne postoji.");
+		public Response ObrisiLoyaltyUputstvo(int prodavnica, int id) => ObrisiLoyaltyRed("LoyaltyUputstva", prodavnica, id, "Odeljak je obrisan.", "Odeljak ne postoji.");
+
+		private Response ObrisiLoyaltyRed(string tabela, int prodavnica, int id, string ok, string nema)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (tabela != "LoyaltyPromo" && tabela != "LoyaltyUputstva") { resp.Message = "Neispravna tabela."; return resp; }
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand($"DELETE FROM {tabela} WHERE ID = @ID AND Prodavnica = @Prodavnica", connection);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = id;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				bool obrisan = cmd.ExecuteNonQuery() > 0;
+				resp.Status = obrisan ? "OK" : "Error";
+				resp.Message = obrisan ? ok : nema;
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error {tabela}: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Pomeranje reklame / odeljka za jedno mesto gore (smer = -1) ili dole (smer = 1).
+		// Redosled se prvo numerise 1..n (po trenutnom redu), pa se zameni sa susedom.
+		public Response PomeriLoyaltyPromo(int prodavnica, int id, int smer) => PomeriLoyaltyRed("LoyaltyPromo", prodavnica, id, smer);
+		public Response PomeriLoyaltyUputstvo(int prodavnica, int id, int smer) => PomeriLoyaltyRed("LoyaltyUputstva", prodavnica, id, smer);
+
+		private Response PomeriLoyaltyRed(string tabela, int prodavnica, int id, int smer)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (tabela != "LoyaltyPromo" && tabela != "LoyaltyUputstva") { resp.Message = "Neispravna tabela."; return resp; }
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand($@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+					WITH r AS (SELECT Redosled, ROW_NUMBER() OVER (ORDER BY Redosled, ID) AS Novi
+					           FROM {tabela} WITH (UPDLOCK, HOLDLOCK) WHERE Prodavnica = @Prodavnica)
+					UPDATE r SET Redosled = Novi;
+					DECLARE @Moj int = (SELECT Redosled FROM {tabela} WHERE ID = @ID AND Prodavnica = @Prodavnica);
+					DECLARE @Sused int = (SELECT ID FROM {tabela} WHERE Prodavnica = @Prodavnica AND Redosled = @Moj + @Smer);
+					IF @Moj IS NOT NULL AND @Sused IS NOT NULL
+					BEGIN
+						UPDATE {tabela} SET Redosled = @Moj WHERE ID = @Sused;
+						UPDATE {tabela} SET Redosled = @Moj + @Smer, VremeIzmene = GETDATE(), Bekap = 0 WHERE ID = @ID;
+					END
+					COMMIT;
+					SELECT CASE WHEN @Moj IS NULL THEN 0 WHEN @Sused IS NULL THEN 2 ELSE 1 END;", connection);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = id;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Smer", SqlDbType.Int).Value = smer < 0 ? -1 : 1;
+				int rez = Convert.ToInt32(cmd.ExecuteScalar());
+				resp.Status = rez == 0 ? "Error" : "OK";
+				resp.Message = rez == 0 ? "Red ne postoji." : rez == 2 ? (smer < 0 ? "Red je već prvi u listi." : "Red je već poslednji u listi.") : "Redosled je promenjen.";
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error {tabela}: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		public List<LoyaltyUputstvo> DajLoyaltyUputstva(int prodavnica)
+		{
+			var resp = new List<LoyaltyUputstvo>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand("SELECT * FROM LoyaltyUputstva WHERE Prodavnica = @Prodavnica ORDER BY Redosled, ID", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				using (SqlDataReader r = cmd.ExecuteReader())
+				{
+					while (r.Read())
+						resp.Add(new LoyaltyUputstvo
+						{
+							Id = Convert.ToInt32(r["ID"]),
+							Prodavnica = Convert.ToInt32(r["Prodavnica"]),
+							Naslov = r["Naslov"].ToString(),
+							Tekst = r["Tekst"].ToString(),
+							Redosled = Convert.ToInt32(r["Redosled"]),
+							Aktivan = Convert.ToBoolean(r["Aktivan"]),
+							Korisnik = r["Korisnik"] == DBNull.Value ? "" : r["Korisnik"].ToString(),
+							VremeUnosa = Convert.ToDateTime(r["VremeUnosa"]),
+							VremeIzmene = r["VremeIzmene"] == DBNull.Value ? null : Convert.ToDateTime(r["VremeIzmene"])
+						});
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltyUputstva: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Novi odeljak (Id = 0, ide na kraj) ili izmena
+		public Response SnimiLoyaltyUputstvo(LoyaltyUputstvo model)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (model == null) { resp.Message = "Nisu poslati podaci o odeljku."; return resp; }
+			string naslov = (model.Naslov ?? "").Trim();
+			string tekst = (model.Tekst ?? "").Trim();
+			if (naslov == "") { resp.Message = "Unesite naslov odeljka."; return resp; }
+			if (naslov.Length > 100) { resp.Message = "Naslov može imati najviše 100 znakova."; return resp; }
+			if (tekst == "") { resp.Message = "Unesite tekst odeljka."; return resp; }
+			try
+			{
+				connection.Open();
+				SqlCommand cmd;
+				if (model.Id == 0)
+					cmd = new SqlCommand(@"SET XACT_ABORT ON;
+						BEGIN TRAN;
+						DECLARE @Redosled int = ISNULL((SELECT MAX(Redosled) FROM LoyaltyUputstva WITH (UPDLOCK, HOLDLOCK) WHERE Prodavnica = @Prodavnica), 0) + 1;
+						INSERT INTO LoyaltyUputstva (Prodavnica, Naslov, Tekst, Redosled, Aktivan, Korisnik, VremeUnosa, Bekap)
+						VALUES (@Prodavnica, @Naslov, @Tekst, @Redosled, @Aktivan, @Korisnik, GETDATE(), 0);
+						COMMIT;
+						SELECT 1;", connection);
+				else
+				{
+					cmd = new SqlCommand(@"UPDATE LoyaltyUputstva SET Naslov = @Naslov, Tekst = @Tekst, Aktivan = @Aktivan,
+							Korisnik = @Korisnik, VremeIzmene = GETDATE(), Bekap = 0
+						WHERE ID = @ID AND Prodavnica = @Prodavnica;
+						SELECT @@ROWCOUNT;", connection);
+					cmd.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+				}
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmd.Parameters.Add("@Naslov", SqlDbType.NVarChar, 100).Value = naslov;
+				cmd.Parameters.Add("@Tekst", SqlDbType.NVarChar, -1).Value = tekst;
+				cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = model.Aktivan;
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+				if (Convert.ToInt32(cmd.ExecuteScalar()) == 0)
+				{
+					resp.Message = "Odeljak ne postoji.";
+					return resp;
+				}
+				resp.Status = "OK";
+				resp.Message = "Odeljak je snimljen.";
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltyUputstva: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Sve verzije saglasnosti (najnovija prva) sa brojem kupaca koji su pristali i statusom
+		public List<LoyaltySaglasnost> DajLoyaltySaglasnosti(int prodavnica)
+		{
+			var resp = new List<LoyaltySaglasnost>();
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"DECLARE @Vazeca int = (SELECT TOP 1 ID FROM LoyaltySaglasnosti
+						WHERE Prodavnica = @Prodavnica AND VaziOd <= GETDATE() ORDER BY VaziOd DESC, ID DESC);
+					SELECT s.*,
+						(SELECT COUNT(*) FROM LoyaltyKupci k WHERE k.Prodavnica = s.Prodavnica AND k.SaglasnostVerzija = s.Verzija) AS BrojKupaca,
+						CASE WHEN s.ID = @Vazeca THEN 'VAZECA' WHEN s.VaziOd > GETDATE() THEN 'BUDUCA' ELSE 'RANIJA' END AS Status
+					FROM LoyaltySaglasnosti s
+					WHERE s.Prodavnica = @Prodavnica
+					ORDER BY s.VaziOd DESC, s.ID DESC", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				using (SqlDataReader r = cmd.ExecuteReader())
+				{
+					while (r.Read())
+						resp.Add(new LoyaltySaglasnost
+						{
+							Id = Convert.ToInt32(r["ID"]),
+							Prodavnica = Convert.ToInt32(r["Prodavnica"]),
+							Verzija = r["Verzija"].ToString(),
+							Naslov = r["Naslov"].ToString(),
+							Tekst = r["Tekst"].ToString(),
+							VaziOd = Convert.ToDateTime(r["VaziOd"]),
+							Korisnik = r["Korisnik"] == DBNull.Value ? "" : r["Korisnik"].ToString(),
+							VremeUnosa = Convert.ToDateTime(r["VremeUnosa"]),
+							VremeIzmene = r["VremeIzmene"] == DBNull.Value ? null : Convert.ToDateTime(r["VremeIzmene"]),
+							BrojKupaca = Convert.ToInt32(r["BrojKupaca"]),
+							Status = r["Status"].ToString()
+						});
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error LoyaltySaglasnosti: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Verzija koja vazi sada (na nju pristaje novi kupac). null = nijedna verzija jos ne vazi.
+		public LoyaltySaglasnost? DajVazecuLoyaltySaglasnost(int prodavnica) =>
+			DajLoyaltySaglasnosti(prodavnica).FirstOrDefault(s => s.Status == "VAZECA");
+
+		// Nova verzija (Id = 0) ili izmena verzije na koju jos nijedan kupac nije pristao.
+		// VaziOd: danas (ili prazno) = od sada; kasniji datum = od pocetka tog dana; ranije ne moze.
+		public Response SnimiLoyaltySaglasnost(LoyaltySaglasnost model)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			if (model == null) { resp.Message = "Nisu poslati podaci o saglasnosti."; return resp; }
+			string verzija = (model.Verzija ?? "").Trim();
+			string naslov = (model.Naslov ?? "").Trim();
+			string tekst = (model.Tekst ?? "").Trim();
+			if (verzija == "") { resp.Message = "Unesite oznaku verzije (npr. 1.1)."; return resp; }
+			if (verzija.Length > 20) { resp.Message = "Oznaka verzije može imati najviše 20 znakova."; return resp; }
+			if (naslov == "") { resp.Message = "Unesite naslov saglasnosti."; return resp; }
+			if (naslov.Length > 200) { resp.Message = "Naslov može imati najviše 200 znakova."; return resp; }
+			if (tekst == "") { resp.Message = "Unesite tekst saglasnosti."; return resp; }
+			DateTime danas = DateTime.Today;
+			bool odSada = false;
+			DateTime vaziOd = model.VaziOd;
+
+			SqlTransaction? tran = null;
+			try
+			{
+				connection.Open();
+				tran = connection.BeginTransaction(IsolationLevel.Serializable);
+
+				DateTime? staroVaziOd = null;
+				if (model.Id > 0)
+				{
+					SqlCommand cmdStara = new SqlCommand(@"SELECT s.Verzija, s.VaziOd,
+							(SELECT COUNT(*) FROM LoyaltyKupci k WHERE k.Prodavnica = s.Prodavnica AND k.SaglasnostVerzija = s.Verzija) AS BrojKupaca
+						FROM LoyaltySaglasnosti s WITH (UPDLOCK) WHERE s.ID = @ID AND s.Prodavnica = @Prodavnica", connection, tran);
+					cmdStara.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+					cmdStara.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+					int? brojKupaca = null;
+					using (SqlDataReader r = cmdStara.ExecuteReader())
+					{
+						if (r.Read())
+						{
+							brojKupaca = Convert.ToInt32(r["BrojKupaca"]);
+							staroVaziOd = Convert.ToDateTime(r["VaziOd"]);
+						}
+					}
+					if (brojKupaca == null)
+					{
+						tran.Rollback();
+						resp.Message = "Verzija saglasnosti ne postoji.";
+						return resp;
+					}
+					if (brojKupaca > 0)
+					{
+						tran.Rollback();
+						resp.Message = $"Na ovu verziju je pristalo kupaca: {brojKupaca}. Tekst ne može da se menja - napravite novu verziju.";
+						return resp;
+					}
+				}
+
+				// datum vazenja: isti kao do sada -> ostaje (i kada je vec poceo); danas ili prazno -> od sada;
+				// kasniji datum -> od pocetka tog dana; raniji datum ne moze
+				if (staroVaziOd.HasValue && model.VaziOd != default && model.VaziOd.Date == staroVaziOd.Value.Date)
+					vaziOd = staroVaziOd.Value;
+				else if (model.VaziOd == default || model.VaziOd.Date == danas)
+					odSada = true;
+				else if (model.VaziOd.Date < danas)
+				{
+					tran.Rollback();
+					resp.Message = "Verzija ne može da važi od datuma u prošlosti.";
+					return resp;
+				}
+				else
+					vaziOd = model.VaziOd.Date;
+
+				SqlCommand cmdDup = new SqlCommand("SELECT COUNT(*) FROM LoyaltySaglasnosti WHERE Prodavnica = @Prodavnica AND Verzija = @Verzija AND ID <> @ID", connection, tran);
+				cmdDup.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmdDup.Parameters.Add("@Verzija", SqlDbType.NVarChar, 20).Value = verzija;
+				cmdDup.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+				if (Convert.ToInt32(cmdDup.ExecuteScalar()) > 0)
+				{
+					tran.Rollback();
+					resp.Message = $"Verzija {verzija} već postoji.";
+					return resp;
+				}
+
+				SqlCommand cmd = model.Id == 0
+					? new SqlCommand(@"INSERT INTO LoyaltySaglasnosti (Prodavnica, Verzija, Naslov, Tekst, VaziOd, Korisnik, VremeUnosa, Bekap)
+						VALUES (@Prodavnica, @Verzija, @Naslov, @Tekst, CASE WHEN @OdSada = 1 THEN GETDATE() ELSE @VaziOd END, @Korisnik, GETDATE(), 0)", connection, tran)
+					: new SqlCommand(@"UPDATE LoyaltySaglasnosti SET Verzija = @Verzija, Naslov = @Naslov, Tekst = @Tekst,
+							VaziOd = CASE WHEN @OdSada = 1 THEN GETDATE() ELSE @VaziOd END, Korisnik = @Korisnik, VremeIzmene = GETDATE(), Bekap = 0
+						WHERE ID = @ID", connection, tran);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = model.Id;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = model.Prodavnica;
+				cmd.Parameters.Add("@Verzija", SqlDbType.NVarChar, 20).Value = verzija;
+				cmd.Parameters.Add("@Naslov", SqlDbType.NVarChar, 200).Value = naslov;
+				cmd.Parameters.Add("@Tekst", SqlDbType.NVarChar, -1).Value = tekst;
+				cmd.Parameters.Add("@OdSada", SqlDbType.Bit).Value = odSada;
+				cmd.Parameters.Add("@VaziOd", SqlDbType.DateTime).Value = odSada ? DateTime.Now : vaziOd;
+				cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = (object?)model.Korisnik ?? DBNull.Value;
+				cmd.ExecuteNonQuery();
+
+				tran.Commit();
+				resp.Status = "OK";
+				resp.Message = "Saglasnost je snimljena.";
+			}
+			catch (Exception ex)
+			{
+				try { tran?.Rollback(); } catch { }
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltySaglasnosti: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Brisanje verzije na koju nijedan kupac nije pristao
+		public Response ObrisiLoyaltySaglasnost(int prodavnica, int id)
+		{
+			Response resp = new Response { Status = "Error", Message = "" };
+			try
+			{
+				connection.Open();
+				SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+					BEGIN TRAN;
+					DECLARE @Verzija nvarchar(20) = (SELECT Verzija FROM LoyaltySaglasnosti WITH (UPDLOCK) WHERE ID = @ID AND Prodavnica = @Prodavnica);
+					DECLARE @Broj int = (SELECT COUNT(*) FROM LoyaltyKupci WHERE Prodavnica = @Prodavnica AND SaglasnostVerzija = @Verzija);
+					IF @Verzija IS NOT NULL AND @Broj = 0 DELETE FROM LoyaltySaglasnosti WHERE ID = @ID;
+					COMMIT;
+					SELECT CASE WHEN @Verzija IS NULL THEN -1 ELSE @Broj END;", connection);
+				cmd.Parameters.Add("@ID", SqlDbType.Int).Value = id;
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				int broj = Convert.ToInt32(cmd.ExecuteScalar());
+				if (broj == -1) resp.Message = "Verzija saglasnosti ne postoji.";
+				else if (broj > 0) resp.Message = $"Na ovu verziju je pristalo kupaca: {broj}. Ne može da se obriše.";
+				else { resp.Status = "OK"; resp.Message = "Verzija saglasnosti je obrisana."; }
+			}
+			catch (Exception ex)
+			{
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error LoyaltySaglasnosti: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Popusti koje kasa jos nije preuzela (novi ili izmenjeni posle poslednjeg preuzimanja).
+		// Salju se i iskljuceni popusti - kasa mora da zna da popust vise ne vazi.
+		public List<ArtikalPopust> DajNovePopusteZaKasu(int prodavnica, int kasa)
+		{
+			List<ArtikalPopust> resp = new List<ArtikalPopust>();
+
+			try
+			{
+				connection.Open();
+
+				SqlCommand cmd = new SqlCommand(@"SELECT ap.Prodavnica, ap.SifraArtikla, ap.Cena, ap.Rabat, ap.ProdajnaCena,
+						ap.Aktivacija, ap.Aktivan
+					FROM ArtikliPopust ap
+					WHERE ap.Prodavnica = @Prodavnica
+					  AND NOT EXISTS (SELECT 1 FROM PreuzetiArtikliPopust p
+						WHERE p.Prodavnica = ap.Prodavnica AND p.SifraArtikla = ap.SifraArtikla AND p.Kasa = @Kasa)
+					ORDER BY ap.SifraArtikla", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+
+				using (SqlDataReader reader = cmd.ExecuteReader())
+				{
+					while (reader.Read())
+					{
+						resp.Add(new ArtikalPopust
+						{
+							Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+							SifraArtikla = Convert.ToInt32(reader["SifraArtikla"]),
+							Cena = reader["Cena"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["Cena"]),
+							Rabat = reader["Rabat"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["Rabat"]),
+							ProdajnaCena = reader["ProdajnaCena"] == DBNull.Value ? 0 : Convert.ToDecimal(reader["ProdajnaCena"]),
+							Aktivacija = reader["Aktivacija"] == DBNull.Value ? null : Convert.ToDateTime(reader["Aktivacija"]),
+							Aktivan = Convert.ToBoolean(reader["Aktivan"])
+						});
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"Error DajNovePopusteZaKasu: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Kasa potvrdjuje popuste koje je upisala u svoju bazu.
+		// Potvrda se upisuje samo ako su poslate vrednosti iste kao trenutne u ArtikliPopust -
+		// ako je popust u medjuvremenu izmenjen, potvrda se ne upisuje i kasa ga preuzima ponovo.
+		public Response PotvrdaPopustaZaKasu(List<ArtikalPopust> popusti, int prodavnica, int kasa)
+		{
+			Response resp = new Response();
+			resp.Status = "OK";
+			resp.Message = "Popusti potvrdjeni";
+
+			int potvrdjeno = 0;
+			try
+			{
+				connection.Open();
+
+				foreach (var ap in popusti)
+				{
+					SqlCommand cmd = new SqlCommand(@"SET XACT_ABORT ON;
+						BEGIN TRAN;
+
+						INSERT INTO PreuzetiArtikliPopust (Prodavnica, SifraArtikla, Kasa, VremePreuzimanja)
+						SELECT ap.Prodavnica, ap.SifraArtikla, @Kasa, GETDATE()
+						FROM ArtikliPopust ap WITH (UPDLOCK, HOLDLOCK)
+						WHERE ap.Prodavnica = @Prodavnica AND ap.SifraArtikla = @SifraArtikla
+						  AND ap.Cena = @Cena AND ap.Rabat = @Rabat AND ap.ProdajnaCena = @ProdajnaCena
+						  AND ap.Aktivacija = @Aktivacija AND ap.Aktivan = @Aktivan
+						  AND NOT EXISTS (SELECT 1 FROM PreuzetiArtikliPopust p
+							WHERE p.Prodavnica = ap.Prodavnica AND p.SifraArtikla = ap.SifraArtikla AND p.Kasa = @Kasa);
+
+						SELECT @@ROWCOUNT;
+						COMMIT;", connection);
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa;
+					cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = ap.SifraArtikla;
+					cmd.Parameters.Add(new SqlParameter("@Cena", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = ap.Cena });
+					cmd.Parameters.Add(new SqlParameter("@Rabat", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = ap.Rabat });
+					cmd.Parameters.Add(new SqlParameter("@ProdajnaCena", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = ap.ProdajnaCena });
+					cmd.Parameters.Add("@Aktivacija", SqlDbType.DateTime).Value = (object?)ap.Aktivacija ?? DBNull.Value;
+					cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = ap.Aktivan;
+
+					potvrdjeno += Convert.ToInt32(cmd.ExecuteScalar());
+				}
+				resp.Message = "Potvrdjeno popusta: " + potvrdjeno;
+			}
+			catch (Exception ex)
+			{
+				resp.Status = "Error";
+				resp.Message = ex.Message;
+				Console.WriteLine($"Error PotvrdaPopustaZaKasu: {ex.Message}");
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+		#endregion
 
 		public async Task<string> PokreniMigraciju()
 		{

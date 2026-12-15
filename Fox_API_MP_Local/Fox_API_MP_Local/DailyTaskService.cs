@@ -127,18 +127,18 @@ namespace Fox_API_MP_Local
 				{
 					string url = Globals.KonekcijaAPI + "/snimifrstavku/" + Globals.setZaProdavnicu.NazivBaze ;
 					Response resp = _apiFun.PostAPI(url, JsonConvert.SerializeObject(item)).Result;
-					if (resp.Status == "OK")
-					{
-						_logger.LogInformation("Fiskalna stavka snimljena: {Id}", brojac++);
-						dbtool.SetujBekapFRStavku(item.Broj, item.Kasa);
-						LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url);
-					}
-					else
-					{
-						_logger.LogError("Greška pri snimanju fiskalne stavke: {Message}", resp.Message);
-						LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " --- " + resp.Message);
-					}
-				}
+                    if (resp.Status == "OK")
+                    {
+                        _logger.LogInformation("Fiskalna stavka snimljena: {Id}", brojac++);
+                        dbtool.SetujBekapFRStavku(item.Broj, item.Kasa);
+                        LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " RBR: " + item.RBR + " Sifra: " + item.SifraArtikla + " Naziv: " + item.NazivArtikla + " Cena: " + item.Cena + " Prodajna cena: " + item.ProdajnaCena + " Kolicina: " + item.Kolicina + " Rabat: " + item.Rabat + " Iznos: " + item.Iznos);
+                    }
+                    else
+                    {
+                        _logger.LogError("Greška pri snimanju fiskalne stavke: {Message}", resp.Message);
+                        LoggerFile.Log("DTS Stavka bekapovana: " + resp.Message + " Broj: " + item.Broj!.ToString() + " Kasa: " + item.Kasa + " url:" + url + " RBR: " + item.RBR + " Sifra: " + item.SifraArtikla + " Naziv: " + item.NazivArtikla + " Cena: " + item.Cena + " Prodajna cena: " + item.ProdajnaCena + " Kolicina: " + item.Kolicina + " Rabat: " + item.Rabat + " Iznos: " + item.Iznos);
+                    }
+                }
 
 				List<Artikal> arts = dbtool.DajBekapArtikle(Globals.setZaProdavnicu.Prodavnica);
 

@@ -38,6 +38,8 @@
 		public string? VremeUnosa { get; set; }
 		public bool Brisanje { get; set; } = false;
 		public bool Bekap { get; set; } = false;
+		// Odakle je rabat na stavci (nvarchar(20)): "Bez popusta", "Akcija", "Rabat", "Rabat na sve", "Vaučer" (kasnije lojalnost)
+		public string? IzvorRabata { get; set; } = "Bez popusta";
 	}
 
 	public class Promet
