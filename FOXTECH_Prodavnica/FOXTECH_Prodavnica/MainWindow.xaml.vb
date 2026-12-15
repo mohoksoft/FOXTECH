@@ -58,6 +58,8 @@ Class MainWindow
 
         StampaNalepnicaPriUnosu = GetSetting(My.Application.Info.Title, "Settings", "StampaNalepnicaPriUnosu", False)
         LokacijaProdajaDBF = GetSetting(My.Application.Info.Title, "Settings", "LokacijaProdajaDBF", My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\")
+        OsnovnaPoreskaStopa = GetSetting(My.Application.Info.Title, "Settings", "OsnovnaPoreskaStopa", 2)
+        OsnovnaPoreskaStopaPIN = GetSetting(My.Application.Info.Title, "Settings", "OsnovnaPoreskaStopaPIN", 2305)
 
         cmdProducts.ToolTip = Recnik.DajRec("Lista artikala sa cenama i lagerom", Kineski)
         cmdUlazStampa.ToolTip = Recnik.DajRec("Ulaz robe i štampa nalepnica", Kineski)
@@ -110,6 +112,9 @@ Class MainWindow
         SaveSetting(My.Application.Info.Title, "Settings", "ValutaZaNalepnicu", ValutaZaNalepnicu)
         SaveSetting(My.Application.Info.Title, "Settings", "HelpSQL", HelpSQL)
         SaveSetting(My.Application.Info.Title, "Settings", "LokacijaProdajaDBF", LokacijaProdajaDBF)
+        SaveSetting(My.Application.Info.Title, "Settings", "OsnovnaPoreskaStopa", OsnovnaPoreskaStopa)
+        SaveSetting(My.Application.Info.Title, "Settings", "OsnovnaPoreskaStopaPIN", OsnovnaPoreskaStopaPIN)
+
         SnimiKljuceveZaNalepnicu()
 
         _wsClient.Disconnect()

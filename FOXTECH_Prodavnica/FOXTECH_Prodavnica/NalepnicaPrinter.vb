@@ -274,6 +274,37 @@ Public Class NalepnicaPrinter
         End Try
     End Sub
 
+    ' QR kod (kvadrat) na sredini nalepnice, sa 1 mm praznog prostora do ivice
+    Private Sub AddQRCode(canvas As Canvas, polje As Polje, offsetX As Double, offsetY As Double)
+        If polje Is Nothing OrElse String.IsNullOrWhiteSpace(polje.Tekst) Then Return
+
+        Dim strana As Double = Math.Min(_labelWidth, _labelHeight) - MmToDip(2)
+        If strana <= 0 Then Return
+
+        Dim writer As New BarcodeWriter With {
+            .Format = BarcodeFormat.QR_CODE,
+            .Options = New ZXing.QrCode.QrCodeEncodingOptions With {
+                .Width = 300,
+                .Height = 300,
+                .Margin = 0,
+                .ErrorCorrection = ZXing.QrCode.Internal.ErrorCorrectionLevel.M
+            }
+        }
+
+        Dim img As New Image With {
+            .Source = BitmapToBitmapImage(writer.Write(polje.Tekst)),
+            .Width = strana,
+            .Height = strana,
+            .Stretch = Stretch.Uniform
+        }
+        ' ostre ivice modula pri skaliranju
+        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor)
+
+        Canvas.SetLeft(img, offsetX + (_labelWidth - strana) / 2)
+        Canvas.SetTop(img, offsetY + (_labelHeight - strana) / 2)
+        canvas.Children.Add(img)
+    End Sub
+
     Public Function GeneratePreview(sticker As NalepnicaPrint, count As Integer) As ScrollViewer
         ' veličina stranice: ukupna širina (label + gap) * broj po redu
         Dim totalWidthMm = (_labelWidth * _labelsPerRow) + (_gap * (_labelsPerRow - 1))
@@ -323,6 +354,9 @@ Public Class NalepnicaPrinter
         Canvas.SetTop(canvas, offsetY)
 
         Select Case vrsta
+            Case "QR"
+                ' samo QR kod sa sifrom artikla, na sredini nalepnice
+                AddQRCode(canvas, sticker.Sifra, offsetX, offsetY)
             Case "A"
                 Dim sirina = AddTextField2(canvas, sticker.Lokacija, offsetX, offsetY, _labelWidth, sticker.Lokacija.Poravnanje)
 

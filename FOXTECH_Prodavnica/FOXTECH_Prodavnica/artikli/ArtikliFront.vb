@@ -27,6 +27,8 @@ Public Class ArtikliFront
     Dim TxtBarKod As New TextBox()
     Dim TxtGrupa As New TextBox()
     Dim TxtPoreskaStopa As New TextBox()
+    ' poreska stopa artikla otvorenog za izmenu (za nju se ne trazi PIN ako se ne menja)
+    Dim OriginalnaPoreskaStopa As Integer = 0
     Dim TxtJM As New TextBox()
     Dim TxtOpis As New TextBox()
     Dim ChkPasivan As New CheckBox()
@@ -71,6 +73,7 @@ Public Class ArtikliFront
                                                         TxtZaliha.Text = selectedCategory.Zaliha.ToString()
                                                         TxtBarKod.Text = selectedCategory.BarCod
                                                         TxtPoreskaStopa.Text = selectedCategory.TipPoreskeStope.ToString()
+                                                        OriginalnaPoreskaStopa = selectedCategory.TipPoreskeStope
                                                         TxtJM.Text = selectedCategory.JedinicaMere
                                                         TxtOpis.Text = selectedCategory.Opis
                                                         ChkPasivan.IsChecked = selectedCategory.Pasivan
@@ -108,6 +111,21 @@ Public Class ArtikliFront
                                                               Return
                                                           End If
                                                           columnName = veza.Path.Path
+
+                                                          If columnName = "TipPoreskeStope" Then
+                                                              Dim t As String = noviTekst.Trim()
+                                                              If t <> "1" AndAlso t <> "2" AndAlso t <> "3" AndAlso t <> "4" Then
+                                                                  e.Cancel = True
+                                                                  MessageBox.Show(Recnik.DajRec("Poreska stopa može biti 1, 2, 3 ili 4.", Kineski))
+                                                                  Return
+                                                              End If
+                                                              ' item jos ima staru stopu (nova se upisuje tek ispod)
+                                                              If Not DozvoljenaPoreskaStopa(Convert.ToInt32(t), item.TipPoreskeStope) Then
+                                                                  e.Cancel = True
+                                                                  Return
+                                                              End If
+                                                              noviTekst = t
+                                                          End If
 
                                                           Try
                                                               Dim origArt As Artikal = Await DajArtikalPoSifri(PrijavljenaProdavnica, item.Sifra, True)
@@ -195,6 +213,8 @@ Public Class ArtikliFront
         Action = "New"
         sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
         Dim poljeSifra As TextBox = TxtSifra
+        ' novi artikal dobija osnovnu poresku stopu; druga stopa trazi PIN (DozvoljenaPoreskaStopa)
+        TxtPoreskaStopa.Text = OsnovnaPoreskaStopa.ToString()
         If fokus Then poljeSifra.Focus()
 
         Dim r As Response = Await DajNovuSifruArtikla(True)
@@ -252,6 +272,7 @@ Public Class ArtikliFront
             TxtZaliha.Text = selectedCategory.Zaliha.ToString()
             TxtBarKod.Text = selectedCategory.BarCod
             TxtPoreskaStopa.Text = selectedCategory.TipPoreskeStope.ToString()
+            OriginalnaPoreskaStopa = selectedCategory.TipPoreskeStope
             TxtJM.Text = selectedCategory.JedinicaMere
             TxtOpis.Text = selectedCategory.Opis
             ChkPasivan.IsChecked = selectedCategory.Pasivan
@@ -707,7 +728,7 @@ Public Class ArtikliFront
         sPanel.Children.Add(cmdCancel)
 
         ' Raspored desno od polja, u tri grupe odvojene tankom linijom:
-        '   OK / Cancel (snimanje unosa) | Novi / Brisanje (artikal) | Komada + Print (nalepnice)
+        '   OK / Cancel (snimanje unosa) | Novi / Brisanje (artikal) | Komada + Print + QR (nalepnice)
         DodajLiniju(1184)
 
         Dim cmdNovi As Button = (New Taster()).DajTasterManji("cmdNew", "", Recnik.DajRec("Novi artikal", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 5, 1196)
@@ -732,6 +753,10 @@ Public Class ArtikliFront
         Dim cmdStampa As Button = (New Taster()).DajTasterManji("cmdPrint", "", Recnik.DajRec("Štampa nalepnica za izabrane artikle", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrint_Click, 40, 1310)
         Grid.SetRowSpan(cmdStampa, 2)
         sPanel.Children.Add(cmdStampa)
+        ' QR kod sa sifrom artikla, desno od Print
+        Dim cmdStampaQR As Button = (New Taster()).DajTasterManji("cmdPrintQR", "", Recnik.DajRec("Štampa QR koda sa šifrom za izabrane artikle", Kineski), "pack://application:,,,/icons/StampaQR.png", AddressOf cmdPrintQR_Click, 40, 1346)
+        Grid.SetRowSpan(cmdStampaQR, 2)
+        sPanel.Children.Add(cmdStampaQR)
 
         TxtBrojKomada = New TextBox With {
             .FontSize = 14,
@@ -787,7 +812,7 @@ Public Class ArtikliFront
 
         Dim punNaziv As String = Recnik.DajRec("Broj komada za štampu", Kineski)
         Dim kratakNaziv As String = Recnik.DajRec("Komada", Kineski)
-        Dim xKomada As Double = 1248, krajTastera As Double = 1342, rezerva As Double = 8
+        Dim xKomada As Double = 1248, krajTastera As Double = 1378, rezerva As Double = 8
 
         Dim treba As Double = Math.Max(krajTastera, xKomada + SirinaTeksta(lblBrojKomada, punNaziv)) + rezerva
         Dim sabij As Double = 0
@@ -845,6 +870,15 @@ Public Class ArtikliFront
         ElseIf TxtPoreskaStopa.Text <> "1" And TxtPoreskaStopa.Text <> "2" And TxtPoreskaStopa.Text <> "3" And TxtPoreskaStopa.Text <> "4" Then
             MessageBox.Show(Recnik.DajRec("Poreska stopa može biti 1, 2, 3 ili 4.", Kineski))
             TxtPoreskaStopa.Focus()
+            Return
+        End If
+
+        ' stopa razlicita od osnovne trazi PIN (kod izmene samo ako je stopa promenjena)
+        Dim staraStopa As Integer? = Nothing
+        If Action = "Edit" Then staraStopa = OriginalnaPoreskaStopa
+        If Not DozvoljenaPoreskaStopa(Convert.ToInt32(TxtPoreskaStopa.Text), staraStopa) Then
+            TxtPoreskaStopa.Focus()
+            TxtPoreskaStopa.SelectAll()
             Return
         End If
 
@@ -1066,6 +1100,45 @@ Public Class ArtikliFront
 
     End Sub
 
+    ' Stampa QR koda koji sadrzi samo sifru artikla, za izabrane artikle (broj komada iz polja Komada).
+    ' Nalepnica iste velicine i na istom stampacu kao obicne nalepnice (KojaNalepnica), 3 u redu.
+    Public Sub cmdPrintQR_Click(sender As Object, e As RoutedEventArgs)
+        Dim komada As Integer
+        If Not Integer.TryParse(TxtBrojKomada.Text.Trim(), komada) OrElse komada < 1 Then
+            MessageBox.Show(Recnik.DajRec("Broj komada za štampu mora biti ceo broj veći od nule.", Kineski),
+                            Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Warning)
+            TxtBrojKomada.Focus()
+            Return
+        End If
+
+        If dGrid1.SelectedItem Is Nothing Then
+            MessageBox.Show(Recnik.DajRec("Izaberite artikal za QR kod.", Kineski))
+            Return
+        End If
+
+        Dim sirina As Double, visina As Double, gap As Double, dg As Double
+        Select Case KojaNalepnica
+            Case "B"
+                sirina = SirinaNalepnice_mm_B : visina = VisinaNalepnice_mm_B : gap = HorizontalGap_B : dg = DeltaGap_B
+            Case "C"
+                sirina = SirinaNalepnice_mm_C : visina = VisinaNalepnice_mm_C : gap = HorizontalGap_C : dg = DeltaGap_C
+            Case Else
+                sirina = SirinaNalepnice_mm : visina = VisinaNalepnice_mm : gap = HorizontalGap : dg = DeltaGap
+        End Select
+
+        Dim stikeri As New Dictionary(Of NalepnicaPrint, Integer)
+        For Each item In dGrid1.SelectedItems
+            Dim art As Artikal = TryCast(item, Artikal)
+            If art IsNot Nothing Then
+                stikeri.Add(New NalepnicaPrint With {.Sifra = New Polje With {.Tekst = art.Sifra.ToString()}}, komada)
+            End If
+        Next
+        If stikeri.Count = 0 Then Return
+
+        _printer = New NalepnicaPrinter(sirina, visina, gap, 3, dg)
+        _printer.PrintLabels(stikeri, "QR")
+    End Sub
+
     Public Sub cmdStampaUlaz_Click(sender As Object, e As RoutedEventArgs)
         Dim Nalepnice As List(Of Nalepnica) = New List(Of Nalepnica)
         Dim suf As StampaUlazFront = New StampaUlazFront()
@@ -1076,6 +1149,17 @@ Public Class ArtikliFront
         suf.Artikli = Artikli
         suf.SetInterface()
     End Sub
+
+    ' Poreska stopa razlicita od osnovne (OsnovnaPoreskaStopa) moze da se unese samo uz PIN (OsnovnaPoreskaStopaPIN).
+    ' staraStopa: stopa artikla pre izmene - ako se ne menja, PIN se ne trazi (Nothing za novi artikal).
+    Private Function DozvoljenaPoreskaStopa(novaStopa As Integer, staraStopa As Integer?) As Boolean
+        If novaStopa = OsnovnaPoreskaStopa Then Return True
+        If staraStopa.HasValue AndAlso novaStopa = staraStopa.Value Then Return True
+        Return winLozinka.Proveri(Application.Current.MainWindow,
+                                  Recnik.DajRec("Poreska stopa", Kineski),
+                                  Recnik.DajRec("Unesite PIN za poresku stopu različitu od osnovne", Kineski),
+                                  OsnovnaPoreskaStopaPIN.ToString())
+    End Function
 
     Public Async Sub cmdBrisanje_Click(sender As Object, e As RoutedEventArgs)
         If dGrid1.SelectedItem IsNot Nothing Then

@@ -736,6 +736,18 @@ namespace Fox_API_MP_Local.Controllers
 
 			Response resp = dbtool.BrisiArtikal(sifra);
 
+			if (resp.Status == "OK")
+			{
+				// obavesti sve websocket klijente da je artikal obrisan
+				MessageWS mw = new MessageWS
+				{
+					MsgCode = "BrisiArtikal",
+					Message = "Artikal je obrisan.",
+					Art = new Artikal { Sifra = sifra }
+				};
+				_ = _webSocketManager.BroadcastAsync(mw);
+			}
+
 			return resp;
 		}
 

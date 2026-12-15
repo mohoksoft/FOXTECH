@@ -345,6 +345,7 @@
     <Resource Include="icons\Kontrolni.png" />
     <Resource Include="icons\Brisanje.png" />
     <Resource Include="icons\StampaQ.png" />
+    <Resource Include="icons\StampaQR.png" />
     <Resource Include="icons\Ukljuci.png" />
     <Resource Include="icons\Iskljuci.png" />
     <Resource Include="icons\Slika.png" />

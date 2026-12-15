@@ -156,6 +156,10 @@ try
 	dbtool.KreirajTabeluPreuzetiNoviKasiri();
 	dbtool.KreirajTabeluFRStavkeBekapLog();
 
+	// FOX lojalnost: SQL skriptovi za bazu prodavnice (loyalty tabele, kolone, pogledi, trigeri) pustaju se sami,
+	// jednom po verziji skripta - vise ne treba rucno pustati 21_Prodavnica_SVE_Tabele.sql i 20_Prevodi_SVI_Prodavnica.sql
+	BazaSkriptovi.PustiSkriptove(Globals.DajKonekcijuZaGlavnuBazu());
+
 	Globals.setZaProdavnicu = dbtool.DajSetovanjaZaProdavnicuAsync();
 
 	LoggerFile.Log("Stovanja email: " + Globals.setZaProdavnicu.EMailZaPromet + " termin: " + Globals.setZaProdavnicu.TerminZaPromet);

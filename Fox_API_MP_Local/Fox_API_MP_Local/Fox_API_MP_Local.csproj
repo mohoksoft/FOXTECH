@@ -37,4 +37,9 @@
     <Folder Include="updates\" />
   </ItemGroup>
 
+  <!-- SQL skriptovi koje API sam pusta na bazi prodavnice pri pokretanju (Utils\BazaSkriptovi.cs) -->
+  <ItemGroup>
+    <EmbeddedResource Include="SqlSkripte\*.sql" LogicalName="SqlSkripte.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

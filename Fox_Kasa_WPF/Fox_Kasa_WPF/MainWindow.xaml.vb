@@ -3659,6 +3659,8 @@ Class MainWindow
                                           TxtMsg.Text = Recnik.DajRec("Ažuriran artikal: ", Kineski) & e.Art.Sifra & " - " & e.Art.NazivSrpski
                                       End Sub)
                 End If
+            Case "BrisiArtikal"
+                Await ObrisiArtikalWS(e)
             Case "NoviPopusti"
                 If e.Prodavnica = 0 OrElse e.Prodavnica = PrijavljenaProdavnica Then
                     Dispatcher.InvokeAsync(AddressOf SinhronizujPopuste)
@@ -3705,6 +3707,8 @@ Class MainWindow
                                           TxtMsg.Text = Recnik.DajRec("Ažuriran artikal: ", Kineski) & e.Art.Sifra & " - " & e.Art.NazivSrpski
                                       End Sub)
                 End If
+            Case "BrisiArtikal"
+                Await ObrisiArtikalWS(e)
             Case "NovaRobnaGrupa"
             Case "NoviPrevodi"
             Case "Personal"
@@ -3713,6 +3717,21 @@ Class MainWindow
                                   End Sub)
         End Select
     End Sub
+
+    ' Brisanje artikla stiglo preko websocket-a: brise iz lokalne baze i potvrdjuje API-ju,
+    ' da ga ArtikliZaBrisanje pri sledecem pokretanju ne bi ponovo brisao
+    Private Async Function ObrisiArtikalWS(e As MessageWS) As Task
+        If e.Art Is Nothing OrElse e.Art.Sifra = 0 Then Return
+        Dim sifra As Integer = e.Art.Sifra
+        Dim r As Response = BrisiArtikal(sifra)
+        If r.Status = "OK" Then
+            ArtikliStavke.RemoveAll(Function(x) x.Sifra = sifra)
+            Await PotvrdaObrisanogArtiklaZaKasu(sifra, PrijavljenaKasaSifra)
+            Dispatcher.Invoke(Sub()
+                                  TxtMsg.Text = Recnik.DajRec("Obrisan artikal: ", Kineski) & sifra
+                              End Sub)
+        End If
+    End Function
 
 
 

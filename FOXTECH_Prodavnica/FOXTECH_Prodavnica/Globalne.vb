@@ -29,6 +29,7 @@ Module Globalne
     Public OsnovnaVrstaPlacanja As Integer = 1
     Public OsnovnaTransakcija As Integer = 1
     Public OsnovnaPoreskaStopa As Integer = 2
+    Public OsnovnaPoreskaStopaPIN As Integer
 
     Public LokacijaFiskalnogTXT As String = My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\"
     Public LokacijaProdajaDBF As String = My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\"
