@@ -85,7 +85,7 @@
     Background="#FF405863" Foreground="White" VerticalAlignment="Bottom" HorizontalAlignment="Right" >
             <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Cursor="Hand">
                 <Image Source="/icons/cancel2_32.png" Width="32" Height="32" />
-                <TextBlock Text="Neupisani" Foreground="white" HorizontalAlignment="Center" />
+                <TextBlock Text="Neupisani" x:Name="tbNeUpisani" Foreground="white" HorizontalAlignment="Center" />
             </StackPanel>
         </Button>
         <Button x:Name="cmdCancel"  Width="64" Height="64" Cursor="Hand" Visibility="Hidden" Click="cmdCancel_Click"
@@ -93,7 +93,7 @@
             Background="#FF405863" Foreground="White" VerticalAlignment="Bottom" HorizontalAlignment="Right" >
             <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Cursor="Hand">
                 <Image Source="/icons/cancel2_32.png" Width="32" Height="32" />
-                <TextBlock Text="Cancel" Foreground="white" HorizontalAlignment="Center" />
+                <TextBlock Text="Cancel" x:Name="tbCancel" Foreground="white" HorizontalAlignment="Center" />
             </StackPanel>
         </Button>
         <Label x:Name="lblStatusSQLEnd" Content="" Foreground="White" HorizontalAlignment="Left" Margin="10,0,0,17" Padding="0,0,0,0" Width="431" FontSize="14" Height="19" VerticalAlignment="Bottom"/>

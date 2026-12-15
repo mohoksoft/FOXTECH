@@ -120,6 +120,56 @@ Module UpdateApp
             End Try
         End Function
 
+        ' Novosti (ReleaseNotes.txt) sa FTP-a, u pozadini, da program ne zastane.
+        ' Prvo pasivni rezim (radi iza rutera / zastitnog zida), pa aktivni; svaki pokusaj najvise 15 s.
+        ' Vraca Nothing ako je uspelo, inace opis greske (ne baca izuzetak).
+        Public Async Function DownloadReleaseNotesAsync(Username As String, Password As String, appName As String) As Task(Of String)
+            Dim greska As String = Nothing
+            For Each pasivno In {True, False}
+                greska = Await Task.Run(Function() PreuzmiReleaseNotes(Username, Password, appName, pasivno))
+                If greska Is Nothing Then Return Nothing
+            Next
+            Return greska
+        End Function
+
+        Private Function PreuzmiReleaseNotes(Username As String, Password As String, appName As String, pasivno As Boolean) As String
+            Dim privremeni As String = Nothing
+            Try
+                Dim cilj = Path.Combine(My.Application.Info.DirectoryPath, "ReleaseNotes.txt")
+                privremeni = cilj & ".preuzimanje"
+                Dim request = CType(WebRequest.Create("ftp://185.190.153.249:21/" & appName & "/ReleaseNotes.txt"), FtpWebRequest)
+                request.Method = WebRequestMethods.Ftp.DownloadFile
+                request.Credentials = New NetworkCredential(Username, Password)
+                request.UsePassive = pasivno
+                request.UseBinary = True
+                request.EnableSsl = False
+                request.Timeout = 15000
+                request.ReadWriteTimeout = 15000
+
+                Using response = CType(request.GetResponse(), FtpWebResponse)
+                    Using responseStream = response.GetResponseStream()
+                        Using fileStream As New FileStream(privremeni, FileMode.Create)
+                            responseStream.CopyTo(fileStream)
+                        End Using
+                    End Using
+                End Using
+                ' stari fajl se menja tek kad je novi ceo preuzet
+                If File.Exists(cilj) Then File.Delete(cilj)
+                File.Move(privremeni, cilj)
+                Return Nothing
+            Catch ex As WebException
+                Dim ftpOdgovor = TryCast(ex.Response, FtpWebResponse)
+                Return If(ftpOdgovor IsNot Nothing, ftpOdgovor.StatusDescription, ex.Message)
+            Catch ex As Exception
+                Return ex.Message
+            Finally
+                Try
+                    If privremeni IsNot Nothing AndAlso File.Exists(privremeni) Then File.Delete(privremeni)
+                Catch
+                End Try
+            End Try
+        End Function
+
         Public Sub DownloadReleaseNotes(Username As String, Password As String, appName As String)
             Dim fileName = "ReleaseNotes.txt"
             Dim ftp = "ftp://185.190.153.249:21"

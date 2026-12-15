@@ -1825,7 +1825,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message & " Veza sa serverom nije uspostavljena. Proverite podešavanja.", "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message & " " & Recnik.DajRec("Veza sa serverom nije uspostavljena. Proverite podešavanja.", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
             Veza.Open()
@@ -1852,7 +1852,7 @@ Module APIFunkcije
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
         Catch ex As Exception
-            MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+            MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
         End Try
 
         Return lp
@@ -1870,7 +1870,7 @@ Module APIFunkcije
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
         Catch ex As Exception
-            MessageBox.Show(ex.Message & " Veza sa serverom nije uspostavljena. Proverite podešavanja.", "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+            MessageBox.Show(ex.Message & " " & Recnik.DajRec("Veza sa serverom nije uspostavljena. Proverite podešavanja.", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
         End Try
 
 
@@ -2021,7 +2021,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2043,7 +2043,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2068,7 +2068,7 @@ Module APIFunkcije
                 End If
 
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2090,7 +2090,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2112,7 +2112,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2187,7 +2187,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2209,7 +2209,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2231,7 +2231,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2255,7 +2255,7 @@ Module APIFunkcije
                 Dim content As String = Await response.Content.ReadAsStringAsync()
                 JsonConvert.PopulateObject(content, lp)
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         Else
 
@@ -2321,6 +2321,349 @@ Module APIFunkcije
 
 
         Return lp
+    End Function
+#End Region
+
+#Region "Akcije artikala - fiksni popust"
+    Public Async Function DajArtiklePopust(prodavnica As Integer) As Task(Of List(Of ArtikalPopust))
+        Dim lp As New List(Of ArtikalPopust)
+
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajartiklepopust/" & prodavnica)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lp)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+
+        Return lp
+    End Function
+
+    Public Async Function SnimiArtikalPopust(ap As ArtikalPopust) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+
+        Using client As New HttpClient()
+            Try
+                Dim jsonPayload As String = JsonConvert.SerializeObject(ap)
+                Dim content As New StringContent(jsonPayload, Encoding.UTF8, "application/json")
+                Dim response As HttpResponseMessage = Await client.PostAsync(KonekcijaAPI & "/api/snimiartikalpopust", content)
+
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    JsonConvert.PopulateObject(responseBody, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+
+        Return resp
+    End Function
+
+    Public Async Function SetujStatusArtiklaPopust(prodavnica As Integer, sifraArtikla As Integer, status As Boolean) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/setujstatusartiklapopust/" & prodavnica & "/" & sifraArtikla & "/" & status &
+                                                                            "?korisnik=" & Uri.EscapeDataString(If(UserName, "")))
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then
+                    JsonConvert.PopulateObject(content, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch ex As Exception
+                resp.Message = ex.Message
+            End Try
+        End Using
+
+        Return resp
+    End Function
+
+    ' sifraArtikla = 0 -> poslednje izmene za sve artikle prodavnice
+    Public Async Function DajIstorijuArtikliPopust(prodavnica As Integer, Optional sifraArtikla As Integer = 0) As Task(Of List(Of ArtikalPopustIstorija))
+        Dim lp As New List(Of ArtikalPopustIstorija)
+
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajistorijuartiklipopust/" & prodavnica & "/" & sifraArtikla)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lp)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+
+        Return lp
+    End Function
+#End Region
+
+#Region "Lojalnost - Promo (reklame, uputstva, saglasnost)"
+    ' Lista sa API-ja (GET). Prazna lista ako API nije dostupan.
+    Private Async Function LoyaltyLista(Of T)(putanja As String) As Task(Of List(Of T))
+        Dim lista As New List(Of T)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/" & putanja)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
+    End Function
+
+    ' Akcija na API-ju koja vraca Response: GET (telo = Nothing) ili POST (telo = objekat)
+    Private Async Function LoyaltyAkcija(putanja As String, Optional telo As Object = Nothing) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+        Using client As New HttpClient() With {.Timeout = TimeSpan.FromSeconds(60)}
+            Try
+                Dim response As HttpResponseMessage
+                If telo Is Nothing Then
+                    response = Await client.GetAsync(KonekcijaAPI & "/api/" & putanja)
+                Else
+                    Dim content As New StringContent(JsonConvert.SerializeObject(telo), Encoding.UTF8, "application/json")
+                    response = Await client.PostAsync(KonekcijaAPI & "/api/" & putanja, content)
+                End If
+                If response.IsSuccessStatusCode Then
+                    JsonConvert.PopulateObject(Await response.Content.ReadAsStringAsync(), resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+        Return resp
+    End Function
+
+    ' Reklame prodavnice po redosledu, sa slikama
+    Public Function DajLoyaltyPromo(prodavnica As Integer) As Task(Of List(Of LoyaltyPromo))
+        Return LoyaltyLista(Of LoyaltyPromo)("dajloyaltypromo/" & prodavnica)
+    End Function
+
+    ' Nova reklama (Id = 0, ide na prvo mesto) ili izmena; pri izmeni Slika = Nothing -> ista slika
+    Public Function SnimiLoyaltyPromo(promo As LoyaltyPromo) As Task(Of Response)
+        Return LoyaltyAkcija("snimiloyaltypromo", promo)
+    End Function
+
+    Public Function ObrisiLoyaltyPromo(prodavnica As Integer, id As Integer) As Task(Of Response)
+        Return LoyaltyAkcija("obrisiloyaltypromo/" & prodavnica & "/" & id)
+    End Function
+
+    ' smer: -1 = gore, 1 = dole
+    Public Function PomeriLoyaltyPromo(prodavnica As Integer, id As Integer, smer As Integer) As Task(Of Response)
+        Return LoyaltyAkcija("pomeriloyaltypromo/" & prodavnica & "/" & id & "/" & smer)
+    End Function
+
+    Public Function DajLoyaltyUputstva(prodavnica As Integer) As Task(Of List(Of LoyaltyUputstvo))
+        Return LoyaltyLista(Of LoyaltyUputstvo)("dajloyaltyuputstva/" & prodavnica)
+    End Function
+
+    Public Function SnimiLoyaltyUputstvo(u As LoyaltyUputstvo) As Task(Of Response)
+        Return LoyaltyAkcija("snimiloyaltyuputstvo", u)
+    End Function
+
+    Public Function ObrisiLoyaltyUputstvo(prodavnica As Integer, id As Integer) As Task(Of Response)
+        Return LoyaltyAkcija("obrisiloyaltyuputstvo/" & prodavnica & "/" & id)
+    End Function
+
+    Public Function PomeriLoyaltyUputstvo(prodavnica As Integer, id As Integer, smer As Integer) As Task(Of Response)
+        Return LoyaltyAkcija("pomeriloyaltyuputstvo/" & prodavnica & "/" & id & "/" & smer)
+    End Function
+
+    ' Sve verzije saglasnosti, najnovija prva
+    Public Function DajLoyaltySaglasnosti(prodavnica As Integer) As Task(Of List(Of LoyaltySaglasnost))
+        Return LoyaltyLista(Of LoyaltySaglasnost)("dajloyaltysaglasnosti/" & prodavnica)
+    End Function
+
+    ' Verzija koja vazi sada; Nothing ako nijedna ne vazi ili API nije dostupan
+    Public Async Function DajVazecuLoyaltySaglasnost(prodavnica As Integer) As Task(Of LoyaltySaglasnost)
+        Dim lista As List(Of LoyaltySaglasnost) = Await DajLoyaltySaglasnosti(prodavnica)
+        Return lista.FirstOrDefault(Function(s) s.Status = "VAZECA")
+    End Function
+
+    Public Function SnimiLoyaltySaglasnost(s As LoyaltySaglasnost) As Task(Of Response)
+        Return LoyaltyAkcija("snimiloyaltysaglasnost", s)
+    End Function
+
+    Public Function ObrisiLoyaltySaglasnost(prodavnica As Integer, id As Integer) As Task(Of Response)
+        Return LoyaltyAkcija("obrisiloyaltysaglasnost/" & prodavnica & "/" & id)
+    End Function
+#End Region
+
+#Region "Lojalnost - periodi i nivoi"
+    ' Svi obracunski periodi prodavnice sa vazecim nivoima.
+    ' API sam pravi dva perioda tekuce godine ako za nju nema nijednog.
+    Public Async Function DajLoyaltyPeriode(prodavnica As Integer) As Task(Of List(Of LoyaltyPeriod))
+        Dim lista As New List(Of LoyaltyPeriod)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajloyaltyperiode/" & prodavnica)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
+    End Function
+
+    ' Novi period (Id = 0) ili izmena postojeceg, zajedno sa nivoima
+    Public Async Function SnimiLoyaltyPeriod(period As LoyaltyPeriod) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+        Using client As New HttpClient()
+            Try
+                Dim jsonPayload As String = JsonConvert.SerializeObject(period)
+                Dim content As New StringContent(jsonPayload, Encoding.UTF8, "application/json")
+                Dim response As HttpResponseMessage = Await client.PostAsync(KonekcijaAPI & "/api/snimiloyaltyperiod", content)
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    JsonConvert.PopulateObject(responseBody, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+        Return resp
+    End Function
+
+    ' Brisanje - samo buduci period
+    Public Async Function ObrisiLoyaltyPeriod(prodavnica As Integer, periodId As Integer) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+        Using client As New HttpClient()
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/obrisiloyaltyperiod/" & prodavnica & "/" & periodId)
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    JsonConvert.PopulateObject(responseBody, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+        Return resp
+    End Function
+
+    ' Kupci prodavnice; trazi = deo koda, imena, prezimena, telefona ili e-maila (prazno = svi)
+    Public Async Function DajLoyaltyKupce(prodavnica As Integer, Optional trazi As String = "") As Task(Of List(Of LoyaltyKupac))
+        Dim lista As New List(Of LoyaltyKupac)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim url As String = KonekcijaAPI & "/api/dajloyaltykupce/" & prodavnica
+                If Not String.IsNullOrWhiteSpace(trazi) Then url &= "?trazi=" & Uri.EscapeDataString(trazi.Trim())
+                Dim response As HttpResponseMessage = Await client.GetAsync(url)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
+    End Function
+
+    ' Novi kupac (Id = 0) ili izmena podataka; odgovor sadrzi i ID i loyalty kod kupca
+    Public Async Function SnimiLoyaltyKupca(kupac As LoyaltyKupac) As Task(Of LoyaltyKupacResponse)
+        Dim resp As New LoyaltyKupacResponse With {.Status = "Error", .Message = ""}
+        Using client As New HttpClient()
+            Try
+                Dim jsonPayload As String = JsonConvert.SerializeObject(kupac)
+                Dim content As New StringContent(jsonPayload, Encoding.UTF8, "application/json")
+                Dim response As HttpResponseMessage = Await client.PostAsync(KonekcijaAPI & "/api/snimiloyaltykupca", content)
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    JsonConvert.PopulateObject(responseBody, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+        Return resp
+    End Function
+
+    Public Async Function SetujStatusLoyaltyKupca(prodavnica As Integer, kupacId As Integer, status As Boolean) As Task(Of Response)
+        Dim resp As New Response With {.Status = "Error", .Message = ""}
+        Using client As New HttpClient()
+            Try
+                Dim url As String = KonekcijaAPI & "/api/setujstatusloyaltykupca/" & prodavnica & "/" & kupacId & "/" & status.ToString().ToLower() &
+                                    "?korisnik=" & Uri.EscapeDataString(If(UserName, ""))
+                Dim response As HttpResponseMessage = Await client.GetAsync(url)
+                If response.IsSuccessStatusCode Then
+                    Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+                    JsonConvert.PopulateObject(responseBody, resp)
+                Else
+                    resp.Message = response.ReasonPhrase
+                End If
+            Catch e As Exception
+                resp.Message = e.Message
+            End Try
+        End Using
+        Return resp
+    End Function
+
+    ' Racuni kupca (prodaje i refundacije) sa tokenima, najnoviji prvi
+    Public Async Function DajKupovineLoyaltyKupca(prodavnica As Integer, kupacId As Integer) As Task(Of List(Of LoyaltyKupovina))
+        Dim lista As New List(Of LoyaltyKupovina)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajkupovineloyaltykupca/" & prodavnica & "/" & kupacId)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
+    End Function
+
+    Public Async Function DajIstorijuLoyaltyKupca(prodavnica As Integer, kupacId As Integer) As Task(Of List(Of LoyaltyKupacIstorija))
+        Dim lista As New List(Of LoyaltyKupacIstorija)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajistorijuloyaltykupca/" & prodavnica & "/" & kupacId)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
+    End Function
+
+    ' Sve verzije nivoa za period, najnovija prva
+    Public Async Function DajIstorijuLoyaltyNivoa(prodavnica As Integer, periodId As Integer) As Task(Of List(Of LoyaltyNivo))
+        Dim lista As New List(Of LoyaltyNivo)
+        Using client As New HttpClient()
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await client.GetAsync(KonekcijaAPI & "/api/dajistorijuloyaltynivoa/" & prodavnica & "/" & periodId)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then JsonConvert.PopulateObject(content, lista)
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return lista
     End Function
 #End Region
 
@@ -2406,5 +2749,46 @@ Module APIFunkcije
         Public Property PIB As String
         Public Property MaticniBroj As String
     End Class
+
+    ' ---------- Statisticki izvestaji (Promet) ----------
+    ' vrsta = kod izvestaja (po_danima, top_artikli, ...); datumi ukljucivo; samoFiskalizovani -> ?fisk=1
+    Public Async Function DajIzvestaj(prodavnica As Integer, vrsta As String, datumOd As Date, datumDo As Date, samoFiskalizovani As Boolean) As Task(Of IzvestajPodaci)
+        Dim rez As New IzvestajPodaci
+        Using client As New HttpClient()
+            client.Timeout = TimeSpan.FromMinutes(3)
+            client.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim url As String = KonekcijaAPI & "/api/izvestaj/" & prodavnica & "/" & vrsta & "/" &
+                    datumOd.ToString("yyyy-MM-dd") & "/" & datumDo.ToString("yyyy-MM-dd") & "?fisk=" & If(samoFiskalizovani, "1", "0")
+                Dim response As HttpResponseMessage = Await client.GetAsync(url)
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                If response.IsSuccessStatusCode Then
+                    Dim podesavanja As New JsonSerializerSettings With {.FloatParseHandling = FloatParseHandling.Decimal}
+                    rez = JsonConvert.DeserializeObject(Of IzvestajPodaci)(content, podesavanja)
+                Else
+                    rez.Poruka = response.ReasonPhrase
+                End If
+            Catch ex As Exception
+                rez.Poruka = ex.Message
+            End Try
+        End Using
+        If rez Is Nothing Then rez = New IzvestajPodaci With {.Poruka = "Prazan odgovor servera."}
+        Return rez
+    End Function
+
+    ' Tabela sa ekrana -> .xlsx (pravi ga API); Nothing ako nije uspelo
+    Public Async Function DajIzvestajExcel(zahtev As IzvestajExcelZahtev) As Task(Of Byte())
+        Using client As New HttpClient()
+            client.Timeout = TimeSpan.FromMinutes(3)
+            Try
+                Dim content As New StringContent(JsonConvert.SerializeObject(zahtev), Encoding.UTF8, "application/json")
+                Dim response As HttpResponseMessage = Await client.PostAsync(KonekcijaAPI & "/api/izvestajexcel", content)
+                If response.IsSuccessStatusCode Then Return Await response.Content.ReadAsByteArrayAsync()
+            Catch ex As Exception
+                Console.WriteLine(ex.Message)
+            End Try
+        End Using
+        Return Nothing
+    End Function
 
 End Module

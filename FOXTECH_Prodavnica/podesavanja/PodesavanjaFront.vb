@@ -127,7 +127,8 @@ Public Class PodesavanjaFront
         modulGrid.Children.Clear()
         grdUlaz.Children.Clear()
         sPanel.Children.Clear()
-        sPanel.Background = Brushes.White
+        sPanel.Background = Taster.BojaTrake()
+        NapraviTraku()
 
         SetTextBoxes()
         ButtonPanel()
@@ -167,7 +168,44 @@ Public Class PodesavanjaFront
         }
         GrdReci.Columns.Add(srpskiColumn)
 
+        ' kolone dele sirinu liste; predugacak tekst se skracuje sa "…", a ceo se vidi kad se misem predje preko njega
+        For Each k As DataGridTextColumn In GrdReci.Columns
+            k.Width = New DataGridLength(1, DataGridLengthUnitType.Star)
+            k.ElementStyle = StilSkracenogTeksta()
+        Next
 
+
+    End Sub
+
+    ' Raspored okvira Prevod / Kasiri (desna strana ekrana)
+    Private Const KasiriDesno As Double = 20      ' razmak okvira Kasiri od desne ivice
+    Private Const KasiriSirina As Double = 326
+    Private Const PrevodDesno As Double = KasiriDesno + KasiriSirina + 10   ' Prevod se zavrsava 10 px pre Kasira
+
+    ' desna margina elementa u okviru Kasiri: odmak = rastojanje leve ivice elementa od leve ivice okvira
+    Private Shared Function UKasirima(odmak As Double, sirina As Double) As Double
+        Return KasiriDesno + KasiriSirina - odmak - sirina
+    End Function
+
+    ' Tekst u celiji: skracen sa "…" ako ne staje; tooltip sa celim tekstom samo kad je tekst skracen
+    Private Shared Function StilSkracenogTeksta() As Style
+        Dim st As New Style(GetType(TextBlock))
+        st.Setters.Add(New Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis))
+        st.Setters.Add(New Setter(FrameworkElement.ToolTipProperty, New Binding("Text") With {.RelativeSource = RelativeSource.Self}))
+        st.Setters.Add(New EventSetter(FrameworkElement.ToolTipOpeningEvent, New ToolTipEventHandler(AddressOf TooltipSamoAkoJeSkraceno)))
+        Return st
+    End Function
+
+    Private Shared Sub TooltipSamoAkoJeSkraceno(sender As Object, e As ToolTipEventArgs)
+        Dim tb = TryCast(sender, TextBlock)
+        If tb Is Nothing OrElse String.IsNullOrEmpty(tb.Text) Then
+            e.Handled = True
+            Return
+        End If
+        Dim ft As New FormattedText(tb.Text, Globalization.CultureInfo.CurrentCulture, tb.FlowDirection,
+                                    New Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch),
+                                    tb.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(tb).PixelsPerDip)
+        If ft.Width + tb.Padding.Left + tb.Padding.Right <= tb.ActualWidth + 0.5 Then e.Handled = True   ' ceo tekst se vidi
     End Sub
 
     Private Sub ConfigureDataGridKasiriColumns()
@@ -208,18 +246,37 @@ Public Class PodesavanjaFront
         }
         modulGrid.Children.Add(lblImports)
 
-        Dim cmdOK As Button = (New Taster()).DajTasterVeci("cmdOK", Recnik.DajRec("OK", Kineski), Recnik.DajRec("Snimi podatke u bazu", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdOK_Click, 200)
-        modulGrid.Children.Add(cmdOK)
-
+        ' OK je u gornjoj traci (NapraviTraku); u podmeniju ostaju Novosti
         Dim cmdNovosti As Button = (New Taster()).DajTasterVeci("cmdNovosti", Recnik.DajRec("Novosti", Kineski), Recnik.DajRec("Novo u poslednjoj verziji", Kineski), "pack://application:,,,/icons/Novosti.png", AddressOf cmdNovosti_Click, 255)
         modulGrid.Children.Add(cmdNovosti)
 
-        Dim cmdPrint As Button = (New Taster()).DajTasterManji("cmdPrint", "", Recnik.DajRec("Selektujte štampač BarCod nalepnica", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrinter_Click, 310, 410)
+        ' izbor BarCod stampaca: desno od polja TxtStampac (150 + 250 + 10), u njegovoj visini (470 - 4)
+        Dim cmdPrint As Button = (New Taster()).DajTasterManji("cmdPrint", "", Recnik.DajRec("Selektujte štampač BarCod nalepnica", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrinter_Click, 466, 410)
         mainPanel.Children.Add(cmdPrint)
 
         mainPanel.Children.Add(ChkStampa)
         mainPanel.Children.Add(OptStikerA)
         mainPanel.Children.Add(OptStikerB)
+    End Sub
+
+    ' Gornja traka (kao u ostalim modulima): naziv ekrana, linija, OK (snimanje podesavanja; ranije u podmeniju)
+    Private Sub NapraviTraku()
+        Dim naslov As New Label With {
+            .Content = Recnik.DajRec("Podešavanja", Kineski),
+            .FontSize = 18,
+            .FontWeight = FontWeights.SemiBold,
+            .Foreground = New SolidColorBrush(ColorConverter.ConvertFromString("#FF4F6D7A")),
+            .Margin = New Thickness(5, 0, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Center
+        }
+        Grid.SetRowSpan(naslov, 2)
+        sPanel.Children.Add(naslov)
+
+        sPanel.Children.Add(Taster.DajLiniju(480))
+        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi podešavanja", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 22, 492)
+        Grid.SetRowSpan(cmdOK, 2)
+        sPanel.Children.Add(cmdOK)
     End Sub
 
     Public Async Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
@@ -242,6 +299,8 @@ Public Class PodesavanjaFront
             TekucaNalepnica = "B"
         End If
         SaveSetting(My.Application.Info.Title, "Nalepnica", "KojaNalepnica", TekucaNalepnica)
+        ' izbor nalepnice vazi odmah (stampa i ponovno otvaranje podesavanja), ne tek posle restarta
+        KojaNalepnica = TekucaNalepnica
         StampaNalepnicaPriUnosu = ChkStampa.IsChecked
         SaveSetting(My.Application.Info.Title, "Settings", "PrijavljeniBCPrinter", TxtStampac.Text)
         PrijavljeniBCPrinter = TxtStampac.Text
@@ -251,9 +310,32 @@ Public Class PodesavanjaFront
 
     End Sub
 
-    Public Sub cmdNovosti_Click(sender As Object, e As RoutedEventArgs)
-        Dim us As New UpdateService(KonekcijaAPI, My.Application.Info.Title)
-        us.DownloadReleaseNotes("ftp_user", "Dimitrije32!", My.Application.Info.Title)
+    ' Novosti se preuzimaju u pozadini (program ne zastaje); ako server ne odgovori,
+    ' pokazuje se poslednji preuzet fajl, ako postoji.
+    Public Async Sub cmdNovosti_Click(sender As Object, e As RoutedEventArgs)
+        Dim taster = TryCast(sender, Button)
+        If taster IsNot Nothing Then taster.IsEnabled = False
+        Mouse.OverrideCursor = Cursors.Wait
+        Dim greska As String
+        Try
+            Dim us As New UpdateService(KonekcijaAPI, My.Application.Info.Title)
+            greska = Await us.DownloadReleaseNotesAsync("ftp_user", "Dimitrije32!", My.Application.Info.Title)
+        Finally
+            Mouse.OverrideCursor = Nothing
+            If taster IsNot Nothing Then taster.IsEnabled = True
+        End Try
+
+        Dim fajl = IO.Path.Combine(My.Application.Info.DirectoryPath, "ReleaseNotes.txt")
+        If greska IsNot Nothing Then
+            Dim poruka = Recnik.DajRec("Novosti nisu preuzete sa servera.", Kineski) & vbCrLf & greska
+            If Not IO.File.Exists(fajl) Then
+                MessageBox.Show(poruka, Recnik.DajRec("Novosti", Kineski), MessageBoxButton.OK, MessageBoxImage.Warning)
+                Return
+            End If
+            MessageBox.Show(poruka & vbCrLf & Recnik.DajRec("Prikazuju se poslednje preuzete novosti.", Kineski),
+                            Recnik.DajRec("Novosti", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
+        End If
+
         Dim winNews As New winNovosti
         winNews.ShowDialog()
     End Sub
@@ -383,40 +465,45 @@ Public Class PodesavanjaFront
         mainPanel.Children.Add(TxtPassword)
 
         'Prevod programa
-        Dim gf As Integer
-        If GetWindowsScaling() = 125 Then
-            gf = 60
-        Else
-            gf = 440
-        End If
-
+        ' Okvir je stalne sirine oko svog sadrzaja (polja i lista 500..1050). Ranije je desna ivica zavisila
+        ' od sirine prozora, pa je posle uklanjanja desne trake okvir prelazio preko okvira Kasiri.
+        ' Prevod se siri do okvira Kasiri (koji je vezan za desnu ivicu), pa koristi sav slobodan prostor
+        ' i nikad ne prelazi preko Kasira
         grpPrevod = New GroupBox With {
             .Header = Recnik.DajRec(" Prevod ", Kineski),
-            .Margin = New Thickness(480, 20, gf, 20),
+            .Margin = New Thickness(480, 20, PrevodDesno, 20),
+            .HorizontalAlignment = HorizontalAlignment.Stretch,
             .Padding = New Thickness(10),
             .Foreground = Brushes.White
         }
         mainPanel.Children.Add(grpPrevod)
 
+        ' zastave i polja za unos: dve jednake kolone preko cele sirine okvira
+        Dim redPrevod As New Grid With {
+            .Margin = New Thickness(500, 50, PrevodDesno + 20, 0),
+            .VerticalAlignment = VerticalAlignment.Top
+        }
+        redPrevod.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(1, GridUnitType.Star)})
+        redPrevod.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(1, GridUnitType.Star)})
+        mainPanel.Children.Add(redPrevod)
+
         Srpskipng = New Image With {
             .Source = New BitmapImage(New Uri("pack://application:,,,/icons/SERBIA.png")),
             .Width = 32,
             .Height = 32,
-            .Margin = New Thickness(500, 50, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top
         }
-        mainPanel.Children.Add(Srpskipng)
+        redPrevod.Children.Add(Srpskipng)
 
         TxtSrpski = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(500, 90, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .Margin = New Thickness(0, 40, 25, 0),
+            .HorizontalAlignment = HorizontalAlignment.Stretch,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 250,
             .Name = "TxtSrspki",
             .TabIndex = 2
         }
@@ -426,30 +513,30 @@ Public Class PodesavanjaFront
                                           End If
                                       End Sub
 
-        mainPanel.Children.Add(TxtSrpski)
+        redPrevod.Children.Add(TxtSrpski)
 
         Kineskipng = New Image With {
             .Source = New BitmapImage(New Uri("pack://application:,,,/icons/CHINA.png")),
             .Width = 32,
             .Height = 32,
-            .Margin = New Thickness(800, 50, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top
         }
-        mainPanel.Children.Add(Kineskipng)
+        Grid.SetColumn(Kineskipng, 1)
+        redPrevod.Children.Add(Kineskipng)
 
         TxtKineski = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(800, 90, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .Margin = New Thickness(0, 40, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Stretch,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 250,
             .Name = "TxtKineski",
             .TabIndex = 2
         }
+        Grid.SetColumn(TxtKineski, 1)
         AddHandler TxtKineski.KeyDown, Async Sub(s, e)
                                            If e.Key = Key.Enter Then
                                                If TxtSrpski.Text <> "" AndAlso TxtKineski.Text <> "" Then
@@ -469,12 +556,11 @@ Public Class PodesavanjaFront
                                            End If
                                        End Sub
 
-        mainPanel.Children.Add(TxtKineski)
+        redPrevod.Children.Add(TxtKineski)
 
         GrdReci = New DataGrid With {
-            .Margin = New Thickness(500, 130, 0, 50),
-            .Width = 550,
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .Margin = New Thickness(500, 130, PrevodDesno + 20, 50),
+            .HorizontalAlignment = HorizontalAlignment.Stretch,
             .VerticalAlignment = VerticalAlignment.Top,
             .AutoGenerateColumns = False,
             .CanUserAddRows = False,
@@ -491,7 +577,8 @@ Public Class PodesavanjaFront
                                              End Sub
         AddHandler GrdReci.PreviewKeyDown, Async Sub(s, e)
                                                If e.Key = Key.Delete Then
-                                                   Dim selectedRow As Translated = CType(GrdReci.SelectedItem, Translated)
+                                                   Dim selectedRow As Translated = TryCast(GrdReci.SelectedItem, Translated)
+                                                   If selectedRow Is Nothing Then Return
                                                    Dim r As Response = Await BrisiPrevod(selectedRow.Srpski)
                                                    If r.Status = "OK" Then
                                                        PrevedeneReci.Remove(selectedRow)
@@ -604,28 +691,37 @@ Public Class PodesavanjaFront
         }
         mainPanel.Children.Add(txtEMailZaKnjigovodju)
 
-        'Kasiri
-        Dim gk As Integer
-        If GetWindowsScaling() = 125 Then
-            gk = 10
-        Else
-            gk = 110
-        End If
-
+        'Kasiri - okvir stalne sirine, vezan za desnu ivicu (Prevod se siri do njega)
         grpKasiri = New GroupBox With {
             .Header = Recnik.DajRec(" Kasiri ", Kineski),
-            .Margin = New Thickness(1080, 20, gk, 20),
+            .Margin = New Thickness(0, 20, KasiriDesno, 20),
+            .Width = KasiriSirina,
+            .HorizontalAlignment = HorizontalAlignment.Right,
             .Padding = New Thickness(10),
             .Foreground = Brushes.White
         }
         mainPanel.Children.Add(grpKasiri)
 
+        ' nazivi iznad polja za kasira
+        For Each n In {Tuple.Create("Ime", 20.0), Tuple.Create("Lozinka", 160.0)}
+            mainPanel.Children.Add(New Label With {
+                .Content = Recnik.DajRec(n.Item1, Kineski),
+                .FontSize = 14,
+                .Foreground = Brushes.White,
+                .Padding = New Thickness(0),
+                .Width = 120,
+                .Margin = New Thickness(0, 66, UKasirima(n.Item2, 120), 0),
+                .HorizontalAlignment = HorizontalAlignment.Right,
+                .VerticalAlignment = VerticalAlignment.Top
+            })
+        Next
+
         TxtKasirIme = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(1100, 90, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .Margin = New Thickness(0, 90, UKasirima(20, 120), 0),
+            .HorizontalAlignment = HorizontalAlignment.Right,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
             .Width = 120,
@@ -644,8 +740,8 @@ Public Class PodesavanjaFront
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(1240, 90, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .Margin = New Thickness(0, 90, UKasirima(160, 120), 0),
+            .HorizontalAlignment = HorizontalAlignment.Right,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
             .Width = 120,
@@ -674,9 +770,9 @@ Public Class PodesavanjaFront
         mainPanel.Children.Add(TxtKasirLozinka)
 
         GrdKasiri = New DataGrid With {
-            .Margin = New Thickness(1100, 130, 0, 50),
+            .Margin = New Thickness(0, 130, UKasirima(20, 286), 50),
             .Width = 286,
-            .HorizontalAlignment = HorizontalAlignment.Left,
+            .HorizontalAlignment = HorizontalAlignment.Right,
             .VerticalAlignment = VerticalAlignment.Top,
             .AutoGenerateColumns = False,
             .CanUserAddRows = False,

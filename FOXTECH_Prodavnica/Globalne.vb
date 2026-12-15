@@ -139,6 +139,13 @@ Module Globalne
         Return v.Major >= 10
     End Function
 
+    ' Pretraga naziva: bilo koji deo teksta, bez obzira na velika/mala slova
+    ' ("sport" nalazi i "Sportska oprema" i "Oprema za sport")
+    Public Function SadrziDeo(naziv As String, trazi As String) As Boolean
+        If String.IsNullOrEmpty(naziv) OrElse trazi Is Nothing Then Return False
+        Return naziv.IndexOf(trazi.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0
+    End Function
+
     Public Function TraziArtikle(lProizvodi As List(Of Artikal), stasetrazi As String)
         Dim resp As New List(Of Artikal)
 
@@ -152,7 +159,7 @@ Module Globalne
             '    af.Artikli = tmpArts
             '    af.SetInterface()
             'Else
-            resp = lProizvodi.Where(Function(x) x.NazivSrpski.ToLower Like stasetrazi.ToLower & "*").ToList()
+            resp = lProizvodi.Where(Function(x) SadrziDeo(x.NazivSrpski, stasetrazi)).ToList()
             If resp.Count = 0 Then
                 '    Dim af As New ArtikliFront
                 '    af.Prodavnica = PrijavljenaProdavnica
@@ -162,7 +169,7 @@ Module Globalne
                 '    af.Artikli = tmpArts
                 '    af.SetInterface()
                 'Else
-                resp = lProizvodi.Where(Function(x) x.NazivKineski Like stasetrazi & "*").ToList()
+                resp = lProizvodi.Where(Function(x) SadrziDeo(x.NazivKineski, stasetrazi)).ToList()
                 If resp.Count = 0 Then
                     '    Dim af As New ArtikliFront
                     '    af.Prodavnica = PrijavljenaProdavnica
@@ -172,7 +179,7 @@ Module Globalne
                     '    af.Artikli = tmpArts
                     '    af.SetInterface()
                     'Else
-                    MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), "Pretraga", MessageBoxButton.OK, MessageBoxImage.Information)
+                    MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), Recnik.DajRec("Pretraga", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
                 End If
             End If
         End If

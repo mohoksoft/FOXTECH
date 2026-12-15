@@ -77,165 +77,237 @@ BorderThickness="{TemplateBinding BorderThickness}">
             </Style.Triggers>
         </Style>
 
+        <!-- Stavka glavnog menija levo (kao SMS doo): ravna, bez okvira, ikonica + naziv + strelica desno.
+             Tag = "otvoren" (postavlja OznaciMeni): strelica nadole, beo podebljan tekst, malo tamnija podloga.
+             Tag = "bez": stavka nema podmeni, bez strelice. -->
+        <Style TargetType="Button" x:Key="MeniTasterStil">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FFE2EBEE"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Padding" Value="10,7,8,7"/>
+            <Setter Property="Margin" Value="0,1,0,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="okvir" CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <TextBlock x:Name="strelica" Grid.Column="1" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           VerticalAlignment="Center" Margin="6,0,2,0" Opacity="0.85"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="otvoren">
+                                <Setter TargetName="strelica" Property="Text" Value="&#xE70D;"/>
+                                <Setter TargetName="okvir" Property="Background" Value="#26000000"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <!-- otvoren modul sa sklopljenim podmenijem (ponovni klik): istaknut, strelica › -->
+                            <Trigger Property="Tag" Value="sklopljen">
+                                <Setter TargetName="okvir" Property="Background" Value="#26000000"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="bez">
+                                <Setter TargetName="strelica" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <!-- otvorena stavka bez podmenija (Izvestaji): istaknuta, bez strelice -->
+                            <Trigger Property="Tag" Value="otvorenbez">
+                                <Setter TargetName="strelica" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="okvir" Property="Background" Value="#26000000"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="okvir" Property="Background" Value="#26FFFFFF"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="okvir" Property="Background" Value="#40FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
 
 
     <Grid x:Name="grdMain">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="250" />
             <ColumnDefinition Width="500*"/>
-            <ColumnDefinition Width="200" />
         </Grid.ColumnDefinitions>
 
-        <!-- Leva kolona -->
+        <!-- Leva kolona: glavni meni. Ispod otvorenog tastera je njegov podmeni (pnlPodmeni sa modulGrid);
+             desne trake vise nema - sve sto su moduli stavljali desno sada je u podmeniju. -->
         <Border Grid.Column="0" Background="#FF4F6D7A" Margin="10,10,6,10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+            <DockPanel>
+                <!-- logo i taster Nazad (raspored kao u master verziji: Nazad levo na 120,
+                     glavni meni pocinje na 200 - u visini glavnog grida u sredini) -->
+                <Grid DockPanel.Dock="Top" Height="200">
+                    <Image x:Name="image" Margin="16,20,0,0" Height="54" Width="71" Source="/icons/PalletSoft_logo.png" VerticalAlignment="Top" HorizontalAlignment="Left"/>
 
-                <!-- logo i commandtape -->
-                <Image x:Name="image" Grid.Row="0" Margin="14,20,38,0" Height="54" Width="71" Source="/icons/PalletSoft_logo.png" VerticalAlignment="Top"/>
+                    <Button x:Name="cmdBack"  ToolTip="Back" Margin="25,120,0,0" Click="cmdBack_Click"
+                            Width="35" Height="35" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" VerticalAlignment="Top"  >
+                        <Button.Resources>
+                            <ImageSource x:Key="DefaultImage">icons/Strelica.png</ImageSource>
+                            <ImageSource x:Key="ClickedImage">icons/Strelica active.png</ImageSource>
+                        </Button.Resources>
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="BorderThickness" Value="0"    />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="{x:Type Button}">
+                                            <Border x:Name="border"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="border" Property="BorderBrush" Value="White"/>
+                                                    <Setter Property="Content">
+                                                        <Setter.Value>
+                                                            <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="Content">
+                                    <Setter.Value>
+                                        <Image Source="{StaticResource DefaultImage}" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
 
-                <!--<StackPanel Grid.Row="0">-->
+                <!-- dno: status, napredak, poruke servera, logo -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="6,4,6,4">
+                    <Label x:Name="lblStatus" Content="" Foreground="White" Padding="2,0" />
+                    <ProgressBar x:Name="pgbMain" Height="10" Margin="0,2,0,4" Visibility="Visible" />
+                    <TextBox x:Name="TxtWS" Text="" Foreground="LightGray" Background="#FF4F6D7A" BorderThickness="0" FontSize="11"
+                             TextWrapping="Wrap" MaxHeight="34" IsReadOnly="True" Focusable="False" />
+                    <Image x:Name="image1" Height="37" Width="83" Source="icons/twogsoft.png" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                </StackPanel>
 
-                <Button x:Name="cmdBack"  ToolTip="Back" Margin="25,120,0,0" Click="cmdBack_Click"
-                        Width="35" Height="35" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" VerticalAlignment="Top"  >
-                    <Button.Resources>
-                        <ImageSource x:Key="DefaultImage">icons/Strelica.png</ImageSource>
-                        <ImageSource x:Key="ClickedImage">icons/Strelica active.png</ImageSource>
-                    </Button.Resources>
-                    <Button.Style>
-                        <Style TargetType="{x:Type Button}">
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="Foreground" Value="White"/>
-                            <Setter Property="BorderThickness" Value="0"    />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="{x:Type Button}">
-                                        <Border x:Name="border"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="border" Property="BorderBrush" Value="White"/>
-                                                <Setter Property="Content">
-                                                    <Setter.Value>
-                                                        <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                            <Setter Property="Content">
-                                <Setter.Value>
-                                    <Image Source="{StaticResource DefaultImage}" />
-                                </Setter.Value>
-                            </Setter>
+                <!-- meni (sa klizacem ako sa otvorenim podmenijem ne stane) -->
+                <ScrollViewer x:Name="svMeni" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar">
+                            <Setter Property="Width" Value="8"/>
+                            <Setter Property="MinWidth" Value="8"/>
+                            <Setter Property="Opacity" Value="0.55"/>
                         </Style>
-                    </Button.Style>
-                </Button>
+                    </ScrollViewer.Resources>
+                    <StackPanel x:Name="pnlMeni" Margin="8,0,8,10">
 
-                <Button x:Name="cmdProducts" ToolTip="Show list of products"
-                    Margin="10,200,8,0" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Artikal.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Artikli" x:Name="tbArtikli" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="72"/>
+                        <!-- Glavni meni kao stablo (kao SMS doo): ikonica samo ovde, strelica desno
+                             (› zatvoreno, ˅ otvoreno). Podmeni otvorenog modula je ispod njega (pnlPodmeni). -->
+                        <Button x:Name="cmdProducts" ToolTip="Show list of products" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Artikal.png" Width="26" Height="26" />
+                                <TextBlock Text="Artikli" x:Name="tbArtikli" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdUlazStampa" ToolTip="Stampa nalepnica i ulaz" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/STAMPA barcode.png" Width="26" Height="26" />
+                                <TextBlock Text="Ulaz/Print" x:Name="tbUlaz" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdCategories" ToolTip="Show list of categories" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Kategorije.png" Width="26" Height="26" />
+                                <TextBlock Text="Kategorije" x:Name="tbRgp" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdPromet" ToolTip="Pregled prometa za datum" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Fiskalizacija.png" Width="26" Height="26" />
+                                <TextBlock Text="Promet" x:Name="tbPromet" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdPopis" ToolTip="Popis robe u magacinu" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Popis.png" Width="26" Height="26" />
+                                <TextBlock Text="Popis" x:Name="tbPopis" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdVauceri" ToolTip="Vaučeri i poklon kartice" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Popis.png" Width="26" Height="26" />
+                                <TextBlock Text="Vaučeri" x:Name="tbVauceri" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdAkcije" ToolTip="Akcije artikala: fiksni popust" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Akcije.png" Width="26" Height="26" />
+                                <TextBlock Text="Akcije artikala" x:Name="tbAkcije" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdLojalnost" ToolTip="Lojalnost: nivoi, kupci" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Lojalnost.png" Width="26" Height="26" />
+                                <TextBlock Text="Lojalnost" x:Name="tbLojalnost" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="cmdPodesavanja" ToolTip="Podešavanja programa" Style="{StaticResource MeniTasterStil}">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/SETTINGS.png" Width="26" Height="26" />
+                                <TextBlock Text="Postavke" x:Name="tbPodesavanja" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Izvestaji (AI) nemaju podmeni: bez strelice -->
+                        <Button x:Name="cmdReports" ToolTip="Generate reports" Style="{StaticResource MeniTasterStil}" Tag="bez" Visibility="Visible" Click="cmdReports_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/icons/Artikal.png" Width="26" Height="26" />
+                                <TextBlock Text="Izveštaji" x:Name="tbIzvestaji" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Podmeni otvorenog modula: premesta se ispod njegovog tastera (MainWindow.PrikaziPodmeni).
+                             Uvucen ispod teksta tastera, sa tankom linijom levo (kao grana stabla). -->
+                        <Border x:Name="pnlPodmeni" Visibility="Collapsed" Margin="22,0,0,8" Padding="6,2,0,2"
+                                Background="Transparent" BorderBrush="#59FFFFFF" BorderThickness="1,0,0,0">
+                            <local:PodmeniPanel x:Name="modulGrid" />
+                        </Border>
                     </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdUlazStampa" ToolTip="Stampa nalepnica i ulaz"
-                    Margin="10,253,8,0" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/STAMPA barcode.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Ulaz/Print" x:Name="tbUlaz" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="72"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdCategories" Margin="10,306,8,0"  ToolTip="Show list of categories" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Kategorije.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Kategorije" x:Name="tbRgp" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdPromet" Margin="10,359,8,0"  ToolTip="Pregled prometa za datum" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Fiskalizacija.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Promet" x:Name="tbPromet" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdSendMail" Margin="10,412,8,0"  ToolTip="Slanje prometa na mail" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Fiskalizacija.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Mail promet" x:Name="tbSend" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="89"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdSendKnjigo" Margin="10,465,8,0"  ToolTip="Slanje prometa na knjigovodstvo" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Fiskalizacija.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Mail knjigo." x:Name="tbSendKnjigo" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdPopis" Margin="10,529,8,0"  ToolTip="Popis robe u magacinu" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Popis.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Popis" x:Name="tbPopis" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="91"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdVauceri" Margin="10,582,8,0"  ToolTip="Vaučeri i poklon kartice" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Popis.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Vaučeri" x:Name="tbVauceri" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="91"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdPodesavanja" Margin="10,635,8,0"  ToolTip="Podešavanja programa" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/SETTINGS.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Postavke" x:Name="tbPodesavanja" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="91"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="cmdReports" Margin="12,688,11,0" ToolTip="Generate reports" Style="{StaticResource RoundedButtonStyle}" 
-                    Background="#FF4F6D7A" Foreground="White" Width="161" Height="48" Cursor="Hand" Visibility="Visible" Click="cmdReports_Click" VerticalAlignment="Top" >
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
-                        <Image Source="/icons/Artikal.png" Width="32" Height="32" HorizontalAlignment="Left" />
-                        <TextBlock Text="Izveštaji" x:Name="tbIzvestaji" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
-                    </StackPanel>
-                </Button>
-                <!--</StackPanel>-->
-
-                <Label x:Name="lblStatus" Content="" Height="30" Margin="0,0,0,35" VerticalAlignment="Bottom" Foreground="White"/>
-                <ProgressBar x:Name="pgbMain" Height="10" Margin="0,0,0,20" VerticalAlignment="Bottom" Visibility="Visible" />
-
-                <Image x:Name="image1" Height="37" Width="83" Source="icons/twogsoft.png" VerticalAlignment="Bottom" HorizontalAlignment="Left" Grid.Row="1" Margin="0,10,0,0"/>
-            </Grid>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
 
         <!-- Srednja kolona sa gridom -->
-        <Grid Grid.Column="1" Margin="0,5,5,5" x:Name="grdSrednji" >
+        <Grid Grid.Column="1" Margin="0,5,10,5" x:Name="grdSrednji" >
             <Grid.RowDefinitions >
                 <RowDefinition Height="43*" />
                 <RowDefinition Height="603*"/>
@@ -245,7 +317,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
             <Grid x:Name="grdUlaz" Margin="338,5,363,0" Height="81" VerticalAlignment="Top" Grid.RowSpan="2"/>
 
             <!--Bela traka-->
-            <Border  Background="White" Margin="10,48,0,0" CornerRadius="12" Grid.Row="1" Height="80" VerticalAlignment="Top">
+            <Border  Background="White" Margin="0,48,0,0" CornerRadius="12" Grid.Row="1" Height="80" VerticalAlignment="Top">
                 <!--<StackPanel x:Name="tbPanel" Orientation="Horizontal">-->
                 <Grid Margin="0,0,0,0" x:Name="tbPanel" >
                     <Grid.RowDefinitions>
@@ -416,24 +488,6 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 </StackPanel>
             </Grid>
         </Grid>
-
-        <!-- Desna kolona -->
-        <Border x:Name="modulInterface" Grid.Column="2" Background="#FF4F6D7A" Margin="0,10,10,44">
-            <Grid x:Name="modulGrid">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!-- logo i commandtape -->
-                <StackPanel Grid.Row="0"/>
-                <Label x:Name="lblStatus2" Content="" Height="30" Margin="0,0,0,35" VerticalAlignment="Bottom" Foreground="White"/>
-
-            </Grid>
-        </Border>
-
-        <TextBox x:Name="TxtWS" Text="" Foreground="LightGray" Background="#FF4F6D7A"  BorderThickness="0" Margin="0,0,10,5" Grid.Column="2" Height="34" VerticalAlignment="Bottom"/>
-
 
     </Grid>
 </Window>

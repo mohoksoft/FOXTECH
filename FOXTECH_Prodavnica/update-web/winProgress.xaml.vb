@@ -11,7 +11,7 @@ Public Class winProgress
         Set(value As Double)
             _progressValue = value
             OnPropertyChanged(NameOf(ProgressValue))
-            ProgressText = $"Downloading... {value:0}%"
+            ProgressText = Recnik.DajRec("Preuzimanje...", Kineski) & $" {value:0}%"
         End Set
     End Property
 

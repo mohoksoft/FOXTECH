@@ -19,6 +19,8 @@ Class MainWindow
     Dim promet As New PrometFront
     Dim rep As New ReportsFront
     Dim vauceri As New VauceriFront
+    Dim akcije As New AkcijeFront
+    Dim lojalnost As New LojalnostFront
     Dim PrometOdradjen As Boolean = False
 
 
@@ -56,6 +58,9 @@ Class MainWindow
         tbPopis.Text = Recnik.DajRec("Popis", Kineski)
         tbIzvestaji.Text = Recnik.DajRec("Izveštaji", Kineski)
         tbPodesavanja.Text = Recnik.DajRec("Podešavanja", Kineski)
+        tbAkcije.Text = Recnik.DajRec("Akcije artikala", Kineski)
+        tbLojalnost.Text = Recnik.DajRec("Lojalnost", Kineski)
+        cmdAkcije.ToolTip = Recnik.DajRec("Akcije artikala: fiksni popust", Kineski)
         lblCurrentFunc.Content = Recnik.DajRec("FOXTECH Prodavnica", Kineski)
 
         StampaNalepnicaPriUnosu = GetSetting(My.Application.Info.Title, "Settings", "StampaNalepnicaPriUnosu", False)
@@ -69,6 +74,14 @@ Class MainWindow
         cmdPopis.ToolTip = Recnik.DajRec("Popis robe u magacinu", Kineski)
         cmdPodesavanja.ToolTip = Recnik.DajRec("Podešavanja aplikacije", Kineski)
         cmdBack.ToolTip = Recnik.DajRec("Nazad na prethodni dokument", Kineski)
+        tbVauceri.Text = Recnik.DajRec("Vaučeri", Kineski)
+        ' Mail promet i Mail knjigo. su sada u podmeniju Prometa
+        promet.SlanjeNaMail = AddressOf cmdSendMail_Click
+        promet.SlanjeKnjigovodji = AddressOf cmdSendKnjigo_Click
+        cmdVauceri.ToolTip = Recnik.DajRec("Vaučeri i poklon kartice", Kineski)
+        cmdLojalnost.ToolTip = Recnik.DajRec("Lojalnost: nivoi, kupci", Kineski)
+        cmdTrazi.ToolTip = Recnik.DajRec("Pretraga", Kineski)
+        cmdSettings.ToolTip = Recnik.DajRec("Podešavanja", Kineski)
 
         DajKljuceveZaNalepnicu()
 
@@ -80,7 +93,9 @@ Class MainWindow
         af.sPanel = tbPanel
         af.mainPanel = mainPanel
         af.Artikli = Proizvodi
-        af.SetInterface()
+        ' na pocetku su svi meniji zatvoreni, a sredina prazna (modul se ucitava tek klikom na taster)
+        PoveziSklapanje()
+        VratiUPocetniPolozaj()
 
         Postavke = Await DajSetovanjaZaProdavnicu(True)
 
@@ -109,10 +124,164 @@ Class MainWindow
 
     End Sub
 
+    ' Glavni meni levo (stablo): otvoreni modul ima Tag "otvoren" (strelica nadole, beo podebljan tekst,
+    ' vidi MeniTasterStil). Podmeni (radnje modula, ranije u desnoj traci) se premesta ispod njega.
+    ' Izvestaji (cmdReports) nemaju podmeni i zadrzavaju Tag "bez".
+    ' Boja sredine dok je otvoren neki modul (kao u MainWindow.xaml); u pocetnom polozaju sredina je bela
+    Private ReadOnly bojaSredineModula As Brush = New SolidColorBrush(ColorConverter.ConvertFromString("#FF4F6D7A"))
+
+    ' Svi tasteri glavnog menija (Izvestaji nemaju podmeni: Tag "bez" / "otvorenbez")
+    Private Function SviMeniji() As Button()
+        Return {cmdProducts, cmdUlazStampa, cmdCategories, cmdPromet, cmdPopis, cmdVauceri, cmdAkcije, cmdLojalnost, cmdPodesavanja, cmdReports}
+    End Function
+
+    Private Sub PostaviTagMenija(b As Button, otvoren As Boolean)
+        If b Is cmdReports Then
+            b.Tag = If(otvoren, "otvorenbez", "bez")
+        Else
+            b.Tag = If(otvoren, "otvoren", Nothing)
+        End If
+    End Sub
+
+    Private Sub OznaciMeni(otvoren As Button)
+        generacijaMenija += 1
+        ' prethodni modul je mozda prekinut usred ucitavanja (vratio se bez vracanja kursora)
+        Cursor = Cursors.Arrow
+        ' boja sredine se ne menja ovde, nego tek kad modul stvarno prikaze svoj sadrzaj (Sredina_LayoutUpdated) -
+        ' inace bi se dok se podaci ucitavaju na trenutak videla prazna plava sredina
+        For Each b In SviMeniji()
+            PostaviTagMenija(b, b Is otvoren)
+        Next
+        PrikaziPodmeni(otvoren)
+    End Sub
+
+    Private otvoreniMeni As Button
+    Private podmeniSklopljen As Boolean
+    Private sklapanjePovezano As Boolean
+
+    ' Menja se pri svakom otvaranju / zatvaranju menija. Taster koji ucitava podatke sa servera zapamti
+    ' generaciju pre cekanja; ako se u medjuvremenu meni zatvorio ili otvoren drugi, rezultat se odbacuje.
+    Private generacijaMenija As Integer
+
+    Private Function MeniPromenjen(generacija As Integer) As Boolean
+        Return generacija <> generacijaMenija
+    End Function
+
+    ' Ponovni klik na otvoren taster glavnog menija zatvara meni: podmeni se sklanja, a sredina se prazni
+    ' (pocetni polozaj). Sledeci klik na taster ponovo ucitava modul.
+    Private Sub PoveziSklapanje()
+        If sklapanjePovezano Then Return
+        sklapanjePovezano = True
+        For Each b In SviMeniji()
+            AddHandler b.PreviewMouseLeftButtonDown, AddressOf MeniTaster_PreviewMouseLeftButtonDown
+        Next
+        ' zastita i za module koji sami dovlace podatke posle prikaza (npr. Promet, Lojalnost):
+        ' ako nesto stigne u sredinu dok su svi meniji zatvoreni, sredina se odmah ponovo prazni
+        AddHandler grdSrednji.LayoutUpdated, AddressOf Sredina_LayoutUpdated
+    End Sub
+
+    Private Sub Sredina_LayoutUpdated(sender As Object, e As EventArgs)
+        If otvoreniMeni IsNot Nothing Then
+            ' modul je otvoren: plava podloga tek kad u sredini ima sadrzaja, do tada ostaje bela
+            Dim imaSadrzaj As Boolean = mainPanel.Children.Cast(Of UIElement)().Any(Function(c) c IsNot boPreview)
+            Dim boja As Brush = If(imaSadrzaj, bojaSredineModula, Brushes.White)
+            If mainPanel.Background IsNot boja Then mainPanel.Background = boja
+            Return
+        End If
+        If SredinaImaSadrzaj() OrElse modulGrid.Children.Count > 0 Then
+            modulGrid.Children.Clear()
+            OcistiSredinu()
+        End If
+    End Sub
+
+    Private Function SredinaImaSadrzaj() As Boolean
+        For Each c As UIElement In mainPanel.Children
+            If c IsNot boPreview Then Return True
+        Next
+        For Each c As UIElement In tbPanel.Children
+            If c IsNot scrollBar Then Return True
+        Next
+        Return grdUlaz.Children.Count > 0
+    End Function
+
+    Private Sub MeniTaster_PreviewMouseLeftButtonDown(sender As Object, e As MouseButtonEventArgs)
+        Dim b = DirectCast(sender, Button)
+        If b IsNot otvoreniMeni Then Return
+        e.Handled = True
+        ' dupli klik: prvi klik je otvorio modul, drugi ne sme odmah da ga zatvori (ni da ga ponovo ucita)
+        If e.ClickCount > 1 Then Return
+        VratiUPocetniPolozaj()
+    End Sub
+
+    ' Svi meniji zatvoreni, podmeni sklonjen, sredina prazna (kao pri pokretanju)
+    Private Sub VratiUPocetniPolozaj()
+        generacijaMenija += 1
+        For Each m In SviMeniji()
+            PostaviTagMenija(m, False)
+        Next
+        otvoreniMeni = Nothing
+        podmeniSklopljen = False
+        modulGrid.Children.Clear()
+        OsveziVidljivostPodmenija()
+        OcistiSredinu()
+        ' pocetni polozaj: prazna sredina je bela (dok se ne otvori neki modul)
+        mainPanel.Background = Brushes.White
+        txtTrazi.Text = ""
+        txtTrazi.Width = 350
+        TekuciDokument = ""
+        PrometOdradjen = False
+        Cursor = Cursors.Arrow
+    End Sub
+
+    ' sredina: tabela / sadrzaj modula, bela traka i polja za unos
+    Private Sub OcistiSredinu()
+        For i As Integer = mainPanel.Children.Count - 1 To 0 Step -1
+            If mainPanel.Children(i) IsNot boPreview Then mainPanel.Children.RemoveAt(i)
+        Next
+        boPreview.Visibility = Visibility.Collapsed
+        PreviewContainer.Content = Nothing
+        grdUlaz.Children.Clear()
+        For i As Integer = tbPanel.Children.Count - 1 To 0 Step -1
+            If tbPanel.Children(i) IsNot scrollBar Then tbPanel.Children.RemoveAt(i)
+        Next
+        scrollBar.Visibility = Visibility.Collapsed
+        tbPanel.ClearValue(Panel.BackgroundProperty)
+    End Sub
+
+    Private Sub PrikaziPodmeni(otvoren As Button)
+        PoveziSklapanje()
+        Dim mesto As Integer = pnlMeni.Children.IndexOf(otvoren)
+        If mesto < 0 Then Return
+        ' drugi modul: stare stavke se odmah sklanjaju (novi modul puni podmeni kad ucita podatke)
+        If otvoren IsNot otvoreniMeni Then modulGrid.Children.Clear()
+        otvoreniMeni = otvoren
+        podmeniSklopljen = False
+        If pnlMeni.Children.IndexOf(pnlPodmeni) <> mesto + 1 Then
+            pnlMeni.Children.Remove(pnlPodmeni)
+            pnlMeni.Children.Insert(pnlMeni.Children.IndexOf(otvoren) + 1, pnlPodmeni)
+        End If
+        OsveziVidljivostPodmenija()
+        ' otvoreni taster i njegov podmeni da budu vidljivi i kad je meni duzi od ekrana
+        Dispatcher.BeginInvoke(Sub() otvoren.BringIntoView(), Threading.DispatcherPriority.Loaded)
+    End Sub
+
+    ' Prazan podmeni (modul bez svojih tastera, npr. Izvestaji) se ne prikazuje,
+    ' a ni pre nego sto korisnik otvori neki meni (pocetni polozaj)
+    Private Sub OsveziVidljivostPodmenija()
+        pnlPodmeni.Visibility = If(otvoreniMeni IsNot Nothing AndAlso modulGrid.ImaStavki AndAlso Not podmeniSklopljen, Visibility.Visible, Visibility.Collapsed)
+    End Sub
+
+    Private Sub modulGrid_SadrzajPromenjen(sender As Object, e As EventArgs) Handles modulGrid.SadrzajPromenjen
+        OsveziVidljivostPodmenija()
+    End Sub
+
     Private Async Sub cmdProducts_Click_1(sender As Object, e As RoutedEventArgs) Handles cmdProducts.Click
+        OznaciMeni(cmdProducts)
+        Dim gen As Integer = generacijaMenija
         Cursor = Cursors.Wait
         Proizvodi = Await DajArtikle(PrijavljenaProdavnica, True)
         'Proizvodi = Await DajSveArtikleAsync(PrijavljenaProdavnica)
+        If MeniPromenjen(gen) Then Return
 
         TekuciDokument = "Artikli"
         DokumentacioniPut.Add(TekuciDokument)
@@ -131,9 +300,12 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdCategories_Click(sender As Object, e As RoutedEventArgs) Handles cmdCategories.Click
+        OznaciMeni(cmdCategories)
+        Dim gen As Integer = generacijaMenija
         Cursor = Cursors.Wait
         txtTrazi.Width = 350
         Dim rGrupe As List(Of Sifarnik) = Await DajSifarnikRobnihGrupa(True)
+        If MeniPromenjen(gen) Then Return
         'grdDataGrid.ItemsSource = rGrupe
 
         TekuciDokument = "Robne Grupe"
@@ -154,14 +326,10 @@ Class MainWindow
     Private Sub cmdPromet_Click(sender As Object, e As RoutedEventArgs) Handles cmdPromet.Click
         txtTrazi.Width = 350
 
-        Dim resp = InputBox(Recnik.DajRec("Unesite lozinku za pristup prometu", Kineski), Recnik.DajRec("Pristup Prometu", Kineski), "")
-        If resp = "" Then Exit Sub
-        If resp <> LozinkaPromet Then
-            MessageBox.Show(Recnik.DajRec("Pogrešna lozinka za pristup prometu!", Kineski), Recnik.DajRec("Pristup Prometu", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
-            Exit Sub
-        End If
+        If Not winLozinka.Proveri(Me, Recnik.DajRec("Pristup Prometu", Kineski),
+                                  Recnik.DajRec("Unesite lozinku za pristup prometu", Kineski), LozinkaPromet) Then Exit Sub
 
-
+        OznaciMeni(cmdPromet)
         TekuciDokument = "Promet"
         DokumentacioniPut.Add(TekuciDokument)
 
@@ -182,12 +350,17 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdVauceri_Click(sender As Object, e As RoutedEventArgs) Handles cmdVauceri.Click
+        OznaciMeni(cmdVauceri)
+        Dim gen As Integer = generacijaMenija
         txtTrazi.Width = 350
+
+        Dim kartice = Await DajKarticePopust()
+        If MeniPromenjen(gen) Then Return
 
         TekuciDokument = "Vauceri"
         DokumentacioniPut.Add(TekuciDokument)
 
-        vauceri.KarticePopust = Await DajKarticePopust()
+        vauceri.KarticePopust = kartice
 
         tbPanel.Children.Clear()
         vauceri.modulGrid = modulGrid
@@ -201,23 +374,74 @@ Class MainWindow
         vauceri.SetInterface()
     End Sub
 
-    Private Async Sub cmdSendMail_Click(sender As Object, e As RoutedEventArgs) Handles cmdSendMail.Click
+    Private Async Sub cmdAkcije_Click(sender As Object, e As RoutedEventArgs) Handles cmdAkcije.Click
+        If Not winLozinka.Proveri(Me, Recnik.DajRec("Pristup Akcijama", Kineski),
+                                  Recnik.DajRec("Unesite lozinku za pristup akcijama artikala", Kineski), LozinkaPromet) Then Exit Sub
+
+        OznaciMeni(cmdAkcije)
+        Dim gen As Integer = generacijaMenija
+        Cursor = Cursors.Wait
+        txtTrazi.Width = 350
+
+        ' Lista artikala sa cenom sa lagera - za pronalazenje artikla po sifri / barkodu
+        If Proizvodi Is Nothing OrElse Proizvodi.Count = 0 Then
+            Proizvodi = Await DajArtikle(PrijavljenaProdavnica, True)
+            If MeniPromenjen(gen) Then Return
+        End If
+
+        TekuciDokument = "Akcije"
+        DokumentacioniPut.Add(TekuciDokument)
+
+        tbPanel.Children.Clear()
+        akcije.modulGrid = modulGrid
+        akcije.grdUlaz = grdUlaz
+        akcije.sPanel = tbPanel
+        akcije.mainPanel = mainPanel
+        akcije.Prodavnica = PrijavljenaProdavnica
+        akcije.Artikli = Proizvodi
+        akcije.SetInterface()
+        PrometOdradjen = False
+
+        Cursor = Cursors.Arrow
+    End Sub
+
+    Private Sub cmdLojalnost_Click(sender As Object, e As RoutedEventArgs) Handles cmdLojalnost.Click
+        If Not winLozinka.Proveri(Me, Recnik.DajRec("Pristup Lojalnosti", Kineski),
+                                  Recnik.DajRec("Unesite lozinku za pristup lojalnosti", Kineski), LozinkaPromet) Then Exit Sub
+
+        OznaciMeni(cmdLojalnost)
+        txtTrazi.Width = 350
+
+        TekuciDokument = "Lojalnost"
+        DokumentacioniPut.Add(TekuciDokument)
+
+        tbPanel.Children.Clear()
+        lojalnost.modulGrid = modulGrid
+        lojalnost.grdUlaz = grdUlaz
+        lojalnost.sPanel = tbPanel
+        lojalnost.mainPanel = mainPanel
+        lojalnost.Prodavnica = PrijavljenaProdavnica
+        lojalnost.SetInterface()
+        PrometOdradjen = False
+    End Sub
+
+    Private Async Sub cmdSendMail_Click(sender As Object, e As RoutedEventArgs)
         txtTrazi.Width = 350
         If PrometOdradjen = False Then
-            MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+            MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), Recnik.DajRec("Promet", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
             Exit Sub
         End If
 
         Dim selectedDate As DateTime? = promet.DatDatumOd.SelectedDate
         Dim r As Response = Await SaljiPrometMail(PrijavljenaProdavnica, selectedDate, EMailZaPromet)
 
-        MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+        MessageBox.Show(Recnik.DajRec(r.Message, Kineski), Recnik.DajRec("Promet", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
     End Sub
 
-    Private Async Sub cmdSendKnjigo_Click(sender As Object, e As RoutedEventArgs) Handles cmdSendKnjigo.Click
+    Private Async Sub cmdSendKnjigo_Click(sender As Object, e As RoutedEventArgs)
         txtTrazi.Width = 350
         If PrometOdradjen = False Then
-            MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+            MessageBox.Show(Recnik.DajRec("Morate prvo aktivirati Promet, pa onda slanje na mail.", Kineski), Recnik.DajRec("Promet", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
             Exit Sub
         End If
 
@@ -227,21 +451,25 @@ Class MainWindow
         Dim r As Response = Await SaljiPrometZaKnjigovodjuMail(PrijavljenaProdavnica, selectedDate, EMailZaKnjigovodju)
 
         If r.Status = "OK" Then
-            MessageBox.Show(Recnik.DajRec("Promet uspešno poslat knjigovodstvu.", Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Information)
+            MessageBox.Show(Recnik.DajRec("Promet uspešno poslat knjigovodstvu.", Kineski), Recnik.DajRec("Promet", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
         Else
-            MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Promet", MessageBoxButton.OK, MessageBoxImage.Error)
+            MessageBox.Show(Recnik.DajRec(r.Message, Kineski), Recnik.DajRec("Promet", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
         End If
 
         Cursor = Cursors.Arrow
     End Sub
 
     Private Async Sub cmdPopis_Click(sender As Object, e As RoutedEventArgs) Handles cmdPopis.Click
+        OznaciMeni(cmdPopis)
+        Dim gen As Integer = generacijaMenija
         txtTrazi.Width = 350
+
+        Dim rPopisi As List(Of Popis) = Await DajPopise()
+        If MeniPromenjen(gen) Then Return
+
         TekuciDokument = "Popis"
         DokumentacioniPut.Add(TekuciDokument)
         tbPanel.Children.Clear()
-
-        Dim rPopisi As List(Of Popis) = Await DajPopise()
 
         popis.modulGrid = modulGrid
         popis.sPanel = tbPanel
@@ -253,8 +481,12 @@ Class MainWindow
     End Sub
 
     Private Async Sub cmdPodesavanja_Click(sender As Object, e As RoutedEventArgs) Handles cmdPodesavanja.Click
+        OznaciMeni(cmdPodesavanja)
+        Dim gen As Integer = generacijaMenija
         txtTrazi.Width = 350
         Dict = Await DajRecnik(True)
+        Dim kasiri = Await DajKasire()
+        If MeniPromenjen(gen) Then Return
         KonekcijaAPI = GetSetting(My.Application.Info.Title, "Settings", "KonekcijaAPI", "http://192.168.1.11:7036/MPLocal")
         KonekcijaWeb = GetSetting(My.Application.Info.Title, "Settings", "KonekcijaWeb", "http://185.190.153.249/:7270/Maloprodaja")
         PrijavljeniBCPrinter = GetSetting(My.Application.Info.Title, "Settings", "PrijavljeniBCPrinter", "")
@@ -268,7 +500,7 @@ Class MainWindow
         pf.sPanel = tbPanel
         pf.mainPanel = mainPanel
         pf.PrevedeneReci = Dict
-        pf.ListaKasira = Await DajKasire()
+        pf.ListaKasira = kasiri
         pf.grdUlaz = grdUlaz
         pf.Postavke = Postavke
         pf.TekucaNalepnica = KojaNalepnica
@@ -301,7 +533,7 @@ Class MainWindow
                 af.Artikli = tmpArts
                 af.SetInterface()
             Else
-                tmpArts = Proizvodi.Where(Function(x) x.NazivSrpski.ToLower Like txtTrazi.Text.ToLower & "*").ToList()
+                tmpArts = Proizvodi.Where(Function(x) SadrziDeo(x.NazivSrpski, txtTrazi.Text)).ToList()
                 If tmpArts.Count > 0 Then
                     Dim af As New ArtikliFront
                     af.Prodavnica = PrijavljenaProdavnica
@@ -311,7 +543,7 @@ Class MainWindow
                     af.Artikli = tmpArts
                     af.SetInterface()
                 Else
-                    tmpArts = Proizvodi.Where(Function(x) x.NazivKineski Like txtTrazi.Text & "*").ToList()
+                    tmpArts = Proizvodi.Where(Function(x) SadrziDeo(x.NazivKineski, txtTrazi.Text)).ToList()
                     If tmpArts.Count > 0 Then
                         Dim af As New ArtikliFront
                         af.Prodavnica = PrijavljenaProdavnica
@@ -321,10 +553,20 @@ Class MainWindow
                         af.Artikli = tmpArts
                         af.SetInterface()
                     Else
-                        MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), "Pretraga", MessageBoxButton.OK, MessageBoxImage.Information)
+                        MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), Recnik.DajRec("Pretraga", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
                     End If
                 End If
             End If
+        End If
+
+        ' Akcije artikala: filter liste popusta i istorije po sifri / nazivu (prazno = svi)
+        If TekuciDokument = "Akcije" Then
+            akcije.Filtriraj(txtTrazi.Text)
+        End If
+
+        ' Lojalnost: pretraga kupaca po kodu, imenu, prezimenu, telefonu ili e-mailu (prazno = svi)
+        If TekuciDokument = "Lojalnost" Then
+            lojalnost.Filtriraj(txtTrazi.Text)
         End If
 
         If TekuciDokument = "Reports" Then
@@ -360,7 +602,10 @@ Class MainWindow
             Await aiAsistent.OslobodiVramServeraAsync()
         End If
 
-        If TekuciDokument = "Promet" Then
+        If TekuciDokument = "Promet" AndAlso promet.TekuciIzvestaj <> "za_period" Then
+            ' novi izvestaji (Promet -> grupe): pretraga po svim tekstualnim kolonama i siframa
+            promet.FiltrirajIzvestaj(txtTrazi.Text)
+        ElseIf TekuciDokument = "Promet" Then
 
             If IsNumeric(txtTrazi.Text) Then
                 Dim tmpPromet As List(Of PrometPeriod) = promet.prometzaperiod.Where(Function(x) x.Sifra = txtTrazi.Text).ToList
@@ -372,23 +617,25 @@ Class MainWindow
                     If KineskiTekst(txtTrazi.Text) Then
                         Dim tmpPromet As List(Of PrometPeriod) = promet.prometzaperiod.Where(Function(x) x.NazivKineski = txtTrazi.Text).ToList
                         If tmpPromet.Count = 0 Then
-                            tmpPromet = promet.prometzaperiod.Where(Function(x) x.NazivKineski.Contains(txtTrazi.Text)).ToList
+                            tmpPromet = promet.prometzaperiod.Where(Function(x) SadrziDeo(x.NazivKineski, txtTrazi.Text)).ToList
                         End If
                         promet.GrdStavke.ItemsSource = tmpPromet
                     Else
                         Dim tmpPromet As List(Of PrometPeriod) = promet.prometzaperiod.Where(Function(x) x.NazivSrpski = txtTrazi.Text).ToList
                         If tmpPromet.Count = 0 Then
-                            tmpPromet = promet.prometzaperiod.Where(Function(x) x.NazivSrpski.Contains(txtTrazi.Text)).ToList
+                            tmpPromet = promet.prometzaperiod.Where(Function(x) SadrziDeo(x.NazivSrpski, txtTrazi.Text)).ToList
                         End If
                         promet.GrdStavke.ItemsSource = tmpPromet
                     End If
                 End If
             End If
+            promet.OsveziPodnozje()
 
         End If
     End Sub
 
     Private Sub cmdReports_Click(sender As Object, e As RoutedEventArgs)
+        OznaciMeni(cmdReports)
         TekuciDokument = "Reports"
         DokumentacioniPut.Add(TekuciDokument)
 
@@ -411,6 +658,7 @@ Class MainWindow
     End Sub
 
     Private Sub cmdUlazStampa_Click(sender As Object, e As RoutedEventArgs) Handles cmdUlazStampa.Click
+        OznaciMeni(cmdUlazStampa)
         txtTrazi.Width = 350
         Dim Nalepnice As List(Of Nalepnica) = New List(Of Nalepnica)
         'Dim suf As StampaUlazFront = New StampaUlazFront()
@@ -450,6 +698,8 @@ Class MainWindow
                     cmdPopis_Click(sender, e)
                 Case "Promet"
                     cmdPromet_Click(sender, e)
+                Case "Akcije"
+                    cmdAkcije_Click(sender, e)
             End Select
             DokumentacioniPut.RemoveAt(DokumentacioniPut.Count - 1)
             DokumentacioniPut.RemoveAt(DokumentacioniPut.Count - 1)

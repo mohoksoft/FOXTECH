@@ -4,7 +4,7 @@ Imports System.IO
 Imports DataGridExtensions
 Imports DotNetDBF
 Imports ZXing.OneD
-Public Class PrometFront
+Partial Public Class PrometFront
     Public Property modulGrid As Grid
     Public Property sPanel As Grid
     Public Property grdSrednji As Grid
@@ -24,72 +24,7 @@ Public Class PrometFront
     Public DatDatumDo As New DatePicker
 
 
-    Public Sub SetInterface()
-        mainPanel.Children.Clear()
-        grdSrednji.Children.Clear()
-        sPanel.Background = Brushes.White
-        modulGrid.Children.Clear()
-
-        Dim lblImports As New Label With {
-            .Content = Recnik.DajRec("Promet", Kineski),
-            .FontSize = 20,
-            .Foreground = Brushes.White,
-            .Margin = New Thickness(15, 140, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top
-        }
-        modulGrid.Children.Add(lblImports)
-
-        GrdStavke = New DataGrid With {
-            .Name = "GrdStavke",
-            .AutoGenerateColumns = False,
-            .CanUserAddRows = False,
-            .CanUserDeleteRows = False,
-            .SelectionMode = DataGridSelectionMode.Extended,
-            .SelectionUnit = DataGridSelectionUnit.FullRow,
-            .Margin = New Thickness(1, 1, 1, 1)
-        }
-
-        mainPanel.Children.Add(GrdStavke)
-
-        DatDatumOd = New DatePicker With {
-            .Name = "DtpDatumOd",
-            .Margin = New Thickness(170, 50, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 200,
-            .SelectedDate = DateTime.Now,
-            .SelectedDateFormat = DatePickerFormat.Short
-        }
-        AddHandler DatDatumOd.SelectedDateChanged, AddressOf DatumOdPromenjen
-        grdSrednji.Children.Add(DatDatumOd)
-
-        DatDatumDo = New DatePicker With {
-            .Name = "DtpDatumDo",
-            .Margin = New Thickness(400, 50, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 200,
-            .SelectedDate = DateTime.Now,
-            .SelectedDateFormat = DatePickerFormat.Short
-        }
-        AddHandler DatDatumDo.SelectedDateChanged, AddressOf DatumDoPromenjen
-        grdSrednji.Children.Add(DatDatumDo)
-
-        DBGridKolonePrometZaDan()
-
-        Dim cmdPregledZaDan As Button = (New Taster()).DajTasterVeci("cmdPregledZaDan", Recnik.DajRec("Za dan", Kineski), Recnik.DajRec("Pregled prometa za dan", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdPregledZaDan_Click, 200)
-        modulGrid.Children.Add(cmdPregledZaDan)
-
-        Dim cmdPregledZaPeriod As Button = (New Taster()).DajTasterVeci("cmdPregledZaPeriod", Recnik.DajRec("Za period", Kineski), Recnik.DajRec("Pregled prometa za period", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdPregledZaPeriod_Click, 270)
-        modulGrid.Children.Add(cmdPregledZaPeriod)
-
-        Dim cmdProdajaDBF As Button = (New Taster()).DajTasterVeci("cmdProdajaDBF", Recnik.DajRec("Prodaja DBF", Kineski), Recnik.DajRec("Pregled prodaje DBF", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdProdajaDBF_Click, 340)
-        modulGrid.Children.Add(cmdProdajaDBF)
-
-    End Sub
+    ' SetInterface, meni sa grupama izvestaja i novi izvestaji: promet\PrometIzvestaji.vb
 
     Private Sub DBGridKolonePrometZaDan()
 
@@ -115,7 +50,7 @@ Public Class PrometFront
         }
 
         Dim znfColumn As New DataGridTextColumn With {
-            .Header = Recnik.DajRec("- fiskalizovano", Kineski),
+            .Header = Recnik.DajRec("*", Kineski),
             .Binding = znfBinding,
             .Width = New DataGridLength(150, DataGridLengthUnitType.Pixel),
             .ElementStyle = rightAlignStyle
@@ -423,46 +358,40 @@ Public Class PrometFront
         'PrometZaDatum(If(selectedDate.HasValue, selectedDate.Value, DateTime.Now))
     End Sub
 
+    ' Poziva i MainWindow (posle SetInterface) - izvestaj "Za dan"
     Public Async Sub PrometZaDatum(datum As DateTime)
-        Dim prometzaperiod As New List(Of Promet)
+        Await PrometZaDanAsync(datum)
+        OsveziPodnozje()
+    End Sub
 
-        prometzaperiod = Await DajDnevniPromet(pProdavnica, datum.ToString("yyyy-MM-dd"))
+    Private Async Function PrometZaDanAsync(datum As DateTime) As Task
+        Dim promet As List(Of Promet) = Await DajDnevniPromet(pProdavnica, datum.ToString("yyyy-MM-dd"))
 
+        PrikazanPostojeci()
         DBGridKolonePrometZaDan()
+        GrdStavke.ItemsSource = promet
+    End Function
 
-        datumDO = DateTime.Now.ToString("yyyy-MM-dd")
-
-        GrdStavke.ItemsSource = prometzaperiod
-    End Sub
-
-    Public Sub cmdPregledZaDan_Click(sender As Object, e As RoutedEventArgs)
-
-        PrometZaDatum(datumOD)
-    End Sub
-
-    Public Async Sub cmdPregledZaPeriod_Click(sender As Object, e As RoutedEventArgs)
-        prozor.Cursor = Cursors.Wait
+    Private Async Function PrometZaPeriodAsync() As Task
         prometzaperiod = Await DajPeriodicniPromet(pProdavnica, datumOD, DateAdd("d", 1, CDate(datumDO)).ToString("yyyy-MM-dd"))
 
+        PrikazanPostojeci()
         DBGridKolonePrometZaPeriod()
-
         GrdStavke.ItemsSource = prometzaperiod
+    End Function
 
-        prozor.Cursor = Cursors.Arrow
-    End Sub
+    Private Async Function ProdajaDBFAsync() As Task
+        Dim prometDBF As List(Of PrometDBF) = Await DajProdajuDBF(pProdavnica, datumOD, DateAdd("d", 1, CDate(datumDO)).ToString("yyyy-MM-dd"))
 
-    Public Async Sub cmdProdajaDBF_Click(sender As Object, e As RoutedEventArgs)
-        prozor.Cursor = Cursors.Wait
-        Dim prometDBF As New List(Of PrometDBF)
-
-        prometDBF = Await DajProdajuDBF(pProdavnica, datumOD, DateAdd("d", 1, CDate(datumDO)).ToString("yyyy-MM-dd"))
-
-        ExportPrometDBF(prometDBF)
-
-        prozor.Cursor = Cursors.Arrow
+        Try
+            ExportPrometDBF(prometDBF)
+        Catch ex As Exception
+            MessageBox.Show(Recnik.DajRec("DBF fajl nije kreiran.", Kineski) & vbCrLf & ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
+            Return
+        End Try
 
         MsgBox(Recnik.DajRec("DBF fajl je uspešno kreiran.", Kineski), MsgBoxStyle.Information, Recnik.DajRec("Informacija", Kineski))
-    End Sub
+    End Function
 
     Public Sub ExportPrometDBF(promet As List(Of PrometDBF))
 

@@ -55,6 +55,7 @@ Public Class winLogIn
         lblLogin.Text = Recnik.DajRec("LogIn", Kineski)
         lblUName.Text = Recnik.DajRec("Korisničko ime", Kineski)
         lblPass.Text = Recnik.DajRec("Lozinka", Kineski)
+        lblWait.Content = Recnik.DajRec("Sačekajte...", Kineski)
     End Sub
 
 #Region "Update APplication"
@@ -86,7 +87,7 @@ Public Class winLogIn
                         End If
                     Catch ex As Exception
                         progressDialog.Close()
-                        MessageBox.Show(Recnik.DajRec($"Greska: {ex.Message}", Kineski))
+                        MessageBox.Show(Recnik.DajRec("Greška", Kineski) & ": " & ex.Message)
                         Debug.WriteLine(Recnik.DajRec($"Greska prilikom instalacije nove verzije: {ex.Message}", Kineski))
                     End Try
                 ElseIf UpdateResult.IsMandatory Then

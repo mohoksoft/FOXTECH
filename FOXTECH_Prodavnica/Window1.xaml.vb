@@ -113,7 +113,7 @@
             af.Artikli = tmpArts
             af.SetInterface()
         Else
-            tmpArts = Proizvodi.Where(Function(x) x.NazivSrpski.ToLower Like txtTrazi.Text.ToLower & "*").ToList()
+            tmpArts = Proizvodi.Where(Function(x) SadrziDeo(x.NazivSrpski, txtTrazi.Text)).ToList()
             If tmpArts.Count > 0 Then
                 Dim af As New ArtikliFront
                 af.Prodavnica = PrijavljenaProdavnica
@@ -123,7 +123,7 @@
                 af.Artikli = tmpArts
                 af.SetInterface()
             Else
-                tmpArts = Proizvodi.Where(Function(x) x.NazivKineski Like txtTrazi.Text & "*").ToList()
+                tmpArts = Proizvodi.Where(Function(x) SadrziDeo(x.NazivKineski, txtTrazi.Text)).ToList()
                 If tmpArts.Count > 0 Then
                     Dim af As New ArtikliFront
                     af.Prodavnica = PrijavljenaProdavnica
@@ -133,7 +133,7 @@
                     af.Artikli = tmpArts
                     af.SetInterface()
                 Else
-                    MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), "Pretraga", MessageBoxButton.OK, MessageBoxImage.Information)
+                    MessageBox.Show(Recnik.DajRec("Nema rezultata pretrage", Kineski), Recnik.DajRec("Pretraga", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
                 End If
             End If
         End If

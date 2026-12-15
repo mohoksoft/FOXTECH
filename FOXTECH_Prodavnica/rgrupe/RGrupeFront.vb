@@ -63,6 +63,9 @@ Friend Class CategoriesFront
         dGrid1.ItemsSource = Categories
 
         ButtonPanel()
+
+        ' traka za unos se vidi odmah, prazna (nova kategorija tek tasterom Novi)
+        PrikaziPraznuTraku()
     End Sub
 
     Public Sub ButtonPanel()
@@ -77,15 +80,14 @@ Friend Class CategoriesFront
             .VerticalAlignment = VerticalAlignment.Top
         }
         modulGrid.Children.Add(lblImports)
-
-        Dim cmdNew As Button = (New Taster()).DajTasterVeci("cmdNew", Recnik.DajRec("Novi", Kineski), Recnik.DajRec("Snimi robnu grupu", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 200)
-        modulGrid.Children.Add(cmdNew)
+        ' Novi je u traci za unos (SetTextBoxes), pa Kategorije nemaju podmeni
 
         'Dim cmdEdit As Button = (New Taster()).DajTasterVeci("cmdUpdate", "Korekcija", "Edit selected category", "pack://application:,,,/icons/edit32.png", AddressOf cmdEdit_Click, 130)
         'modulGrid.Children.Add(cmdEdit)
     End Sub
 
     Public Sub cmdNew_Click(sender As Object, e As RoutedEventArgs)
+        If dGrid1 IsNot Nothing Then dGrid1.UnselectAll()
         SetTextBoxes()
         Action = "New"
 
@@ -104,7 +106,7 @@ Friend Class CategoriesFront
             cbActive.IsChecked = selectedCategory.Pasivan
             txtName.Focus()
         Else
-            MessageBox.Show("Select a category to edit.")
+            MessageBox.Show(Recnik.DajRec("Izaberite kategoriju za izmenu.", Kineski))
         End If
     End Sub
 
@@ -140,15 +142,18 @@ Friend Class CategoriesFront
 
     End Sub
 
+    ' Traka za unos (izgled kao kod Artikala): nazivi polja 5 px od vrha, polja ispod,
+    ' desno OK / Cancel | Novi (ranije u podmeniju)
     Public Sub SetTextBoxes()
         sPanel.Children.Clear()
+        sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
 
         ' Srpski
         sPanel.Children.Add(New Label With {
             .Content = Recnik.DajRec("Naziv srpski", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(50, 0, 0, 0)
+            .Margin = New Thickness(50, 5, 0, 0)
         })
         txtSrpski = New TextBox With {
             .FontSize = 14,
@@ -158,7 +163,7 @@ Friend Class CategoriesFront
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 270,
+            .Width = 295,
             .Name = "txtSrpski",
             .TabIndex = 1
         }
@@ -176,7 +181,7 @@ Friend Class CategoriesFront
             .Content = Recnik.DajRec("Naziv kineski", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(350, 0, 0, 0)
+            .Margin = New Thickness(350, 5, 0, 0)
         })
 
         txtName = New TextBox With {
@@ -187,7 +192,7 @@ Friend Class CategoriesFront
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 270,
+            .Width = 295,
             .Name = "txtName",
             .TabIndex = 2
         }
@@ -202,11 +207,11 @@ Friend Class CategoriesFront
             .Content = Recnik.DajRec("Pasivna", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(650, 0, 0, 0)
+            .Margin = New Thickness(650, 5, 0, 0)
         })
         cbActive = New CheckBox With {
             .Margin = New Thickness(670, 0, 0, 0),
-            .IsChecked = True,
+            .IsChecked = False,
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -217,17 +222,41 @@ Friend Class CategoriesFront
         sPanel.Children.Add(cbActive)
 
         ' OK and Cancel Buttons
-        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi robnu grupu / kategoriju", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 25, 730)
-        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 25, 780)
+        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi robnu grupu / kategoriju", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 5, 720)
+        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 40, 720)
         Grid.SetRow(cmdOK, 0)
         Grid.SetRow(cmdCancel, 0)
         Grid.SetRowSpan(cmdOK, 2)
         Grid.SetRowSpan(cmdCancel, 2)
         sPanel.Children.Add(cmdOK)
         sPanel.Children.Add(cmdCancel)
+
+        ' tanka linija, pa Novi
+        Dim linija As New Border With {
+            .Width = 1,
+            .Background = New SolidColorBrush(ColorConverter.ConvertFromString("#FF9FB6C0")),
+            .Margin = New Thickness(764, 8, 0, 8),
+            .HorizontalAlignment = HorizontalAlignment.Left
+        }
+        Grid.SetRowSpan(linija, 2)
+        sPanel.Children.Add(linija)
+
+        Dim cmdNovi As Button = (New Taster()).DajTasterManji("cmdNew", "", Recnik.DajRec("Nova robna grupa / kategorija", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 5, 776)
+        Grid.SetRowSpan(cmdNovi, 2)
+        sPanel.Children.Add(cmdNovi)
+    End Sub
+
+    Private Sub PrikaziPraznuTraku()
+        SetTextBoxes()
+        Action = ""
     End Sub
 
     Public Async Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
+        If Action = "" Then
+            MessageBox.Show(Recnik.DajRec("Kliknite Novi za unos nove kategorije ili izaberite kategoriju u tabeli za izmenu.", Kineski),
+                            Recnik.DajRec("Informacija", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
+            Return
+        End If
 
         If txtSrpski.Text = "" Then
             MessageBox.Show(Recnik.DajRec("Srpski naziv je obavezan.", Kineski))
@@ -258,19 +287,23 @@ Friend Class CategoriesFront
         dGrid1.AutoGenerateColumns = False
         ConfigureDataGridColumns()
         dGrid1.ItemsSource = Categories
-        If Action = "Edit" Then
-            dGrid1.SelectedIndex = selektovaniIndex
-        Else
-            dGrid1.SelectedIndex = dGrid1.Items.Count - 1
-        End If
 
-        dGrid1.ScrollIntoView(category)
-        cmdCancel_Click(Nothing, Nothing)
+        ' posle snimanja nista nije izabrano, a traka je prazna (izmena: ponovo kliknuti kategoriju)
+        Dim snimljena As Sifarnik = Nothing
+        If Action = "Edit" Then
+            snimljena = Categories.FirstOrDefault(Function(x) x.Sifra = category.Sifra)
+        ElseIf Categories.Count > 0 Then
+            snimljena = Categories(Categories.Count - 1)
+        End If
+        dGrid1.UnselectAll()
+        If snimljena IsNot Nothing Then dGrid1.ScrollIntoView(snimljena)
+        PrikaziPraznuTraku()
     End Sub
 
+    ' Cancel ne sklanja traku, nego je prazni (bez izabrane kategorije)
     Public Sub cmdCancel_Click(sender As Object, e As RoutedEventArgs)
-        sPanel.Children.Clear()
-        Action = ""
+        If dGrid1 IsNot Nothing AndAlso sender IsNot Nothing Then dGrid1.UnselectAll()
+        PrikaziPraznuTraku()
     End Sub
 
 End Class

@@ -39,7 +39,7 @@ Public Class StampaUlazFront
     Public Async Sub SetInterface()
         mainPanel.Children.Clear()
         grdSrednji.Children.Clear()
-        sPanel.Background = Brushes.White
+        If Stavke Is Nothing Then Stavke = New List(Of Nalepnica)()
 
 
         GrdStavke = New DataGrid With {
@@ -80,26 +80,22 @@ Public Class StampaUlazFront
 
                                                              Dim item As Nalepnica = CType(e.Row.Item, Nalepnica)
 
+                                                             ' naziv polja iz vezivanja kolone (ne zavisi od redosleda kolona)
                                                              Dim columnName As String = CType(e.Column.Header, String)
-                                                             Select Case e.Column.DisplayIndex
-                                                                 Case 5
-                                                                     columnName = "Cena"
-                                                                 Case 6
-                                                                     columnName = "KolicinaZaStampu"
-                                                                 Case 7
-                                                                     columnName = "KolicinaUlaz"
-                                                             End Select
+                                                             Dim kol = TryCast(e.Column, DataGridBoundColumn)
+                                                             Dim veza = If(kol Is Nothing, Nothing, TryCast(kol.Binding, Binding))
+                                                             ' kao i ranije, menjaju se samo Cena, Kol. print i Kol. ulaz
+                                                             If veza IsNot Nothing AndAlso veza.Path IsNot Nothing AndAlso
+                                                                {"Cena", "KolicinaZaStampu", "KolicinaUlaz"}.Contains(veza.Path.Path) Then columnName = veza.Path.Path
 
                                                              Try
                                                                  CallByName(item, columnName, CallType.Let, noviTekst)
                                                                  Dim r = Await UpdateNalepnica(item, True)
                                                              Catch ex As Exception
-                                                                 MsgBox("Polje " & columnName & " se ne moze korigovati", MsgBoxStyle.Critical)
+                                                                 MsgBox(Recnik.DajRec("Polje ", Kineski) & columnName & Recnik.DajRec(" se ne moze korigovati", Kineski), MsgBoxStyle.Critical)
                                                              End Try
 
                                                          End If
-                                                     Else
-                                                         sPanel.Children.Clear()
                                                      End If
                                                  End If
                                              End Sub
@@ -137,8 +133,6 @@ Public Class StampaUlazFront
                                                          TxtCena.Text = selectedCategory.Cena.ToString("F2", CultureInfo.InvariantCulture)
                                                          TxtCena.Focus()
                                                          GrdFind.Visibility = Visibility.Collapsed
-                                                     Else
-                                                         sPanel.Children.Clear()
                                                      End If
 
                                                  End If
@@ -149,10 +143,13 @@ Public Class StampaUlazFront
         GrdStavke.Visibility = Visibility.Visible
         Grid.SetRowSpan(GrdFind, 3)
 
-        'SetTextBoxes()
         buttonPanel()
         ConfigureDataGridColumns()
         ConfigureGrdFindColumns()
+
+        ' traka za unos se vidi odmah, prazna (novi ulaz tek tasterom Novi, dodavanje stavki tasterom Izmeni)
+        TekuciIndeks = 0
+        PrikaziPraznuTraku()
 
         CmbProdavnica.ItemsSource = Await DajSifarnikProdavnica(True)
 
@@ -163,11 +160,13 @@ Public Class StampaUlazFront
         Brojevi = Await DajBrojeveNalepnica(PrijavljenaProdavnica, UserName)
 
         TekuciIndeks = 0
-        If Brojevi.Count > 0 And UnosIzUlaza = False Then
+        If UnosIzUlaza Then
+            ' povratak iz unosa novog artikla (Ulaz -> Artikli -> OK): nastavlja se unos u isti dokument
+            cmdNew_Click(Nothing, Nothing)
+        ElseIf Brojevi.Count > 0 Then
             Stavke = Await DajNalepniceZaBroj(PrijavljenaProdavnica, Brojevi(TekuciIndeks), UserName)
             GrdStavke.ItemsSource = Stavke
-        Else
-            cmdNew_Click(Nothing, Nothing)
+            If Action = "" Then PrikaziPraznuTraku()
         End If
 
     End Sub
@@ -236,6 +235,16 @@ Public Class StampaUlazFront
         }
         GrdStavke.Columns.Add(datColumn)
 
+        ' Vreme odmah posle Datuma (isti redosled kao polja u traci za unos)
+        Dim vremeColumn As New DataGridTextColumn With {
+            .Header = Recnik.DajRec("Vreme", Kineski),
+            .Binding = New Binding("Vreme") With {
+                .StringFormat = "HH:mm"
+            },
+            .Width = New DataGridLength(70, DataGridLengthUnitType.Pixel)
+        }
+        GrdStavke.Columns.Add(vremeColumn)
+
         Dim idColumn As New DataGridTextColumn With {
             .Header = Recnik.DajRec("Šifra", Kineski),
             .Binding = New Binding("Sifra"),
@@ -297,15 +306,6 @@ Public Class StampaUlazFront
         }
         GrdStavke.Columns.Add(lokColumn)
 
-        Dim vremeColumn As New DataGridTextColumn With {
-            .Header = Recnik.DajRec("Vreme", Kineski),
-            .Binding = New Binding("Vreme") With {
-                .StringFormat = "HH:mm"
-            },
-            .Width = New DataGridLength(70, DataGridLengthUnitType.Pixel)
-        }
-        GrdStavke.Columns.Add(vremeColumn)
-
         Dim shopColumn As New DataGridTextColumn With {
             .Header = Recnik.DajRec("Prodavnica", Kineski),
             .Binding = New Binding("Prodavnica"),
@@ -317,106 +317,86 @@ Public Class StampaUlazFront
 
     End Sub
 
-    Sub SetTextBoxes()
-        sPanel.Children.Clear()
-
-        ' Broj
-        grdSrednji.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Broj", Kineski),
+    ' Traka za unos (izgled kao kod Artikala): nazivi polja gore (5 px od vrha), polja ispod.
+    ' Desno od polja tri grupe tastera odvojene tankom linijom:
+    '   OK / Cancel (unos stavke) | Novi / Izmeni (dokument) | Nazad / Napred (listanje) | Štampaj / Štampaj Q
+    Private Function DodajNaslov(tekst As String, x As Double) As Label
+        Dim l As New Label With {
+            .Content = Recnik.DajRec(tekst, Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(50, 0, 0, 0)
-        })
-        TxtBroj = New TextBox With {
+            .Margin = New Thickness(x, 5, 0, 0)
+        }
+        sPanel.Children.Add(l)
+        Return l
+    End Function
+
+    Private Function NovoPolje(ime As String, x As Double, sirina As Double) As TextBox
+        Dim t As New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(50, 30, 0, 0),
+            .Margin = New Thickness(x, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 60,
-            .Name = "TxtBroj",
+            .Width = sirina,
+            .Name = ime,
             .TabIndex = 1
         }
+        Grid.SetRow(t, 1)
+        sPanel.Children.Add(t)
+        Return t
+    End Function
+
+    ' tanka uspravna linija izmedju grupa tastera
+    Private Sub DodajLiniju(x As Double)
+        Dim linija As New Border With {
+            .Width = 1,
+            .Background = New SolidColorBrush(ColorConverter.ConvertFromString("#FF9FB6C0")),
+            .Margin = New Thickness(x, 8, 0, 8),
+            .HorizontalAlignment = HorizontalAlignment.Left
+        }
+        Grid.SetRowSpan(linija, 2)
+        sPanel.Children.Add(linija)
+    End Sub
+
+    Private Sub DodajTaster(ime As String, opis As String, ikona As String, klik As RoutedEventHandler, gore As Boolean, x As Double)
+        Dim t As Button = (New Taster()).DajTasterManji(ime, "", Recnik.DajRec(opis, Kineski), "pack://application:,,,/icons/" & ikona, klik, If(gore, 5, 40), x)
+        Grid.SetRowSpan(t, 2)
+        sPanel.Children.Add(t)
+    End Sub
+
+    Sub SetTextBoxes()
+        sPanel.Children.Clear()
+        sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
+
+        ' Broj, datum i vreme dokumenta (ranije iznad trake)
+        DodajNaslov("Broj", 5)
+        TxtBroj = NovoPolje("TxtBroj", 5, 70)
         AddHandler TxtBroj.KeyDown, Sub(s, e)
                                         If e.Key = Key.Enter Then
                                             TxtDatum.Focus()
                                             TxtDatum.SelectAll()
                                         End If
                                     End Sub
-        'Grid.SetRow(TxtBroj, 1)
-        grdSrednji.Children.Add(TxtBroj)
 
-        ' Datum
-        grdSrednji.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Datum", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(130, 0, 0, 0)
-        })
-        TxtDatum = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(130, 30, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 90,
-            .Name = "TxtDatum",
-            .TabIndex = 1
-        }
+        DodajNaslov("Datum", 80)
+        TxtDatum = NovoPolje("TxtDatum", 80, 100)
 
-        grdSrednji.Children.Add(TxtDatum)
-
-        'vreme
-        grdSrednji.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Vreme", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(250, 0, 0, 0)
-        })
-        TxtVreme = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(250, 30, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 60,
-            .Name = "TxtVreme",
-            .TabIndex = 1
-        }
-
-        grdSrednji.Children.Add(TxtVreme)
+        DodajNaslov("Vreme", 185)
+        TxtVreme = NovoPolje("TxtVreme", 185, 65)
 
         ' Sifra
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Šifra", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(170, 0, 0, 0)
-        })
-        TxtSifra = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(170, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 70,
-            .Name = "TxtSifra",
-            .TabIndex = 1
-        }
+        DodajNaslov("Šifra", 255)
+        TxtSifra = NovoPolje("TxtSifra", 255, 70)
         AddHandler TxtSifra.KeyDown, Async Sub(s, e)
                                          If e.Key = Key.Enter Then
+                                             ' bez Novi / Izmeni nema unosa stavki (inace bi se stavke dodale u prikazani dokument)
+                                             If Action <> "New" AndAlso Action <> "Edit" Then
+                                                 PorukaNemaUnosa()
+                                                 Return
+                                             End If
                                              GrdFind.SelectedItems.Clear()
                                              If IsNumeric(TxtSifra.Text) Then
                                                  If Await PostojiLiArtikal(TxtSifra.Text) Then
@@ -429,7 +409,7 @@ Public Class StampaUlazFront
                                                      GrdFind.Visibility = Visibility.Visible
                                                      Dim lok = TxtLokacija.Text
                                                      If ta.Count = 0 Then
-                                                         If MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji. Da li želite da ga unesete?", Kineski), "Greška", MessageBoxButton.YesNo, MessageBoxImage.Question) = MessageBoxResult.Yes Then
+                                                         If MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji. Da li želite da ga unesete?", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.YesNo, MessageBoxImage.Question) = MessageBoxResult.Yes Then
                                                              TekuciDokument = "Artikli"
                                                              Dim af As New ArtikliFront
                                                              af.Prodavnica = PrijavljenaProdavnica
@@ -457,40 +437,21 @@ Public Class StampaUlazFront
                                          End If
                                      End Sub
         AddHandler TxtSifra.TextChanged, Sub(s, e)
-                                             If Action = "New" Then
+                                             If Action = "New" OrElse Action = "Edit" Then
                                                  If TxtSifra.Text = "" Then
                                                      GrdFind.Visibility = Visibility.Hidden
                                                  End If
                                              End If
                                          End Sub
-        Grid.SetRow(TxtSifra, 1)
-        sPanel.Children.Add(TxtSifra)
 
         ' Naziv srpski
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Naziv srpski", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(250, 0, 0, 0)
-        })
-        TxtNazivSrpski = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(250, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 190,
-            .Name = "TxtNazivSrpski",
-            .TabIndex = 1
-        }
+        DodajNaslov("Naziv srpski", 330)
+        TxtNazivSrpski = NovoPolje("TxtNazivSrpski", 330, 190)
         AddHandler TxtNazivSrpski.KeyDown, Sub(s, e)
                                                If e.Key = Key.Enter Then
                                                    GrdFind.SelectedItems.Clear()
-                                                   If Action = "New" Then
-                                                       Dim ta As List(Of Artikal) = Artikli.Where(Function(x) x.NazivSrpski.ToLower.Contains(TxtNazivSrpski.Text.ToLower)).ToList
+                                                   If Action = "New" OrElse Action = "Edit" Then
+                                                       Dim ta As List(Of Artikal) = Artikli.Where(Function(x) SadrziDeo(x.NazivSrpski, TxtNazivSrpski.Text)).ToList
                                                        ta = ta.OrderBy(Function(x) x.NazivSrpski).ThenBy(Function(y) y.Cena).ToList()
                                                        GrdFind.ItemsSource = ta
                                                        GrdFind.Visibility = Visibility.Visible
@@ -504,39 +465,20 @@ Public Class StampaUlazFront
                                                End If
                                            End Sub
         AddHandler TxtNazivSrpski.TextChanged, Sub(s, e)
-                                                   If Action = "New" Then
+                                                   If Action = "New" OrElse Action = "Edit" Then
                                                        If TxtNazivSrpski.Text = "" Then
                                                            GrdFind.Visibility = Visibility.Hidden
                                                        End If
                                                    End If
                                                End Sub
-        Grid.SetRow(TxtNazivSrpski, 1)
-        sPanel.Children.Add(TxtNazivSrpski)
 
         ' Naziv kineski
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Naziv kineski", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(450, 0, 0, 0)
-        })
-        TxtNazivKineski = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(450, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 190,
-            .Name = "TxtNazivKineski",
-            .TabIndex = 1
-        }
+        DodajNaslov("Naziv kineski", 525)
+        TxtNazivKineski = NovoPolje("TxtNazivKineski", 525, 195)
         AddHandler TxtNazivKineski.KeyDown, Sub(s, e)
                                                 If e.Key = Key.Enter Then
-                                                    If Action = "New" Then
-                                                        Dim ta = Artikli.Where(Function(x) x.NazivKineski.Contains(TxtNazivKineski.Text)).ToList
+                                                    If Action = "New" OrElse Action = "Edit" Then
+                                                        Dim ta = Artikli.Where(Function(x) SadrziDeo(x.NazivKineski, TxtNazivKineski.Text)).ToList
                                                         ta = ta.OrderBy(Function(x) x.NazivKineski).ThenBy(Function(y) y.Cena).ToList()
                                                         GrdFind.ItemsSource = ta
                                                         GrdFind.Visibility = Visibility.Visible
@@ -549,64 +491,26 @@ Public Class StampaUlazFront
                                                 End If
                                             End Sub
         AddHandler TxtNazivKineski.TextChanged, Sub(s, e)
-                                                    If Action = "New" Then
+                                                    If Action = "New" OrElse Action = "Edit" Then
                                                         If TxtNazivKineski.Text = "" Then
                                                             GrdFind.Visibility = Visibility.Hidden
                                                         End If
                                                     End If
                                                 End Sub
-        Grid.SetRow(TxtNazivKineski, 1)
-        sPanel.Children.Add(TxtNazivKineski)
 
         ' Cena
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Cena", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(650, 0, 0, 0)
-        })
-        TxtCena = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(650, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 70,
-            .Name = "TxtCena",
-            .TabIndex = 1
-        }
+        DodajNaslov("Cena", 725)
+        TxtCena = NovoPolje("TxtCena", 725, 70)
         AddHandler TxtCena.KeyDown, Sub(s, e)
                                         If e.Key = Key.Enter Then
                                             TxtKolicinaZaStampu.Focus()
                                             TxtKolicinaZaStampu.SelectAll()
                                         End If
                                     End Sub
-        Grid.SetRow(TxtCena, 1)
-        sPanel.Children.Add(TxtCena)
 
         ' Kolicina za stampu
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Kol print", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(730, 0, 0, 0)
-        })
-        TxtKolicinaZaStampu = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(730, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 60,
-            .Name = "TxtKolicinaZaStampu",
-            .TabIndex = 1
-        }
+        DodajNaslov("Kol print", 800)
+        TxtKolicinaZaStampu = NovoPolje("TxtKolicinaZaStampu", 800, 65)
         AddHandler TxtKolicinaZaStampu.KeyDown, Sub(s, e)
                                                     If e.Key = Key.Enter Then
                                                         If TxtKolicinaZaStampu.Text = "" Then
@@ -616,29 +520,10 @@ Public Class StampaUlazFront
                                                         TxtKolicinaUlaz.SelectAll()
                                                     End If
                                                 End Sub
-        Grid.SetRow(TxtKolicinaZaStampu, 1)
-        sPanel.Children.Add(TxtKolicinaZaStampu)
 
         ' Kolicina ulaz
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Kol ulaz", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(800, 0, 0, 0)
-        })
-        TxtKolicinaUlaz = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(800, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 60,
-            .Name = "TxtKolicinaUlaz",
-            .TabIndex = 1
-        }
+        DodajNaslov("Kol ulaz", 870)
+        TxtKolicinaUlaz = NovoPolje("TxtKolicinaUlaz", 870, 65)
         AddHandler TxtKolicinaUlaz.KeyDown, Sub(s, e)
                                                 If e.Key = Key.Enter Then
                                                     If TxtKolicinaUlaz.Text = "" Then
@@ -648,50 +533,59 @@ Public Class StampaUlazFront
                                                     TxtLokacija.SelectAll()
                                                 End If
                                             End Sub
-        Grid.SetRow(TxtKolicinaUlaz, 1)
-        sPanel.Children.Add(TxtKolicinaUlaz)
 
-        ' Lokacija
-        sPanel.Children.Add(New Label With {
-            .Content = Recnik.DajRec("Lokacija", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(3, 8, 0, 0),
-            .Margin = New Thickness(870, 0, 0, 0)
-        })
-        TxtLokacija = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(870, 0, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 60,
-            .Name = "TxtLokacija",
-            .TabIndex = 1
-        }
+        ' Lokacija (Enter = snimanje stavke, isto kao OK)
+        DodajNaslov("Lokacija", 940)
+        TxtLokacija = NovoPolje("TxtLokacija", 940, 75)
         AddHandler TxtLokacija.KeyDown, Sub(s, e)
-                                            If e.Key = Key.Enter Then
-                                                'Dim sifra = TxtSifra.Text
-                                                'Dim ln As List(Of Nalepnica) = Await DajNalepniceZaSifruArtikla(PrijavljenaProdavnica, sifra)
-                                                'If ln.Count > 0 Then
-                                                '    MessageBox.Show(Recnik.DajRec("Već postoji nalepnica za ovaj artikal. Kreirajte nov artikal.", Kineski), "Greška",
-                                                '                    MessageBoxButton.OK, MessageBoxImage.Error)
-                                                '    ArtikliFront.cmdNew_Click(Nothing, Nothing)
-                                                '    Exit Sub
-                                                'End If
-                                                SnimiNovuNalepnicu()
-                                                BrisiPolja()
-                                            End If
+                                            If e.Key = Key.Enter Then cmdOK_Click(Nothing, Nothing)
                                         End Sub
-        Grid.SetRow(TxtLokacija, 1)
-        sPanel.Children.Add(TxtLokacija)
 
-
-
-
+        ' Tasteri (ranije u podmeniju), u grupama
+        DodajTaster("cmdOK", "Snimi stavku", "ok.png", AddressOf cmdOK_Click, True, 1030)
+        DodajTaster("cmdCancel", "Odustani", "cancel.png", AddressOf cmdCancel_Click, False, 1030)
+        DodajLiniju(1074)
+        DodajTaster("cmdNew", "Novi ulaz", "NEW.png", AddressOf cmdNew_Click, True, 1086)
+        DodajTaster("cmdEdit", "Izmena dokumenta", "edit.png", AddressOf cmdEdit_Click, False, 1086)
+        DodajLiniju(1130)
+        DodajTaster("cmdNazad", "Prethodni dokument", "Nazad.png", AddressOf cmdNazad_Click, True, 1142)
+        DodajTaster("cmdNapred", "Sledeći dokument", "Napred.png", AddressOf cmdNapred_Click, False, 1142)
+        DodajLiniju(1186)
+        DodajTaster("cmdPrint", "Štampaj nalepnice svih stavki", "STAMPA.png", AddressOf cmdPrint_Click, True, 1198)
+        DodajTaster("cmdPrintQ", "Štampaj Q nalepnice (izbor štampača)", "StampaQ.png", AddressOf cmdPrintQ_Click, False, 1198)
     End Sub
+
+    ' Traka bez aktivnog unosa: polja prazna, u Broj / Datum je prikazani dokument (ako postoji)
+    Private Sub PrikaziPraznuTraku()
+        Action = ""
+        SetTextBoxes()
+        If Brojevi IsNot Nothing AndAlso TekuciIndeks >= 0 AndAlso TekuciIndeks < Brojevi.Count Then
+            TxtBroj.Text = Brojevi(TekuciIndeks).ToString()
+            If Stavke IsNot Nothing AndAlso Stavke.Count > 0 Then TxtDatum.Text = If(IsDate(Stavke(0).Datum), CDate(Stavke(0).Datum).ToString("dd.MM.yyyy"), Stavke(0).Datum)
+        End If
+    End Sub
+
+    ' OK = snimanje stavke (isto kao Enter u polju Lokacija)
+    Async Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
+        If Action <> "New" AndAlso Action <> "Edit" Then
+            PorukaNemaUnosa()
+            Return
+        End If
+        ' polja se brisu samo ako je stavka stvarno snimljena (inace korisnik ispravlja unos)
+        If Await SnimiNovuNalepnicu() Then BrisiPolja()
+    End Sub
+
+    Private Sub PorukaNemaUnosa()
+        MessageBox.Show(Recnik.DajRec("Kliknite Novi za novi ulaz ili Izmeni za dodavanje stavki u prikazani dokument.", Kineski),
+                        Recnik.DajRec("Informacija", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
+    End Sub
+
+    ' Cancel zavrsava unos: traka ostaje, prazna
+    Sub cmdCancel_Click(sender As Object, e As RoutedEventArgs)
+        GrdFind.Visibility = Visibility.Hidden
+        PrikaziPraznuTraku()
+    End Sub
+
 
     Sub buttonPanel()
         modulGrid.Children.Clear()
@@ -706,23 +600,8 @@ Public Class StampaUlazFront
         }
         modulGrid.Children.Add(lblImports)
 
-        Dim cmdNew As Button = (New Taster()).DajTasterVeci("cmdNew", Recnik.DajRec("Novi", Kineski), Recnik.DajRec("Unos novog artikla", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 200)
-        modulGrid.Children.Add(cmdNew)
-
-        Dim cmdEdit As Button = (New Taster()).DajTasterVeci("cmdEdit", Recnik.DajRec("Izmeni", Kineski), Recnik.DajRec("Izmena dokumenta", Kineski), "pack://application:,,,/icons/edit.png", AddressOf cmdEdit_Click, 255)
-        modulGrid.Children.Add(cmdEdit)
-
-        Dim cmdNapred As Button = (New Taster()).DajTasterVeci("cmdNapred", Recnik.DajRec("Napred", Kineski), Recnik.DajRec("Sledeći dokument", Kineski), "pack://application:,,,/icons/Napred.png", AddressOf cmdNapred_Click, 310)
-        modulGrid.Children.Add(cmdNapred)
-
-        Dim cmdNazad As Button = (New Taster()).DajTasterVeci("cmdNazad", Recnik.DajRec("Nazad", Kineski), Recnik.DajRec("Prethodni dokument", Kineski), "pack://application:,,,/icons/Nazad.png", AddressOf cmdNazad_Click, 365)
-        modulGrid.Children.Add(cmdNazad)
-
-        Dim cmdPrint As Button = (New Taster()).DajTasterVeci("cmdPrint", Recnik.DajRec("Štampaj", Kineski), Recnik.DajRec("Štampaj nalepnice svih stavki", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrint_Click, 420)
-        modulGrid.Children.Add(cmdPrint)
-
-        Dim cmdPrintQ As Button = (New Taster()).DajTasterVeci("cmdPrintQ", Recnik.DajRec("Štampaj Q", Kineski), Recnik.DajRec("Štampaj nalepnice svih stavki", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrintQ_Click, 475)
-        modulGrid.Children.Add(cmdPrintQ)
+        ' Novi, Izmeni, Nazad, Napred, Štampaj i Štampaj Q su u traci za unos (SetTextBoxes),
+        ' pa Ulaz/Print nema podmeni
 
         'Dim cmdPreview As Button = (New Taster()).DajTasterVeci("cmdPreview", Recnik.DajRec("Preview", Kineski), Recnik.DajRec("Pregled pre štampe", Kineski), "pack://application:,,,/icons/preview32.png", AddressOf cmdPreview_Click, 310)
         'modulGrid.Children.Add(cmdPreview)
@@ -751,7 +630,7 @@ Public Class StampaUlazFront
                 Brojevi = Brojevi.OrderByDescending(Function(x) x).ToList()
 
             Else
-                MessageBox.Show(Recnik.DajRec("Greška pri dobijanju broja nalepnice", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(Recnik.DajRec("Greška pri dobijanju broja nalepnice", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End If
         Else
             BrisiPolja()
@@ -766,15 +645,20 @@ Public Class StampaUlazFront
     End Sub
 
     Async Sub cmdEdit_Click(sender As Object, e As RoutedEventArgs)
+        If UnosIzUlaza = False AndAlso (Brojevi Is Nothing OrElse TekuciIndeks < 0 OrElse TekuciIndeks >= Brojevi.Count) Then
+            MessageBox.Show(Recnik.DajRec("Nema dokumenta za izmenu. Kliknite Novi za novi ulaz.", Kineski),
+                            Recnik.DajRec("Informacija", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
+            Return
+        End If
         Action = "Edit"
         'sPanel.Children.Clear()
         SetTextBoxes()
 
         TekuciDokument = "EditUlazStampa"
         DokumentacioniPut.Add(TekuciDokument)
-        TxtBroj.Text = Brojevi(TekuciIndeks)
 
         If UnosIzUlaza = False Then
+            TxtBroj.Text = Brojevi(TekuciIndeks)
             BrisiPolja()
             If Stavke.Count > 0 Then TxtDatum.Text = Stavke(0).Datum.ToString()
         Else
@@ -803,26 +687,28 @@ Public Class StampaUlazFront
     End Sub
 
     Async Sub cmdNapred_Click(sender As Object, e As RoutedEventArgs)
+        If Brojevi Is Nothing OrElse Brojevi.Count = 0 Then Return
         If TekuciIndeks > 0 Then
             TekuciIndeks -= 1
         End If
 
-
         Stavke = Await DajNalepniceZaBroj(PrijavljenaProdavnica, Brojevi(TekuciIndeks), UserName)
         GrdStavke.ItemsSource = Stavke
-        grdSrednji.Children.Clear()
-        sPanel.Children.Clear()
+        GrdFind.Visibility = Visibility.Hidden
+        ' traka ostaje (prazna), sa brojem i datumom prikazanog dokumenta
+        PrikaziPraznuTraku()
     End Sub
 
     Async Sub cmdNazad_Click(sender As Object, e As RoutedEventArgs)
+        If Brojevi Is Nothing OrElse Brojevi.Count = 0 Then Return
         If TekuciIndeks < Brojevi.Count - 1 Then
             TekuciIndeks += 1
         End If
 
         Stavke = Await DajNalepniceZaBroj(PrijavljenaProdavnica, Brojevi(TekuciIndeks), UserName)
         GrdStavke.ItemsSource = Stavke
-        grdSrednji.Children.Clear()
-        sPanel.Children.Clear()
+        GrdFind.Visibility = Visibility.Hidden
+        PrikaziPraznuTraku()
     End Sub
 
     Async Sub cmdPrint_Click(sender As Object, e As RoutedEventArgs)
@@ -890,7 +776,7 @@ Public Class StampaUlazFront
                                 stikeri.Add(_sticker, Kolicina)
                         End Select
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -958,7 +844,7 @@ Public Class StampaUlazFront
                         End Select
 
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -1023,7 +909,7 @@ Public Class StampaUlazFront
 
                         stikeri.Add(_sticker, Kolicina)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -1072,7 +958,7 @@ Public Class StampaUlazFront
                         stikeri.Add(_sticker, Kolicina)
 
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -1108,7 +994,7 @@ Public Class StampaUlazFront
                         '_printer = New NalepnicaPrinter(33.5, 19, 2, 3) ' 32x20mm, gap 2mm, 3 po redu
                         '_printer.PrintLabels(_sticker, nalepnica.KolicinaZaStampu)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -1134,14 +1020,16 @@ Public Class StampaUlazFront
 
                         '_printer.PrintLabels(_sticker, nalepnica.KolicinaZaStampu)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
         End If
     End Sub
 
-    Async Sub SnimiNovuNalepnicu()
+    ' True = stavka je snimljena
+    Async Function SnimiNovuNalepnicu() As Task(Of Boolean)
+        Dim snimljeno As Boolean = False
         If Action = "New" Or Action = "Edit" Then
             Try
 
@@ -1159,23 +1047,32 @@ Public Class StampaUlazFront
                 .Prodavnica = PrijavljenaProdavnica,
                 .UserName = UserName
             }
-                Stavke.Add(newNalepnica)
                 Dim r As Response = Await SnimiNalepnicu(newNalepnica, True)
+                ' lokalni API prvo snima u bazu prodavnice, pa salje centrali; greska moze biti i samo
+                ' u slanju centrali (stavka je ipak snimljena), pa se stavka prikazuje uz upozorenje -
+                ' ponovno snimanje bi napravilo duplikat
+                If r Is Nothing OrElse r.Status <> "OK" Then
+                    MessageBox.Show(Recnik.DajRec("Upozorenje pri snimanju stavke: ", Kineski) & If(r Is Nothing, "", Recnik.DajRec(r.Message, Kineski)),
+                                    Recnik.DajRec("Upozorenje", Kineski), MessageBoxButton.OK, MessageBoxImage.Warning)
+                End If
+                Stavke.Add(newNalepnica)
+                snimljeno = True
                 If StampaNalepnicaPriUnosu Then
                     Dim art As Artikal = Await DajArtikalPoSifri(PrijavljenaProdavnica, newNalepnica.Sifra, True)
                     If art IsNot Nothing Then
                         StampajNalepnicu(art, newNalepnica, newNalepnica.KolicinaZaStampu)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Catch ex As Exception
-                MessageBox.Show(ex.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(ex.Message, Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             End Try
         End If
         GrdStavke.ItemsSource = Nothing
         GrdStavke.ItemsSource = Stavke
-    End Sub
+        Return snimljeno
+    End Function
 
     Function NadjiArtikalPoSifri(sifra As Integer) As Artikal
         Return Artikli.FirstOrDefault(Function(x) x.Sifra = sifra)
@@ -1248,7 +1145,7 @@ Public Class StampaUlazFront
                     If art IsNot Nothing Then
                         StampajNalepnicu(art, nalepnica, nalepnica.KolicinaZaStampu)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next
@@ -1260,7 +1157,7 @@ Public Class StampaUlazFront
                     If art IsNot Nothing Then
                         StampajNalepnicu(art, nalepnica, nalepnica.KolicinaZaStampu)
                     Else
-                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                        MessageBox.Show(Recnik.DajRec("Artikal sa ovom šifrom ne postoji", Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
                     End If
                 End If
             Next

@@ -23,7 +23,7 @@
     Public Sub SetInterface()
         mainPanel.Children.Clear()
         grdUlaz.Children.Clear()
-        sPanel.Background = Brushes.White
+        sPanel.Background = Taster.BojaTrake()
 
         dGrid1 = New DataGrid With {
             .Name = "dGrid1",
@@ -61,16 +61,15 @@
         dGrid1.Visibility = Visibility.Visible
         Grid.SetRowSpan(dGrid1, 3)
 
-        sPanel.Children.Clear()
         dGrid1.ItemsSource = Nothing
         dGrid1.Columns.Clear()
         dGrid1.AutoGenerateColumns = False
         ConfigureDataGridColumns()
         dGrid1.ItemsSource = Popisi
 
-
-
         ButtonPanel()
+        ' traka se vidi odmah (popis jos nije izabran)
+        SetTextBoxes()
     End Sub
 
     Private Sub ConfigureDataGridColumns()
@@ -97,48 +96,65 @@
 
     End Sub
 
+    ' Traka (izgled kao kod Artikala): levo izabrani popis, pa vrednost popisa,
+    ' desno | Knjizenje (onemoguceno) | oznaka "U izradi"
     Public Sub SetTextBoxes()
         sPanel.Children.Clear()
+        sPanel.Background = Taster.BojaTrake()
 
+        ' naziv izabranog popisa (popunjava IspisPopisa), preko oba reda
         lblPopis = New Label With {
             .Name = "lblPopis",
-            .FontSize = 20,
-            .FontWeight = FontWeights.Bold,
-            .Foreground = Brushes.DarkGray,
-            .Margin = New Thickness(50, 0, 0, 0),
+            .Content = Recnik.DajRec("Izaberite popis u tabeli", Kineski),
+            .FontSize = 18,
+            .FontWeight = FontWeights.SemiBold,
+            .Foreground = New SolidColorBrush(ColorConverter.ConvertFromString("#FF4F6D7A")),
+            .Margin = New Thickness(5, 0, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Center,
             .Visibility = Visibility.Visible
         }
+        Grid.SetRowSpan(lblPopis, 2)
         sPanel.Children.Add(lblPopis)
-
-        TxtVrednost = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(450, 10, 0, 0),
-            .HorizontalAlignment = HorizontalAlignment.Right,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 80,
-            .Name = "TxtVrednost",
-            .TabIndex = 1,
-            .HorizontalContentAlignment = HorizontalAlignment.Right
-        }
-
-        sPanel.Children.Add(TxtVrednost)
 
         lblVrednost = New Label With {
             .Name = "lblVrednost",
-            .Content = "Vrednost popisa:",
-            .FontSize = 16,
-            .FontWeight = FontWeights.Bold,
-            .Foreground = Brushes.DarkGray,
-            .Margin = New Thickness(1250, 5, 0, 0),
+            .Content = Recnik.DajRec("Vrednost popisa", Kineski),
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Margin = New Thickness(420, 5, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Visibility = Visibility.Visible
         }
         sPanel.Children.Add(lblVrednost)
 
+        TxtVrednost = New TextBox With {
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(425, 0, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .Height = 25,
+            .Width = 120,
+            .Name = "TxtVrednost",
+            .TabIndex = 1,
+            .IsReadOnly = True,
+            .HorizontalContentAlignment = HorizontalAlignment.Right
+        }
+        Grid.SetRow(TxtVrednost, 1)
+        sPanel.Children.Add(TxtVrednost)
+
+        ' Knjizenje (ranije u podmeniju) - vidi se, ali je onemoguceno dok je modul u izradi
+        sPanel.Children.Add(Taster.DajLiniju(565))
+        Dim cmdKnjizi As Button = (New Taster()).DajTasterManji("cmdKnjizi", "", Recnik.DajRec("Knjiženje popisa", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdKnjizi_Click, 22, 577)
+        Grid.SetRowSpan(cmdKnjizi, 2)
+        Taster.Onemoguci(cmdKnjizi)
+        sPanel.Children.Add(cmdKnjizi)
+
+        sPanel.Children.Add(Taster.DajLiniju(621))
+        sPanel.Children.Add(Taster.DajOznakuUIzradi(635))
     End Sub
 
     Public Sub IspisPopisa(broj As Integer, datum As Date)
@@ -158,10 +174,7 @@
             .VerticalAlignment = VerticalAlignment.Top
         }
         modulGrid.Children.Add(lblImports)
-
-        Dim cmdKnjizi As Button = (New Taster()).DajTasterVeci("cmdKnjizi", Recnik.DajRec("Knjiženje", Kineski), Recnik.DajRec("Knjiženje popisa", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdKnjizi_Click, 200)
-        modulGrid.Children.Add(cmdKnjizi)
-
+        ' Knjizenje je u traci (SetTextBoxes), onemoguceno dok je modul u izradi
     End Sub
 
     Public Async Sub cmdKnjizi_Click(sender As Object, e As RoutedEventArgs)

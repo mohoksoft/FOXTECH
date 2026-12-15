@@ -79,7 +79,8 @@ Public Class ArtikliFront
                                                         TxtPopust.Text = selectedCategory.Popust
                                                         ChkPopustAktivan.IsChecked = selectedCategory.PopustAktivan
                                                     Else
-                                                        sPanel.Children.Clear()
+                                                        ' vise izabranih artikala (npr. za stampu): traka ostaje, prazna
+                                                        PrikaziPraznuTraku()
                                                     End If
 
                                                 End If
@@ -94,25 +95,19 @@ Public Class ArtikliFront
 
                                                           Dim item As Artikal = CType(e.Row.Item, Artikal)
 
+                                                          ' naziv polja iz vezivanja kolone (ne zavisi od redosleda kolona -
+                                                          ' korisnik moze da prevuce kolonu na drugo mesto)
                                                           Dim columnName As String = CType(e.Column.Header, String)
-                                                          Select Case e.Column.DisplayIndex
-                                                              Case 2
-                                                                  columnName = "NazivKineski"
-                                                              Case 1
-                                                                  columnName = "NazivSrpski"
-                                                              Case 3
-                                                                  columnName = "Opis"
-                                                              Case 5
-                                                                  columnName = "BarCod"
-                                                              Case 7
-                                                                  columnName = "Cena"
-                                                              Case 8
-                                                                  columnName = "Zaliha"
-                                                              Case 9
-                                                                  columnName = "Pasivan"
-                                                              Case 6
-                                                                  columnName = "TipPoreskeStope"
-                                                          End Select
+                                                          Dim kol = TryCast(e.Column, DataGridBoundColumn)
+                                                          Dim veza = If(kol Is Nothing, Nothing, TryCast(kol.Binding, Binding))
+                                                          Dim dozvoljena As String() = {"NazivSrpski", "NazivKineski", "Opis", "JedinicaMere", "BarCod", "TipPoreskeStope", "Cena", "Zaliha", "Pasivan"}
+                                                          If veza Is Nothing OrElse veza.Path Is Nothing OrElse Not dozvoljena.Contains(veza.Path.Path) Then
+                                                              ' npr. Sifra se ne menja u tabeli
+                                                              e.Cancel = True
+                                                              MsgBox(Recnik.DajRec("Polje ", Kineski) & columnName & Recnik.DajRec(" se ne moze korigovati", Kineski), MsgBoxStyle.Critical)
+                                                              Return
+                                                          End If
+                                                          columnName = veza.Path.Path
 
                                                           Try
                                                               Dim origArt As Artikal = Await DajArtikalPoSifri(PrijavljenaProdavnica, item.Sifra, True)
@@ -137,7 +132,7 @@ Public Class ArtikliFront
                                                                   End Select
                                                               Else
                                                                   Dim r = Await UpdateArtikal(item, True)
-                                                                  MessageBox.Show(Recnik.DajRec("Artikal je ažuriran.", Kineski), "Informacija",
+                                                                  MessageBox.Show(Recnik.DajRec("Artikal je ažuriran.", Kineski), Recnik.DajRec("Informacija", Kineski),
                                                                                   MessageBoxButton.OK, MessageBoxImage.Information)
                                                               End If
 
@@ -147,7 +142,7 @@ Public Class ArtikliFront
 
                                                       End If
                                                   Else
-                                                      sPanel.Children.Clear()
+                                                      PrikaziPraznuTraku()
                                                   End If
                                               End If
                                           End Sub
@@ -169,6 +164,47 @@ Public Class ArtikliFront
         ConfigureDataGridColumns()
         ButtonPanel()
 
+        ' traka za unos (gore) se vidi odmah, prazna; unos novog artikla tek tasterom Novi,
+        ' izmena izborom artikla u tabeli
+        PrikaziPraznuTraku()
+
+    End Sub
+
+    ' tanka uspravna linija izmedju grupa tastera u traci za unos
+    Private Sub DodajLiniju(x As Double)
+        Dim linija As New Border With {
+            .Width = 1,
+            .Background = New SolidColorBrush(ColorConverter.ConvertFromString("#FF9FB6C0")),
+            .Margin = New Thickness(x, 8, 0, 8),
+            .HorizontalAlignment = HorizontalAlignment.Left
+        }
+        Grid.SetRowSpan(linija, 2)
+        sPanel.Children.Add(linija)
+    End Sub
+
+    Private Sub PrikaziPraznuTraku()
+        SetTextBoxes()
+        Action = ""
+        sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
+    End Sub
+
+    ' Traka za unos u rezimu "novi artikal" (taster Novi): prazna polja, nova sifra (sledeca slobodna)
+    ' stize sa servera, kursor u polju Sifra.
+    Private Async Sub PripremiNoviUnos(fokus As Boolean)
+        SetTextBoxes()
+        Action = "New"
+        sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
+        Dim poljeSifra As TextBox = TxtSifra
+        If fokus Then poljeSifra.Focus()
+
+        Dim r As Response = Await DajNovuSifruArtikla(True)
+        ' u medjuvremenu je traka mozda ponovo napravljena (izbor artikla u gridu, drugi modul...)
+        If poljeSifra IsNot TxtSifra OrElse Action <> "New" Then Return
+        If r IsNot Nothing AndAlso r.Status = "OK" Then
+            If poljeSifra.Text = "" Then poljeSifra.Text = r.Message
+        ElseIf fokus Then
+            MessageBox.Show(If(r Is Nothing, "", r.Message), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
+        End If
     End Sub
 
     Public Sub ButtonPanel()
@@ -184,65 +220,22 @@ Public Class ArtikliFront
         }
         modulGrid.Children.Add(lblImports)
 
-        Dim cmdNew As Button = (New Taster()).DajTasterVeci("cmdNew", Recnik.DajRec("Novi", Kineski), Recnik.DajRec("Unos novog artikla", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 200)
-        modulGrid.Children.Add(cmdNew)
-
+        ' Novi, Print i Broj komada za stampu su u traci za unos (SetTextBoxes), pored OK i Cancel
         Dim cmdImport As Button = (New Taster()).DajTasterVeci("cmdImport", Recnik.DajRec("Import DBF", Kineski), Recnik.DajRec("Uvoz novih artikala iz DBF tabele", Kineski), "pack://application:,,,/icons/Import.png", AddressOf cmdImport_Click, 255)
         modulGrid.Children.Add(cmdImport)
 
         Dim cmdImportExcel As Button = (New Taster()).DajTasterVeci("cmdImportExcel", Recnik.DajRec("Import Excel", Kineski), Recnik.DajRec("Uvoz novih artikala iz Excel tabele", Kineski), "pack://application:,,,/icons/Import.png", AddressOf cmdImportExcel_Click, 310)
         modulGrid.Children.Add(cmdImportExcel)
-
-        Dim cmdPrint As Button = (New Taster()).DajTasterVeci("cmdPrint", Recnik.DajRec("Print", Kineski), Recnik.DajRec("Štampanje BarCod nalepnica", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrint_Click, 365)
-        modulGrid.Children.Add(cmdPrint)
-
-        'broj komada za stampu
-        Dim lblBrojKomada As New Label With {
-            .Content = Recnik.DajRec("Broj komada za štampu", Kineski),
-            .FontSize = 14,
-            .Foreground = Brushes.White,
-            .Margin = New Thickness(10, 430, 0, 10)
-        }
-        modulGrid.Children.Add(lblBrojKomada)
-
-        TxtBrojKomada = New TextBox With {
-            .FontSize = 14,
-            .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(15, 460, 0, 10),
-            .HorizontalAlignment = HorizontalAlignment.Left,
-            .VerticalAlignment = VerticalAlignment.Top,
-            .Height = 25,
-            .Width = 50,
-            .Text = "1",
-            .Name = "TxtBrojKomada",
-            .TabIndex = 1
-        }
-        AddHandler TxtBrojKomada.GotFocus, Sub(s, e)
-                                               TxtBrojKomada.Select(0, 1)
-                                           End Sub
-        modulGrid.Children.Add(TxtBrojKomada)
-
-        Dim cmdBrisanje As Button = (New Taster()).DajTasterVeci("cmdBrisanje", Recnik.DajRec("Brisanje", Kineski), Recnik.DajRec("Brisanje artikla iz šifarnika", Kineski), "pack://application:,,,/icons/warning16.png", AddressOf cmdBrisanje_Click, 500)
-        modulGrid.Children.Add(cmdBrisanje)
+        ' Brisanje je u traci za unos (SetTextBoxes)
     End Sub
 
-    Public Async Sub cmdNew_Click(sender As Object, e As RoutedEventArgs)
-        SetTextBoxes()
-        Action = "New"
-
+    Public Sub cmdNew_Click(sender As Object, e As RoutedEventArgs)
         TekuciDokument = "NoviArtikli"
         DokumentacioniPut.Add(TekuciDokument)
 
-        Dim r As Response = Await DajNovuSifruArtikla(True)
-        If r.Status = "OK" Then
-            TxtSifra.Text = r.Message
-        Else
-            MessageBox.Show(r.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
-        End If
-
-        sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
-        TxtSifra.Focus()
+        ' izabrani artikal u gridu se otpusta da se ne bi mislilo da se on menja
+        If dGrid1 IsNot Nothing Then dGrid1.UnselectAll()
+        PripremiNoviUnos(True)
     End Sub
 
     Public Sub cmdEdit_Click(sender As Object, e As RoutedEventArgs)
@@ -264,7 +257,7 @@ Public Class ArtikliFront
             ChkPasivan.IsChecked = selectedCategory.Pasivan
             TxtSifra.Focus()
         Else
-            MessageBox.Show("Select a product to edit.")
+            MessageBox.Show(Recnik.DajRec("Izaberite artikal za izmenu.", Kineski))
         End If
     End Sub
 
@@ -383,17 +376,17 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Šifra", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(0, 0, 0, 0)
+            .Margin = New Thickness(5, 5, 0, 0)
         })
         TxtSifra = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(0, 0, 0, 0),
+            .Margin = New Thickness(5, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 60,
+            .Width = 70,
             .Name = "TxtSifra",
             .TabIndex = 1
         }
@@ -412,13 +405,13 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Naziv srpski", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(70, 0, 0, 0)
+            .Margin = New Thickness(80, 5, 0, 0)
         })
         TxtNazivSrpski = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(70, 0, 0, 0),
+            .Margin = New Thickness(80, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -440,18 +433,18 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Naziv kineski", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(270, 0, 0, 0)
+            .Margin = New Thickness(275, 5, 0, 0)
         })
 
         TxtNazivKineski = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(270, 0, 0, 0),
+            .Margin = New Thickness(275, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 190,
+            .Width = 195,
             .Name = "TxtNazivKineski",
             .TabIndex = 2
         }
@@ -469,18 +462,18 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Opis", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(470, 0, 0, 0)
+            .Margin = New Thickness(475, 5, 0, 0)
         })
 
         TxtOpis = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(470, 0, 0, 0),
+            .Margin = New Thickness(475, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 190,
+            .Width = 195,
             .Name = "TxtOpis",
             .TabIndex = 2
         }
@@ -498,18 +491,18 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("J.mere", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(670, 0, 0, 0)
+            .Margin = New Thickness(675, 5, 0, 0)
         })
 
         TxtJM = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(670, 0, 0, 0),
+            .Margin = New Thickness(675, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 50,
+            .Width = 55,
             .Name = "TxtJM",
             .TabIndex = 2
         }
@@ -527,14 +520,14 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("BarCod", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(730, 0, 0, 0)
+            .Margin = New Thickness(735, 5, 0, 0)
         })
 
         TxtBarKod = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(730, 0, 0, 0),
+            .Margin = New Thickness(735, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -556,7 +549,7 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("P. stopa", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(840, 0, 0, 0)
+            .Margin = New Thickness(845, 5, 0, 0)
         })
 
         TxtPoreskaStopa = New TextBox With {
@@ -567,7 +560,7 @@ Public Class ArtikliFront
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 50,
+            .Width = 60,
             .Name = "TxtPoreskaStopa",
             .TabIndex = 2
         }
@@ -585,18 +578,18 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Cena", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(910, 0, 0, 0)
+            .Margin = New Thickness(915, 5, 0, 0)
         })
 
         TxtCena = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(910, 0, 0, 0),
+            .Margin = New Thickness(915, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
-            .Width = 60,
+            .Width = 70,
             .Name = "TxtCena",
             .TabIndex = 2
         }
@@ -662,14 +655,14 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Lager", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(980, 0, 0, 0)
+            .Margin = New Thickness(990, 5, 0, 0)
         })
 
         TxtZaliha = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
             .Padding = New Thickness(0, 3, 0, 0),
-            .Margin = New Thickness(980, 0, 0, 0),
+            .Margin = New Thickness(990, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -688,10 +681,10 @@ Public Class ArtikliFront
             .Content = Recnik.DajRec("Pasivan", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(1070, 0, 0, 0)
+            .Margin = New Thickness(1070, 5, 0, 0)
         })
         ChkPasivan = New CheckBox With {
-            .Margin = New Thickness(1070, 0, 0, 0),
+            .Margin = New Thickness(1080, 0, 0, 0),
             .IsChecked = False,
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
@@ -703,8 +696,8 @@ Public Class ArtikliFront
         sPanel.Children.Add(ChkPasivan)
 
         ' OK and Cancel Buttons
-        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi podatke u bazu", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 1, 1140)
-        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 35, 1140)
+        Dim cmdOK As Button = (New Taster()).DajTasterManji("cmdOK", "", Recnik.DajRec("Snimi podatke u bazu", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdOK_Click, 5, 1140)
+        Dim cmdCancel As Button = (New Taster()).DajTasterManji("cmdCancel", "", Recnik.DajRec("Odustani", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdCancel_Click, 40, 1140)
 
         Grid.SetRow(cmdOK, 0)
         Grid.SetRow(cmdCancel, 0)
@@ -712,9 +705,130 @@ Public Class ArtikliFront
         Grid.SetRowSpan(cmdCancel, 2)
         sPanel.Children.Add(cmdOK)
         sPanel.Children.Add(cmdCancel)
+
+        ' Raspored desno od polja, u tri grupe odvojene tankom linijom:
+        '   OK / Cancel (snimanje unosa) | Novi / Brisanje (artikal) | Komada + Print (nalepnice)
+        DodajLiniju(1184)
+
+        Dim cmdNovi As Button = (New Taster()).DajTasterManji("cmdNew", "", Recnik.DajRec("Novi artikal", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdNew_Click, 5, 1196)
+        Dim cmdBrisi As Button = (New Taster()).DajTasterManji("cmdBrisanje", "", Recnik.DajRec("Brisanje artikla iz šifarnika", Kineski), "pack://application:,,,/icons/Brisanje.png", AddressOf cmdBrisanje_Click, 40, 1196)
+        Grid.SetRowSpan(cmdNovi, 2)
+        Grid.SetRowSpan(cmdBrisi, 2)
+        sPanel.Children.Add(cmdNovi)
+        sPanel.Children.Add(cmdBrisi)
+
+        DodajLiniju(1240)
+
+        ' broj komada: vrednost se pamti i kad se traka ponovo napravi (izbor drugog artikla)
+        Dim brojKomada As String = If(TxtBrojKomada IsNot Nothing AndAlso TxtBrojKomada.Text <> "", TxtBrojKomada.Text, "1")
+        lblBrojKomada = New Label With {
+            .Content = Recnik.DajRec("Broj komada za štampu", Kineski),
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Margin = New Thickness(1248, 5, 0, 0)
+        }
+        sPanel.Children.Add(lblBrojKomada)
+        ' Print desno od broja komada, u visini polja
+        Dim cmdStampa As Button = (New Taster()).DajTasterManji("cmdPrint", "", Recnik.DajRec("Štampa nalepnica za izabrane artikle", Kineski), "pack://application:,,,/icons/STAMPA.png", AddressOf cmdPrint_Click, 40, 1310)
+        Grid.SetRowSpan(cmdStampa, 2)
+        sPanel.Children.Add(cmdStampa)
+
+        TxtBrojKomada = New TextBox With {
+            .FontSize = 14,
+            .Foreground = Brushes.Black,
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(1252, 0, 0, 0),
+            .HorizontalAlignment = HorizontalAlignment.Left,
+            .VerticalAlignment = VerticalAlignment.Top,
+            .Height = 25,
+            .Width = 50,
+            .Text = brojKomada,
+            .Name = "TxtBrojKomada",
+            .ToolTip = Recnik.DajRec("Broj komada za štampu", Kineski)
+        }
+        AddHandler TxtBrojKomada.GotFocus, Sub(s, e) CType(s, TextBox).SelectAll()
+        Grid.SetRow(TxtBrojKomada, 1)
+        sPanel.Children.Add(TxtBrojKomada)
+
+        ' pozicije iznad su za siroki ekran; na uzem se traka sabija da svi tasteri ostanu vidljivi
+        pocetneX.Clear()
+        For Each el As UIElement In sPanel.Children
+            Dim fe = TryCast(el, FrameworkElement)
+            If fe IsNot Nothing Then pocetneX(fe) = fe.Margin.Left
+        Next
+        If Not sabijanjePovezano Then
+            sabijanjePovezano = True
+            AddHandler sPanel.SizeChanged, Sub(s, e) RasporediTraku()
+        End If
+        RasporediTraku()
+    End Sub
+
+    ' ---- Traka na manjim ekranima ----
+    ' Polja i tasteri su postavljeni za sirinu ~1410 px. Kad je traka uza, nazivi (srpski, kineski, opis)
+    ' se suzavaju, ostala polja i tasteri se pomeraju ulevo, a "Broj komada za štampu" postaje "Komada".
+    Private lblBrojKomada As Label
+    Private ReadOnly pocetneX As New Dictionary(Of FrameworkElement, Double)
+    Private sabijanjePovezano As Boolean
+    Private ReadOnly SirinaNaziva As Double() = {190, 195, 195}        ' srpski, kineski, opis (pocetna sirina)
+    Private ReadOnly PocetakNaziva As Double() = {80, 275, 475}        ' x pocetak te kolone
+    Private Const MinSirinaNaziva As Double = 80
+
+    Private Shared Function SirinaTeksta(lbl As Label, tekst As String) As Double
+        Dim l As New Label With {.Content = tekst, .FontSize = lbl.FontSize, .Padding = lbl.Padding}
+        l.Measure(New Size(Double.PositiveInfinity, Double.PositiveInfinity))
+        Return l.DesiredSize.Width
+    End Function
+
+    Private Sub RasporediTraku()
+        ' traka trenutno pripada drugom modulu ili jos nije izmerena
+        If TxtSifra Is Nothing OrElse TxtSifra.Parent IsNot sPanel OrElse lblBrojKomada Is Nothing Then Return
+        Dim w As Double = sPanel.ActualWidth
+        If w <= 0 Then Return
+
+        Dim punNaziv As String = Recnik.DajRec("Broj komada za štampu", Kineski)
+        Dim kratakNaziv As String = Recnik.DajRec("Komada", Kineski)
+        Dim xKomada As Double = 1248, krajTastera As Double = 1342, rezerva As Double = 8
+
+        Dim treba As Double = Math.Max(krajTastera, xKomada + SirinaTeksta(lblBrojKomada, punNaziv)) + rezerva
+        Dim sabij As Double = 0
+        If w >= treba Then
+            lblBrojKomada.Content = punNaziv
+        Else
+            lblBrojKomada.Content = kratakNaziv
+            treba = Math.Max(krajTastera, xKomada + SirinaTeksta(lblBrojKomada, kratakNaziv)) + rezerva
+            sabij = Math.Max(0, treba - w)
+        End If
+
+        ' koliko se suzava svaka kolona naziva (srazmerno, ne ispod minimuma)
+        Dim ukupno As Double = SirinaNaziva.Sum()
+        Dim suzenje(2) As Double
+        For i As Integer = 0 To 2
+            suzenje(i) = Math.Min(SirinaNaziva(i) - MinSirinaNaziva, sabij * SirinaNaziva(i) / ukupno)
+        Next
+
+        For Each par In pocetneX
+            Dim fe As FrameworkElement = par.Key
+            Dim x As Double = par.Value
+            Dim pomak As Double = 0
+            For i As Integer = 0 To 2
+                ' elementi desno od kolone i se pomeraju za njeno suzenje
+                If x >= PocetakNaziva(i) + SirinaNaziva(i) Then pomak += suzenje(i)
+            Next
+            Dim m As Thickness = fe.Margin
+            fe.Margin = New Thickness(x - pomak, m.Top, m.Right, m.Bottom)
+        Next
+        TxtNazivSrpski.Width = SirinaNaziva(0) - suzenje(0)
+        TxtNazivKineski.Width = SirinaNaziva(1) - suzenje(1)
+        TxtOpis.Width = SirinaNaziva(2) - suzenje(2)
     End Sub
 
     Public Async Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
+        If Action = "" Then
+            MessageBox.Show(Recnik.DajRec("Kliknite Novi za unos novog artikla ili izaberite artikal u tabeli za izmenu.", Kineski),
+                            Recnik.DajRec("Informacija", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
+            Return
+        End If
+
         If TxtNazivSrpski.Text = "" Then
             MessageBox.Show(Recnik.DajRec("Srpski naziv je obavezan.", Kineski))
             Return
@@ -753,7 +867,7 @@ Public Class ArtikliFront
         If Action = "New" Then
             r = Await SnimiArtikal(art, True)
             If r.Status <> "OK" Then
-                MsgBox(Recnik.DajRec("Greška prilikom snimanja artikla: " & r.Message, Kineski), MsgBoxStyle.Critical)
+                MsgBox(Recnik.DajRec("Greška prilikom snimanja artikla: ", Kineski) & Recnik.DajRec(r.Message, Kineski), MsgBoxStyle.Critical)
                 Return
             End If
         ElseIf Action = "Edit" Then
@@ -766,22 +880,38 @@ Public Class ArtikliFront
                                                           "Cancel - odustajanje", Kineski), Recnik.DajRec("Greška", Kineski),
                   MessageBoxButton.YesNoCancel, MessageBoxImage.Question)
                     Case MessageBoxResult.Yes
-                        cmdNew_Click(Nothing, Nothing)
+                        ' uneti podaci se snimaju kao novi artikal, sa sledecom slobodnom sifrom
+                        Dim ns As Response = Await DajNovuSifruArtikla(True)
+                        Dim novaSifra As Integer
+                        If ns Is Nothing OrElse ns.Status <> "OK" OrElse Not Integer.TryParse(ns.Message, novaSifra) Then
+                            MessageBox.Show(If(ns Is Nothing, "", Recnik.DajRec(ns.Message, Kineski)), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
+                            Return
+                        End If
+                        art.Sifra = novaSifra
+                        art.KataloskiBroj = novaSifra
+                        Action = "New"
+                        r = Await SnimiArtikal(art, True)
+                        If r.Status <> "OK" Then
+                            MsgBox(Recnik.DajRec("Greška prilikom snimanja artikla: ", Kineski) & Recnik.DajRec(r.Message, Kineski), MsgBoxStyle.Critical)
+                            Return
+                        End If
                     Case MessageBoxResult.No
                         r = Await UpdateArtikal(art, True)
                     Case MessageBoxResult.Cancel
                         Exit Sub
                 End Select
-
+            Else
+                ' artikal jos nema nalepnicu: izmena se snima bez pitanja
+                r = Await UpdateArtikal(art, True)
             End If
         End If
 
         If r IsNot Nothing Then
 
             If r.Status <> "OK" Then
-                MessageBox.Show(r.Message, "Greška", MessageBoxButton.OK, MessageBoxImage.Error)
+                MessageBox.Show(Recnik.DajRec(r.Message, Kineski), Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Error)
             Else
-                MessageBox.Show(Recnik.DajRec(r.Message, Kineski), "Greška", MessageBoxButton.OK, MessageBoxImage.Information)
+                MessageBox.Show(Recnik.DajRec(r.Message, Kineski), Recnik.DajRec("Informacija", Kineski), MessageBoxButton.OK, MessageBoxImage.Information)
             End If
         End If
 
@@ -802,13 +932,16 @@ Public Class ArtikliFront
         'Artikli = Artikli.OrderBy(Function(x) x.Sifra).ToList()
         dGrid1.ItemsSource = Artikli
 
-        If Action = "Edit" Then
-            dGrid1.SelectedIndex = selektovaniIndex
+        ' snimljeni artikal ostaje izabran (traka prikazuje njega, Print stampa njega);
+        ' ako ga trenutna pretraga ne prikazuje, traka je prazna
+        Dim snimljen As Artikal = Artikli.FirstOrDefault(Function(x) x.Sifra = art.Sifra)
+        If snimljen IsNot Nothing Then
+            dGrid1.SelectedItem = snimljen   ' SelectionChanged puni traku (izmena)
+            dGrid1.ScrollIntoView(snimljen)
         Else
-            dGrid1.SelectedIndex = dGrid1.Items.Count - 1
+            dGrid1.UnselectAll()
+            PrikaziPraznuTraku()
         End If
-        dGrid1.ScrollIntoView(art)
-        cmdCancel_Click(Nothing, Nothing)
         If UnosIzUlaza Then
 
             'sufMain.modulGrid = modulGrid
@@ -828,9 +961,10 @@ Public Class ArtikliFront
         End If
     End Sub
 
+    ' Cancel ne sklanja traku, nego je prazni (bez izabranog artikla)
     Public Sub cmdCancel_Click(sender As Object, e As RoutedEventArgs)
-        sPanel.Children.Clear()
-        Action = ""
+        If dGrid1 IsNot Nothing AndAlso sender IsNot Nothing Then dGrid1.UnselectAll()
+        PrikaziPraznuTraku()
     End Sub
 
     Public Async Sub cmdImport_Click(sender As Object, e As RoutedEventArgs)
@@ -856,6 +990,14 @@ Public Class ArtikliFront
         Dim visina As Double = 19
         Dim gap As Double = 2
         Dim dg As Double = 0
+
+        Dim komada As Integer
+        If Not Integer.TryParse(TxtBrojKomada.Text.Trim(), komada) OrElse komada < 1 Then
+            MessageBox.Show(Recnik.DajRec("Broj komada za štampu mora biti ceo broj veći od nule.", Kineski),
+                            Recnik.DajRec("Greška", Kineski), MessageBoxButton.OK, MessageBoxImage.Warning)
+            TxtBrojKomada.Focus()
+            Return
+        End If
 
         If dGrid1.SelectedItem IsNot Nothing Then
             'Dim stikeri As New List(Of NalepnicaPrint)
@@ -892,7 +1034,7 @@ Public Class ArtikliFront
                                 }
                             End If
 
-                            stikeri.Add(_sticker, TxtBrojKomada.Text)
+                            stikeri.Add(_sticker, komada)
                         Case "B"
                             gap = HorizontalGap_B
                             sirina = SirinaNalepnice_mm_B
@@ -909,7 +1051,7 @@ Public Class ArtikliFront
                                     .Datum = New Polje With {.Tekst = Now.ToString("dd-MM-yy"), .X = XDatum_B, .Y = YDatum_B, .FontSize = FontDatum_B, .Poravnanje = HorizontalAlignment.Right},
                                     .Sifra = New Polje With {.Tekst = art.Sifra, .X = XSifra_B, .Y = YSifra_B, .FontSize = FontSifra_B, .Poravnanje = HorizontalAlignment.Left}
                     }
-                            stikeri.Add(_sticker, TxtBrojKomada.Text)
+                            stikeri.Add(_sticker, komada)
                     End Select
 
                 End If
@@ -919,7 +1061,7 @@ Public Class ArtikliFront
             _printer.PrintLabels(stikeri, KojaNalepnica)
 
         Else
-            MessageBox.Show("Selectujte artikal za BarCod.")
+            MessageBox.Show(Recnik.DajRec("Izaberite artikal za BarCod.", Kineski))
         End If
 
     End Sub
@@ -938,12 +1080,12 @@ Public Class ArtikliFront
     Public Async Sub cmdBrisanje_Click(sender As Object, e As RoutedEventArgs)
         If dGrid1.SelectedItem IsNot Nothing Then
             Dim art As Artikal = CType(dGrid1.SelectedItem, Artikal)
-            Select Case MessageBox.Show(Recnik.DajRec("Da li ste sigurni da želite da obrišete artikal: " & art.NazivSrpski & "?", Kineski), Recnik.DajRec("Brisanje artikla", Kineski),
+            Select Case MessageBox.Show(Recnik.DajRec("Da li ste sigurni da želite da obrišete artikal: ", Kineski) & art.NazivSrpski & "?", Recnik.DajRec("Brisanje artikla", Kineski),
                   MessageBoxButton.YesNo, MessageBoxImage.Question)
                 Case MessageBoxResult.Yes
                     Dim r As Response = Await BrisiArtikal(art)
                     If r.Status <> "OK" Then
-                        MsgBox(Recnik.DajRec("Greška prilikom brisanja artikla: " & r.Message, Kineski), MsgBoxStyle.Critical)
+                        MsgBox(Recnik.DajRec("Greška prilikom brisanja artikla: ", Kineski) & Recnik.DajRec(r.Message, Kineski), MsgBoxStyle.Critical)
                         Return
                     End If
                     Artikli = Await DajArtikle(Prodavnica, True)
@@ -1062,7 +1204,7 @@ Public Class ArtikliFront
                 BarCodStampac.PrintNow()
             End If
         Else
-            MessageBox.Show("Selectujte artikal za BarCod.")
+            MessageBox.Show(Recnik.DajRec("Izaberite artikal za BarCod.", Kineski))
         End If
     End Sub
 End Class

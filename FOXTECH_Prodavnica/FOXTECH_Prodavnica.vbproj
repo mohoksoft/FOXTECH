@@ -1,4 +1,4 @@
-<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+﻿<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -24,7 +24,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>3.5.9.%2a</ApplicationVersion>
+    <ApplicationVersion>4.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <BootstrapperEnabled>true</BootstrapperEnabled>
   </PropertyGroup>
@@ -144,6 +144,14 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="akcije\AkcijeFront.vb" />
+    <Compile Include="akcije\ArtikalPopust.vb" />
+    <Compile Include="lojalnost\LojalnostFront.vb" />
+    <Compile Include="lojalnost\LojalnostKupci.vb" />
+    <Compile Include="lojalnost\LoyaltyKupac.vb" />
+    <Compile Include="lojalnost\LoyaltyNivo.vb" />
+    <Compile Include="lojalnost\LojalnostPromo.vb" />
+    <Compile Include="lojalnost\LoyaltyPromo.vb" />
     <Compile Include="AI\AiAlatPoziv.vb" />
     <Compile Include="AI\ChatMessage.vb" />
     <Compile Include="AI\ExecSqlRequest.vb" />
@@ -162,6 +170,8 @@
     <Compile Include="prodavnica\ProdavnicaFront.vb" />
     <Compile Include="promet\Promet.vb" />
     <Compile Include="promet\PrometFront.vb" />
+    <Compile Include="promet\PrometIzvestaji.vb" />
+    <Compile Include="promet\Izvestaj.vb" />
     <Compile Include="reports\ReportsFront.vb" />
     <Compile Include="Response.vb" />
     <Compile Include="rgrupe\RGrupeFront.vb" />
@@ -178,6 +188,8 @@
       <DependentUpon>winUpdate.xaml</DependentUpon>
     </Compile>
     <Compile Include="utils\TasterZaFront.vb" />
+    <Compile Include="utils\PodmeniPanel.vb" />
+    <Compile Include="utils\PoljaIznadKolona.vb" />
     <Compile Include="utils\TranslatedWords.vb" />
     <Compile Include="vauceri\KarticaPopust.vb" />
     <Compile Include="vauceri\VauceriFront.vb" />
@@ -186,6 +198,9 @@
     </Compile>
     <Compile Include="winLogIn.xaml.vb">
       <DependentUpon>winLogIn.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="winLozinka.xaml.vb">
+      <DependentUpon>winLozinka.xaml</DependentUpon>
     </Compile>
     <Page Include="artikli\winImport.xaml">
       <Generator>MSBuild:Compile</Generator>
@@ -227,6 +242,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="winLogIn.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="winLozinka.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -314,7 +333,22 @@
     <Resource Include="icons\Nazad.png" />
     <Resource Include="icons\NEW.png" />
     <Resource Include="icons\Novosti.png" />
+    <Resource Include="icons\Akcije.png" />
+    <Resource Include="icons\Lojalnost.png" />
+    <Resource Include="icons\Nivoi.png" />
+    <Resource Include="icons\Kupci.png" />
+    <Resource Include="icons\Osvezi.png" />
+    <Resource Include="icons\Gore.png" />
+    <Resource Include="icons\Dole.png" />
     <Resource Include="icons\STAMPA.png" />
+    <Resource Include="icons\export32.png" />
+    <Resource Include="icons\ExcelIzvoz.png" />
+    <Resource Include="icons\Kontrolni.png" />
+    <Resource Include="icons\Brisanje.png" />
+    <Resource Include="icons\StampaQ.png" />
+    <Resource Include="icons\Ukljuci.png" />
+    <Resource Include="icons\Iskljuci.png" />
+    <Resource Include="icons\Slika.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="icons\SETTINGS_.png" />
@@ -354,6 +388,9 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="icons\cancel_30.png" />
+    <Resource Include="icons\refresh.png" />
+    <Resource Include="icons\tags32.png" />
+    <Resource Include="icons\admin32.png" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles Include="Uninstall.exe">

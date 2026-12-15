@@ -17,6 +17,8 @@ Public Class winImport
                 Title = Recnik.DajRec("Uvoz artikala iz Excel fajla", Kineski)
                 lblLokacija.Content = Recnik.DajRec("Lokacija Excel fajla:", Kineski)
         End Select
+        tbNeUpisani.Text = Recnik.DajRec("Neupisani", Kineski)
+        tbCancel.Text = Recnik.DajRec("Odustani", Kineski)
     End Sub
 
     Private Async Sub cmdFile_Click(sender As Object, e As RoutedEventArgs)
@@ -39,14 +41,14 @@ Public Class winImport
                         Dim arts As New List(Of Artikal)
                         arts = DajDBFArtikle(connString, pgbImport)
                         pgbImport.Visibility = Visibility.Hidden
-                        lblStatus.Content = Recnik.DajRec("Učitavanje artikala iz DBF baze završeno. " & arts.Count.ToString, Kineski)
+                        lblStatus.Content = Recnik.DajRec("Učitavanje artikala iz DBF baze završeno. ", Kineski) & arts.Count.ToString
 
                         lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu ", Kineski)
                         brdSQL.BorderBrush = Brushes.Green
                         cmdCancel.Visibility = Visibility.Visible
 
                         Dim r As Response = Await UpisArtikalaUSQL(arts, pgbImportSQL)
-                        lblStatusSQLEnd.Content = Recnik.DajRec("Upis artikala u SQL bazu završen. " & r.Message, Kineski)
+                        lblStatusSQLEnd.Content = Recnik.DajRec("Upis artikala u SQL bazu završen. ", Kineski) & r.Message
                         cmdCancel.Visibility = Visibility.Hidden
                     End If
 
@@ -74,7 +76,7 @@ Public Class winImport
                         arts.RemoveAll(Function(a) a.NazivSrpski = Nothing)
 
                         pgbImport.Visibility = Visibility.Hidden
-                        lblStatus.Content = Recnik.DajRec("Učitavanje artikala iz Excel tabele baze završeno. " & arts.Count.ToString, Kineski)
+                        lblStatus.Content = Recnik.DajRec("Učitavanje artikala iz Excel tabele baze završeno. ", Kineski) & arts.Count.ToString
 
                         lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu ", Kineski)
                         brdSQL.BorderBrush = Brushes.Green
@@ -83,7 +85,7 @@ Public Class winImport
                         arts = arts.OrderBy(Function(x) x.Sifra).ToList()
 
                         Dim r As Response = Await UpisArtikalaUSQL(arts, pgbImportSQL)
-                        lblStatusSQLEnd.Content = Recnik.DajRec("Upis artikala u SQL bazu završen. " & r.Message, Kineski)
+                        lblStatusSQLEnd.Content = Recnik.DajRec("Upis artikala u SQL bazu završen. ", Kineski) & r.Message
                         cmdCancel.Visibility = Visibility.Hidden
                     End If
 
@@ -149,7 +151,7 @@ Public Class winImport
                 End Using
             End Using
         Catch ex As Exception
-            MsgBox(Recnik.DajRec("Greška prilikom čitanja DBF baze: " & ex.Message, Kineski), MsgBoxStyle.Critical, Recnik.DajRec("Greška", Kineski))
+            MsgBox(Recnik.DajRec("Greška prilikom čitanja DBF baze: ", Kineski) & ex.Message, MsgBoxStyle.Critical, Recnik.DajRec("Greška", Kineski))
         End Try
 
         Return resp
@@ -181,12 +183,12 @@ Public Class winImport
                                        Dispatcher.Invoke(Sub()
                                                              pgb.Value += x
                                                              txtUpis.Text = arts(n).Sifra & " " & arts(n).NazivSrpski & vbCrLf
-                                                             lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu " & pgb.Value.ToString("##0") & "%", Kineski)
+                                                             lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu ", Kineski) & pgb.Value.ToString("##0") & "%"
                                                          End Sub)
                                    Else
                                        Dispatcher.Invoke(Sub()
-                                                             txtUpis.Text = arts(n).Sifra & " " & arts(n).NazivSrpski & " Artikal vec postoji. Preskacem..."
-                                                             lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu " & pgb.Value.ToString("##0") & "%", Kineski)
+                                                             txtUpis.Text = arts(n).Sifra & " " & arts(n).NazivSrpski & " " & Recnik.DajRec("Artikal već postoji. Preskačem...", Kineski)
+                                                             lblStatusSQL.Content = Recnik.DajRec("Upis artikala u SQL bazu ", Kineski) & pgb.Value.ToString("##0") & "%"
                                                              Dim nua As New NeUpisaniArtikli With {
                                                                  .Art = arts(n),
                                                                  .Razlog = resp.Message
@@ -198,7 +200,7 @@ Public Class winImport
                                End If
                            Next
                        End Function)
-        resp.Message = Recnik.DajRec("Upisano artikala: " & UpisanoArtikala, Kineski)
+        resp.Message = Recnik.DajRec("Upisano artikala: ", Kineski) & UpisanoArtikala
 
         Return resp
     End Function

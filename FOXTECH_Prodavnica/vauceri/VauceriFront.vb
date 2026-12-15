@@ -26,7 +26,6 @@ Public Class VauceriFront
     Public Sub SetInterface()
         mainPanel.Children.Clear()
         grdSrednji.Children.Clear()
-        sPanel.Background = Brushes.White
         modulGrid.Children.Clear()
 
         Dim lblImports As New Label With {
@@ -59,21 +58,17 @@ Public Class VauceriFront
                                                End Sub
         mainPanel.Children.Add(GrdStavke)
 
-        Dim cmdOK As Button = (New Taster()).DajTasterVeci("cmdOK", Recnik.DajRec("Serija", Kineski), Recnik.DajRec("Generisanje serije popust-kartica", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdOK_Click, 200)
-        modulGrid.Children.Add(cmdOK)
-
-        Dim cmdDeAktiviraj As Button = (New Taster()).DajTasterVeci("cmdDeAktiviraj", Recnik.DajRec("Deaktiviraj", Kineski), Recnik.DajRec("Deaktiviranje selektovane kartice", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdDeAktiviraj_Click, 255)
-        modulGrid.Children.Add(cmdDeAktiviraj)
-
-        Dim cmdAktiviraj As Button = (New Taster()).DajTasterVeci("cmdAktiviraj", Recnik.DajRec("Aktiviraj", Kineski), Recnik.DajRec("Aktiviranje selektovane kartice", Kineski), "pack://application:,,,/icons/OK.png", AddressOf cmdAktiviraj_Click, 310)
-        modulGrid.Children.Add(cmdAktiviraj)
-
+        ' Traka (izgled kao kod Artikala): Serija kartica, Popust preko iznosa, Popust na iznos;
+        ' desno | Serija | Aktiviraj / Deaktiviraj | oznaka "U izradi".
+        ' Tasteri su ranije bili u podmeniju; sada se vide, ali su onemoguceni dok je modul u izradi.
+        sPanel.Children.Clear()
+        sPanel.Background = Taster.BojaTrake()
 
         lblPrekoIznosa = New Label With {
             .Content = Recnik.DajRec("Popust preko iznosa", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(1000, 0, 0, 0),
+            .Margin = New Thickness(110, 5, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top
         }
@@ -82,8 +77,8 @@ Public Class VauceriFront
         txtPrekoIznosa = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 0, 0, 0),
-            .Margin = New Thickness(1000, 0, 0, 0),
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(115, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -98,7 +93,7 @@ Public Class VauceriFront
             .Content = Recnik.DajRec("Popust na iznos", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(1150, 0, 0, 0),
+            .Margin = New Thickness(260, 5, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top
         }
@@ -107,8 +102,8 @@ Public Class VauceriFront
         txtPoenNaIznos = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 0, 0, 0),
-            .Margin = New Thickness(1150, 0, 0, 0),
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(265, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -123,7 +118,7 @@ Public Class VauceriFront
             .Content = Recnik.DajRec("Serija kartica", Kineski),
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Margin = New Thickness(900, 0, 0, 0),
+            .Margin = New Thickness(5, 5, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top
         }
@@ -132,8 +127,8 @@ Public Class VauceriFront
         txtSerija = New TextBox With {
             .FontSize = 14,
             .Foreground = Brushes.Black,
-            .Padding = New Thickness(0, 0, 0, 0),
-            .Margin = New Thickness(900, 0, 0, 0),
+            .Padding = New Thickness(0, 3, 0, 0),
+            .Margin = New Thickness(10, 0, 0, 0),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .VerticalAlignment = VerticalAlignment.Top,
             .Height = 25,
@@ -143,6 +138,20 @@ Public Class VauceriFront
         }
         Grid.SetRow(txtSerija, 1)
         sPanel.Children.Add(txtSerija)
+
+        ' tasteri (onemoguceni - modul u izradi)
+        sPanel.Children.Add(Taster.DajLiniju(380))
+        Dim cmdSerija As Button = (New Taster()).DajTasterManji("cmdSerija", "", Recnik.DajRec("Generisanje serije popust-kartica", Kineski), "pack://application:,,,/icons/NEW.png", AddressOf cmdOK_Click, 22, 392)
+        sPanel.Children.Add(Taster.DajLiniju(436))
+        Dim cmdAktiviraj As Button = (New Taster()).DajTasterManji("cmdAktiviraj", "", Recnik.DajRec("Aktiviranje selektovane kartice", Kineski), "pack://application:,,,/icons/ok.png", AddressOf cmdAktiviraj_Click, 5, 448)
+        Dim cmdDeAktiviraj As Button = (New Taster()).DajTasterManji("cmdDeAktiviraj", "", Recnik.DajRec("Deaktiviranje selektovane kartice", Kineski), "pack://application:,,,/icons/cancel.png", AddressOf cmdDeAktiviraj_Click, 40, 448)
+        For Each t In {cmdSerija, cmdAktiviraj, cmdDeAktiviraj}
+            Grid.SetRowSpan(t, 2)
+            Taster.Onemoguci(t)
+            sPanel.Children.Add(t)
+        Next
+        sPanel.Children.Add(Taster.DajLiniju(492))
+        sPanel.Children.Add(Taster.DajOznakuUIzradi(506))
 
         GrdStavke.ItemsSource = KarticePopust
         KonfigurisiGridKolone()

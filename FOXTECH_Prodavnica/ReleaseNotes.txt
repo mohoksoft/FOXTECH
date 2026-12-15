@@ -1,4 +1,31 @@
-﻿Novo u verziji 3.5.2 :
+Novo u verziji 4.0.0 :
+- Novi izgled programa: svi moduli su u meniju levo, a radnje otvorenog modula u podmeniju ispod njega.
+  Tasteri za rad (Snimi, Odustani, Novi, Brisanje, Stampa...) su u traci za unos svakog modula.
+  Ponovni klik na otvoren modul ga zatvara.
+- Novi modul "Akcije artikala": fiksni popust po artiklu (rabat ili akcijska cena), datum i vreme pocetka,
+  ukljucivanje i iskljucivanje popusta i istorija izmena. Popusti se automatski salju na kase.
+- Novi modul "Lojalnost" (program lojalnosti za kupce):
+  - Nivoi: obracunski periodi (01.01-30.06. i 01.07-31.12.) i nivoi sa pragom tokena i popustom.
+  - Kupci: unos kupca (ime, prezime, telefon ili e-mail, saglasnost), kod kartice FXK... se dodeljuje sam,
+    aktiviranje i deaktiviranje, stanje tokena, nivo, popust i pregled kupovina.
+  - Aplikacija: reklame, uputstva i tekst saglasnosti za mobilnu aplikaciju kupaca.
+  - Tokene donose samo fiskalizovani racuni (1 token za svaki 1 dinar iznosa racuna). Refundacija oduzima tokene.
+- Promet: novi statisticki izvestaji u 5 grupa (Prodaja i promet, Artikli, Popusti, Lojalnost, Kontrolni).
+  Izbor perioda, opcija "Samo fiskalizovani racuni", izvoz u Excel i stampa, zbirovi i grafikon.
+- Nefiskalizovani racuni su u prometu i izvestajima oznaceni zvezdicom "*".
+- Promet, Akcije artikala i Lojalnost se otvaraju lozinkom (ista lozinka kao za Promet).
+- Pretraga artikala po bilo kom delu naziva (srpski i kineski naziv),
+  npr. "sport" nalazi i "Sportska oprema" i "Oprema za sport". Sifra se i dalje trazi od pocetka.
+- Ispravke:
+  - Izmena artikla koji nema nalepnicu se sada snima.
+  - "Yes - novi artikal" snima artikal kao novi, sa novom sifrom.
+  - Ulaz/Print: uneta polja se ne brisu kada snimanje ne uspe.
+  - Novosti se preuzimaju u pozadini i program vise ne zastaje ako server ne odgovara.
+- Popis i Vauceri su privremeno iskljuceni (moduli su u izradi).
+- Dodati prevodi na kineski za sve nove tekstove.
+- VAZNO: za rad nove verzije potrebno je azurirati i API servis prodavnice (izvestaji, popusti i lojalnost).
+
+Novo u verziji 3.5.2 :
 - Ispravljena greska pri stampanju nalepnica kada se koristi Honeywell stampac. 
 Novo u verziji 3.5.1 :
 - Stampa velikih nalepnica. Za stampac Honeywell podesiti u Properties samog stampaca,
