@@ -1,0 +1,75 @@
+Novo u verziji 4.0.0 :
+- Novi izgled programa: svi moduli su u meniju levo, a radnje otvorenog modula u podmeniju ispod njega.
+  Tasteri za rad (Snimi, Odustani, Novi, Brisanje, Stampa...) su u traci za unos svakog modula.
+  Ponovni klik na otvoren modul ga zatvara.
+- Novi modul "Akcije artikala": fiksni popust po artiklu (rabat ili akcijska cena), datum i vreme pocetka,
+  ukljucivanje i iskljucivanje popusta i istorija izmena. Popusti se automatski salju na kase.
+- Novi modul "Lojalnost" (program lojalnosti za kupce):
+  - Nivoi: obracunski periodi (01.01-30.06. i 01.07-31.12.) i nivoi sa pragom tokena i popustom.
+  - Kupci: unos kupca (ime, prezime, telefon ili e-mail, saglasnost), kod kartice FXK... se dodeljuje sam,
+    aktiviranje i deaktiviranje, stanje tokena, nivo, popust i pregled kupovina.
+  - Aplikacija: reklame, uputstva i tekst saglasnosti za mobilnu aplikaciju kupaca.
+  - Tokene donose samo fiskalizovani racuni (1 token za svaki 1 dinar iznosa racuna). Refundacija oduzima tokene.
+- Promet: novi statisticki izvestaji u 5 grupa (Prodaja i promet, Artikli, Popusti, Lojalnost, Kontrolni).
+  Izbor perioda, opcija "Samo fiskalizovani racuni", izvoz u Excel i stampa, zbirovi i grafikon.
+- Nefiskalizovani racuni su u prometu i izvestajima oznaceni zvezdicom "*".
+- Promet, Akcije artikala i Lojalnost se otvaraju lozinkom (ista lozinka kao za Promet).
+- Pretraga artikala po bilo kom delu naziva (srpski i kineski naziv),
+  npr. "sport" nalazi i "Sportska oprema" i "Oprema za sport". Sifra se i dalje trazi od pocetka.
+- Ispravke:
+  - Izmena artikla koji nema nalepnicu se sada snima.
+  - "Yes - novi artikal" snima artikal kao novi, sa novom sifrom.
+  - Ulaz/Print: uneta polja se ne brisu kada snimanje ne uspe.
+  - Novosti se preuzimaju u pozadini i program vise ne zastaje ako server ne odgovara.
+- Popis i Vauceri su privremeno iskljuceni (moduli su u izradi).
+- Dodati prevodi na kineski za sve nove tekstove.
+- VAZNO: za rad nove verzije potrebno je azurirati i API servis prodavnice (izvestaji, popusti i lojalnost).
+
+Novo u verziji 3.5.2 :
+- Ispravljena greska pri stampanju nalepnica kada se koristi Honeywell stampac. 
+Novo u verziji 3.5.1 :
+- Stampa velikih nalepnica. Za stampac Honeywell podesiti u Properties samog stampaca,
+  jednu nalepnicu ukupne sirine. Na primer ako je traka sa dve nalepnice sirine po 50mm,
+  podesiti jednu od 152mm. (sirina nalepnice plus gap)
+Novo u verziji 3.4.7 :
+- Dodato upozorenje za poresku stopu o obaveznosti unosa pri unosu novog artikla.
+Novo u verziji 3.4.6 :
+- Ispravljena greska stampanja "RSD" na nalepnici kada se koriguje postojeca.
+  Sada se valuta uvek uzima iz registri kljuca "ValutaZaNalepnicu"
+Novo u verziji 3.4.5 :
+- Resena greska pri ucitavanju iz ODBC Fox Pro tabele.
+Novo u verziji 3.4.4 :
+- Omoguceno slanje excel fajla prometa na e-mail knjigovodje koji se unosi u "Podesavanjima", programa.
+  Mail se salje u terminu kada se salje i dnevni promet. Ako se polje za e-mail ostavi prazno, fajl nece biti poslat.
+Novo u verziji 3.3.7 :
+- Dodat taster za slanje izvestaja prometa. Uputstvo: prvo u podesavanjima uneti email adresu
+  na koju se izvestaj salje. Izvestaj ne moze da se posalje pre nego sto se preko funkcije "Promet"
+  ne izabere datum prometa. Onda je moguce poslati izvestaj.
+- Takodje, dodata je i funkcija termin slanja prometa. U tekst boks se unese vreme kada ce se dnevno slati izvestaj.
+  Format je HH:mm. Kada se to obavi, API servis ce svakog dana u naznaceno vreme da salje izvestaj za taj dan.
+  Ukoliko je potrebno da se deaktivira dnevno slanje, treba obrisati vrednost u tekst boksu i tako snimiti podesavanja.
+  Ova funkcija je nezavisna u odnosu na slanje izvestaja putem tastera u programu.
+  Da bi ove funkcije radile, potrebno je azurirati i API servis, tamo gde nema auto-update-a.
+Novo u verziji 3.3.6 :
+- Aplikacija sada radi i pod Windows 7 OS
+Novo u verziji 3.3.5 :
+- Mogucnost dodavanja stavki na stari broj dokumenta nalepnice
+- Pin iz registrija da otkljucava dugme promet
+- Stampa iz artikala da uzima valutu iz registrija
+- Pamcenje polja lokacija kroz ceo dokument do sledece promene
+Novo u verziji 3.3.4 :
+- U modulu Popis , dodata vrednost popisa.
+Novo u verziji 3.3.3 : 
+- Dodate kolone : Datum , Vreme i ID uredjaja u prikaz stavki popisa.
+- Omoguceno podesavanje sirine i visine bar-code pri stampi nalepnica. 
+  Podrazumevana vrednost za sirinu za nalepnicu tipa "A" je 102 tacke, a visina 32.
+  Treba imati na umu da sirina ne moze biti tacnija od 1mm zbog uklapanja
+  crta za strukturu bar-coda.
+- Valuta za stampu nalepnica tipa "A" se uzima iz registry baze i nalazi se 
+  u grani: FOXTECH_Prodavnica\Settings , pod nazivom : ValutaZaNalepnicu.
+  Podrazumevana vrednost je "RSD".
+
+Novo u verziji 3.3.1 : 
+- Omogucena izmena artikala po svim poljima, ukljucujuci i P. Stopa.
+- Sada se moze menjati artikal bez obzira da li je stampana nalepnica za taj artikal.
+

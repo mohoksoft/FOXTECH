@@ -1,0 +1,9 @@
+{
+  "Version": "3.5.9",
+  "ReleaseNotes": "Fixed critical bugs\nImproved performance",
+  "PublishedDate": "2026-10-29T13:54:14",
+  "FileSize": 794112,
+  "Checksum": "1421661f23178f36c7ceda14d511c5575363f1575154078873f0f0c870727c42",
+  "IsMandatory": false,
+  "MinSupportedVersion": "1.0.0"
+}

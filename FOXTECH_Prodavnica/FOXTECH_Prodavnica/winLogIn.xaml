@@ -1,0 +1,223 @@
+﻿<Window x:Class="winLogIn"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:FOXTECH_Prodavnica"
+        mc:Ignorable="d"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        Title="LogIn"
+        Height="350"
+        Width="371"
+        WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closing="Window_Closing">
+    <Window.Resources>
+        <Style TargetType="Button" x:Key="RoundedButtonStyle">
+            <Setter Property="BorderBrush" Value="#FF405863"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="Border"
+                            CornerRadius="5"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="LightGray" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="DarkGray" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button" x:Key="RoundedButtonStyleManji">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+x:Name="Border"
+CornerRadius="5"
+Background="{TemplateBinding Background}"
+BorderBrush="{TemplateBinding BorderBrush}"
+BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter
+    HorizontalAlignment="Center"
+    VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="LightGray" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="DarkGray" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Blue"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Blue"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Border Background="#FF4F6D7A" Margin="0"
+        CornerRadius="13" 
+        BorderBrush="DarkGray" 
+        BorderThickness="2"
+        Padding="10" Height="347" VerticalAlignment="Center" HorizontalAlignment="Right" Width="372">
+
+        <Grid>
+            <!-- Title -->
+            <TextBlock x:Name="lblLogin" Grid.Row="0" Text="Login" 
+                   FontSize="20" 
+                   Margin="30,35,0,0" Foreground="White" Height="31" VerticalAlignment="Top" HorizontalAlignment="Left" Width="68" FontFamily="Verdana"/>
+
+            <!-- Username -->
+            <TextBlock x:Name="lblUName" Grid.Column="0" Text="Korisničko ime" 
+                   VerticalAlignment="Bottom" Foreground="White" Margin="30,0,216,145" FontSize="14" FontFamily="Verdana"/>
+            <Border CornerRadius="7" 
+                Background="White" BorderBrush="Gray" BorderThickness="1" Margin="30,0,217,115" Height="27" VerticalAlignment="Bottom">
+                <TextBox x:Name="txtUsername" Background="Transparent" BorderThickness="0" Text="admin" HorizontalAlignment="Center" Width="84" Height="23" VerticalAlignment="Center" FontSize="14" />
+            </Border>
+
+            <!-- Password -->
+            <TextBlock x:Name="lblPass" Grid.Column="0" Text="Lozinka" 
+                   VerticalAlignment="Top" Margin="30,95,237,0" Foreground="White" FontSize="14" FontFamily="Verdana"/>
+            <Border CornerRadius="7" 
+                Background="White" BorderBrush="Gray" BorderThickness="1" Margin="30,116,217,179">
+                <PasswordBox x:Name="txtPassword"  Background="Transparent" BorderThickness="0" Password="123" HorizontalAlignment="Center" Width="84" Height="24" VerticalAlignment="Center" FontFamily="Verdana" FontSize="14" />
+            </Border>
+
+            <!-- Buttons -->
+
+            <Button x:Name="cmdCancel" BorderThickness="0" 
+                    Background="Transparent" Cursor="Hand" 
+                    Grid.Column="0" Click="cmdCancel_Click"
+                    Margin="91,243,217,40" RenderTransformOrigin="0.512,0.485" Foreground="White">
+                <Button.Resources>
+                    <ImageSource x:Key="DefaultImage">icons/cancel.png</ImageSource>
+                    <ImageSource x:Key="ClickedImage">icons/cancel active.png</ImageSource>
+                </Button.Resources>
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="#EE2D2D"/>
+                        <Setter Property="BorderThickness" Value="0"    />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="border"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="#EE2D2D"/>
+                                            <Setter Property="Content">
+                                                <Setter.Value>
+                                                    <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Setter Property="Content">
+                            <Setter.Value>
+                                <Image Source="{StaticResource DefaultImage}" />
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+            <Button x:Name="cmdOK" Margin="30,243,278,40" Click="cmdOK_Click"
+                    Height="40" Width="40" Cursor="Hand">
+                <Button.Resources>
+                    <ImageSource x:Key="DefaultImage">icons/ok.png</ImageSource>
+                    <ImageSource x:Key="ClickedImage">icons/OK active.png</ImageSource>
+                </Button.Resources>
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="#EE2D2D"/>
+                        <Setter Property="BorderThickness" Value="0"    />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="#EE2D2D"/>
+                                            <Setter Property="Content">
+                                                <Setter.Value>
+                                                    <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Setter Property="Content">
+                            <Setter.Value>
+                                <Image Source="{StaticResource DefaultImage}" />
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+            <Button x:Name="cmdSrpski" Click="cmdSrpski_Click"
+                Style="{StaticResource RoundedButtonStyle}" Width="48" 
+                Background="#FF4F6D7A" Foreground="White" Cursor="Hand" Margin="198,246,102,45" Opacity="0.75" >
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="48">
+                    <Image Source="/icons/SERBIA.png" Stretch="Fill" Width="48" />
+                </StackPanel>
+            </Button>
+
+            <Button x:Name="cmdKineski" Click="cmdKineski_Click"
+                Style="{StaticResource RoundedButtonStyle}"  Width="48"
+                Background="#FF4F6D7A" Foreground="White" Cursor="Hand" Margin="262,246,38,45" >
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="48" Margin="0">
+                    <Image Source="/icons/CHINA.png" Stretch="Fill" Width="48" Opacity="0.75" />
+                </StackPanel>
+            </Button>
+            <Label x:Name="lblWait" Content="Sačekajte..." HorizontalAlignment="Left" Margin="27,0,0,3" VerticalAlignment="Bottom" Width="180" Foreground="#FFDED67A" FontFamily="Verdana"/>
+
+        </Grid>
+    </Border>
+</Window>

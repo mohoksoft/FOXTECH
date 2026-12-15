@@ -1,0 +1,291 @@
+﻿<Window x:Class="Window1"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:FOXTECH_Prodavnica"
+        mc:Ignorable="d"
+        Title="Window1" Height="546" Width="1364" WindowState="Maximized" Loaded="Window_Loaded">
+    <Window.Resources>
+        <Style TargetType="Button" x:Key="RoundedButtonStyle">
+            <Setter Property="BorderBrush" Value="#FF405863"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="Border"
+                            CornerRadius="5"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="LightGray" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="DarkGray" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button" x:Key="RoundedButtonStyleManji">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+x:Name="Border"
+CornerRadius="5"
+Background="{TemplateBinding Background}"
+BorderBrush="{TemplateBinding BorderBrush}"
+BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter
+    HorizontalAlignment="Center"
+    VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="LightGray" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="DarkGray" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Blue"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Blue"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid x:Name="grdMain">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="503*"/>
+            <ColumnDefinition Width="200" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Leva kolona -->
+        <Border Grid.Column="0" Background="#FF4F6D7A" Margin="10,10,6,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- logo i commandtape -->
+                <Image x:Name="image" Grid.Row="0" Margin="14,35,38,0" Height="54" Width="71" Source="/icons/PalletSoft_logo.png" VerticalAlignment="Top"/>
+
+                <!--<StackPanel Grid.Row="0">-->
+                <Button x:Name="cmdBack" ToolTip="Show list of products" Click="cmdBack_Click"
+                        Margin="10,93,0,0" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Width="50" Height="48" HorizontalAlignment="Left" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="29">
+                        <Image Source="/icons/back32.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdProducts" ToolTip="Show list of products"
+                        Margin="10,200,8,0" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/Artikal.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Artikli" x:Name="tbArtikli" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="72"/>
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdUlazStampa" ToolTip="Stampa nalepnica i ulaz"
+                        Margin="10,253,8,0" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/STAMPA barcode.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Ulaz/Print" x:Name="tbUlaz" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="72"/>
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdCategories" Margin="10,306,8,0"  ToolTip="Show list of categories" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/Kategorije.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Kategorije" x:Name="tbRgp" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdPodesavanja" Margin="10,359,8,0"  ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Height="48" Cursor="Hand" VerticalAlignment="Top" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/SETTINGS.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Postavke" x:Name="tbPodesavanja" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="cmdProdavnice" Margin="0,10,0,0" ToolTip="Show list of suppliers" Style="{StaticResource RoundedButtonStyle}" 
+                        Background="#FF4F6D7A" Foreground="White" Width="161" Height="48" Cursor="Hand" Visibility="Collapsed" >
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="132">
+                        <Image Source="/icons/prodavnica32.png" Width="32" Height="32" HorizontalAlignment="Left" />
+                        <TextBlock Text="Prodavnica" x:Name="tbProdavnica" Foreground="white" Margin="10,0,0,0" FontSize="16" VerticalAlignment="Center" Width="84"/>
+                    </StackPanel>
+                </Button>
+                <!--</StackPanel>-->
+
+                <Label x:Name="lblStatus" Content="" Height="30" Margin="0,0,0,35" VerticalAlignment="Bottom" Foreground="White"/>
+                <ProgressBar x:Name="pgbMain" Height="10" Margin="0,0,0,20" VerticalAlignment="Bottom" Visibility="Visible" />
+
+                <Image x:Name="image1" Height="37" Width="83" Source="icons/twogsoft.png" VerticalAlignment="Bottom" HorizontalAlignment="Left" Grid.Row="1" Margin="0,10,0,0"/>
+            </Grid>
+        </Border>
+
+        <!-- Srednja kolona sa gridom -->
+        <Grid Grid.Column="1" Margin="0,5,5,5" x:Name="grdSrednji" >
+            <Grid.RowDefinitions>
+                <RowDefinition Height="43*" />
+                <RowDefinition Height="603*"/>
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- Grid za Ulaz/Print-->
+            <Grid x:Name="grdUlaz" Margin="338,5,363,0" Height="81" VerticalAlignment="Top" Grid.RowSpan="2"/>
+
+            <!--Bela traka-->
+            <Border  Background="White" Margin="10,48,0,0" CornerRadius="12" Height="70" VerticalAlignment="Top" Grid.Row="1">
+                <!--<StackPanel x:Name="tbPanel" Orientation="Horizontal">-->
+                <Grid Margin="0,0,0,0" x:Name="tbPanel" >
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <ScrollBar x:Name="scrollBar" Grid.Row="1" Orientation="Horizontal" Height="10" VerticalAlignment="Bottom" 
+                               Margin="0,0,0,0" Visibility="Collapsed"/>
+                </Grid>
+                <!--</StackPanel>-->
+            </Border>
+
+            <Label x:Name="lblCurrentFunc" Content="FOXTECH Prodavnica" FontSize="32" Width="326" Foreground="#D6E5EA" FontWeight="Bold" Grid.Row="0" HorizontalAlignment="Left" Height="52" VerticalAlignment="Top" Margin="0,16,0,0" Grid.RowSpan="2"/>
+            <TextBox x:Name="txtTrazi" FontSize="16" Grid.Row="0" Width="200" Margin="0,26,158,0" HorizontalAlignment="Right"  Height="32" VerticalAlignment="Top" PreviewKeyDown="txtTrazi_PreviewKeyDown" Grid.RowSpan="2" />
+            <Button x:Name="cmdTrazi" ToolTip="Search" Background="#FFF1F6F8" Height="40" BorderThickness="0" Margin="0,22,113,0" Cursor="Hand" HorizontalAlignment="Right" Width="40" VerticalAlignment="Top" Click="cmdTrazi_Click" Grid.RowSpan="2" >
+                <Button.Resources>
+                    <ImageSource x:Key="DefaultImage">icons/search.png</ImageSource>
+                    <ImageSource x:Key="ClickedImage">icons/search_active.png</ImageSource>
+                </Button.Resources>
+                <Button.Style>
+                    <Style TargetType="{x:Type Button}">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="#EE2D2D"/>
+                        <Setter Property="BorderThickness" Value="0"    />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type Button}">
+                                    <Border x:Name="border"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="#EE2D2D"/>
+                                            <Setter Property="Content">
+                                                <Setter.Value>
+                                                    <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Setter Property="Content">
+                            <Setter.Value>
+                                <Image Source="{StaticResource DefaultImage}" />
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Button x:Name="cmdSettings"  ToolTip="Settings" Background="#FFF1F6F8" Height="40" BorderThickness="0" Margin="0,22,25,0" Cursor="Hand" HorizontalAlignment="Right" Width="40" VerticalAlignment="Top" Click="cmdPodesavanja_Click" Grid.RowSpan="2" >
+                <Button.Resources>
+                    <ImageSource x:Key="DefaultImage">icons/SETTINGS_.png</ImageSource>
+                    <ImageSource x:Key="ClickedImage">icons/SETTINGS active.png</ImageSource>
+                </Button.Resources>
+                <Button.Style>
+                    <Style TargetType="{x:Type Button}">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="#EE2D2D"/>
+                        <Setter Property="BorderThickness" Value="0"    />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type Button}">
+                                    <Border x:Name="border"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="#EE2D2D"/>
+                                            <Setter Property="Content">
+                                                <Setter.Value>
+                                                    <Image Source="{StaticResource ClickedImage}" Stretch="Uniform" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Setter Property="Content">
+                            <Setter.Value>
+                                <Image Source="{StaticResource DefaultImage}" />
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+            <Grid x:Name="mainPanel" Margin="0,133,0,0" Background="#FF4F6D7A" Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="9*"/>
+                    <RowDefinition Height="226*"/>
+                </Grid.RowDefinitions>
+            </Grid>
+
+
+        </Grid>
+
+        <!-- Desna kolona -->
+        <Border x:Name="modulInterface" Grid.Column="2" Background="#FF4F6D7A" Margin="0,10,10,10">
+            <Grid x:Name="modulGrid">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- logo i commandtape -->
+                <StackPanel Grid.Row="0"/>
+                <Label x:Name="lblStatus2" Content="" Height="30" Margin="0,0,0,35" VerticalAlignment="Bottom" Foreground="White"/>
+
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
