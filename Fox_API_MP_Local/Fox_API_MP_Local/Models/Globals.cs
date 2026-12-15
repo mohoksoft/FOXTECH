@@ -9,7 +9,7 @@ namespace Fox_API_MP_Local.Models
 
 		public static SetovanjaZaProdavnicu setZaProdavnicu { get; set; } = new SetovanjaZaProdavnicu();
 		public static int VremeBekapaMinuti { get; set;} = 10;
-		public static string TekucaVerzijaAplikacije { get; set; } = "9.4.6";	
+		public static string TekucaVerzijaAplikacije { get; set; } = "9.4.7";	
 		public static string KonekcijaAPI { get; set; } = string.Empty;
 		public static int TekuciBrojPopisa { get; set; } = 0;	
 		public static DateTime _lastExecutionDate {  get; set; } = DateTime.MinValue;
