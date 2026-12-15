@@ -8,7 +8,7 @@ Public Class ArtikalPopust
     Public Property NazivKineski As String
     Public Property Cena As Decimal
     Public Property Rabat As Decimal
-    Public Property ProdajnaCena As Decimal
+    Public Property ProdajnaCena As Decimal = 0
     Public Property Aktivacija As DateTime?
     Public Property Aktivan As Boolean
     Public Property VremeSinhronizacije As DateTime?
