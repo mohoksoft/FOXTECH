@@ -287,14 +287,6 @@ BorderThickness="{TemplateBinding BorderThickness}">
                             </StackPanel>
                         </Button>
 
-                        <!-- Izvestaji (AI) nemaju podmeni: bez strelice -->
-                        <Button x:Name="cmdReports" ToolTip="Generate reports" Style="{StaticResource MeniTasterStil}" Tag="bez" Visibility="Visible" Click="cmdReports_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Image Source="/icons/Artikal.png" Width="26" Height="26" />
-                                <TextBlock Text="Izveštaji" x:Name="tbIzvestaji" Margin="11,0,0,0" VerticalAlignment="Center" Width="140" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Button>
-
                         <!-- Podmeni otvorenog modula: premesta se ispod njegovog tastera (MainWindow.PrikaziPodmeni).
                              Uvucen ispod teksta tastera, sa tankom linijom levo (kao grana stabla). -->
                         <Border x:Name="pnlPodmeni" Visibility="Collapsed" Margin="22,0,0,8" Padding="6,2,0,2"

@@ -17,7 +17,6 @@ Class MainWindow
 
     Dim sPopisa As New List(Of ArtikalPopis)
     Dim promet As New PrometFront
-    Dim rep As New ReportsFront
     Dim vauceri As New VauceriFront
     Dim akcije As New AkcijeFront
     Dim lojalnost As New LojalnostFront
@@ -46,17 +45,11 @@ Class MainWindow
 
     Private Async Sub Window_Loaded(sender As Object, e As RoutedEventArgs)
         Me.Title = "FOXTECH Prodavnica V" & My.Application.Info.Version.ToString()
-        If HelpSQL Then
-            cmdReports.Visibility = Visibility.Visible
-        Else
-            cmdReports.Visibility = Visibility.Collapsed
-        End If
         tbArtikli.Text = Recnik.DajRec("Artikli", Kineski)
         tbUlaz.Text = Recnik.DajRec("Ulaz/Print", Kineski)
         tbRgp.Text = Recnik.DajRec("Kategorije", Kineski)
         tbPromet.Text = Recnik.DajRec("Promet", Kineski)
         tbPopis.Text = Recnik.DajRec("Popis", Kineski)
-        tbIzvestaji.Text = Recnik.DajRec("Izveštaji", Kineski)
         tbPodesavanja.Text = Recnik.DajRec("Podešavanja", Kineski)
         tbAkcije.Text = Recnik.DajRec("Akcije artikala", Kineski)
         tbLojalnost.Text = Recnik.DajRec("Lojalnost", Kineski)
@@ -68,7 +61,6 @@ Class MainWindow
 
         cmdProducts.ToolTip = Recnik.DajRec("Lista artikala sa cenama i lagerom", Kineski)
         cmdUlazStampa.ToolTip = Recnik.DajRec("Ulaz robe i štampa nalepnica", Kineski)
-        cmdReports.ToolTip = Recnik.DajRec("Generisanje izveštaja", Kineski)
         cmdCategories.ToolTip = Recnik.DajRec("Lista robnih grupa / kategorija", Kineski)
         cmdPromet.ToolTip = Recnik.DajRec("Pregled prometa za datum", Kineski)
         cmdPopis.ToolTip = Recnik.DajRec("Popis robe u magacinu", Kineski)
@@ -126,21 +118,16 @@ Class MainWindow
 
     ' Glavni meni levo (stablo): otvoreni modul ima Tag "otvoren" (strelica nadole, beo podebljan tekst,
     ' vidi MeniTasterStil). Podmeni (radnje modula, ranije u desnoj traci) se premesta ispod njega.
-    ' Izvestaji (cmdReports) nemaju podmeni i zadrzavaju Tag "bez".
     ' Boja sredine dok je otvoren neki modul (kao u MainWindow.xaml); u pocetnom polozaju sredina je bela
     Private ReadOnly bojaSredineModula As Brush = New SolidColorBrush(ColorConverter.ConvertFromString("#FF4F6D7A"))
 
-    ' Svi tasteri glavnog menija (Izvestaji nemaju podmeni: Tag "bez" / "otvorenbez")
+    ' Svi tasteri glavnog menija
     Private Function SviMeniji() As Button()
-        Return {cmdProducts, cmdUlazStampa, cmdCategories, cmdPromet, cmdPopis, cmdVauceri, cmdAkcije, cmdLojalnost, cmdPodesavanja, cmdReports}
+        Return {cmdProducts, cmdUlazStampa, cmdCategories, cmdPromet, cmdPopis, cmdVauceri, cmdAkcije, cmdLojalnost, cmdPodesavanja}
     End Function
 
     Private Sub PostaviTagMenija(b As Button, otvoren As Boolean)
-        If b Is cmdReports Then
-            b.Tag = If(otvoren, "otvorenbez", "bez")
-        Else
-            b.Tag = If(otvoren, "otvoren", Nothing)
-        End If
+        b.Tag = If(otvoren, "otvoren", Nothing)
     End Sub
 
     Private Sub OznaciMeni(otvoren As Button)
@@ -517,9 +504,7 @@ Class MainWindow
         PrometOdradjen = False
     End Sub
 
-    Private Async Sub cmdTrazi_Click(sender As Object, e As RoutedEventArgs)
-        Dim aiAsistent As New OllamaChatService
-
+    Private Sub cmdTrazi_Click(sender As Object, e As RoutedEventArgs)
         SekvencaZaTrazenje = txtTrazi.Text
         If TekuciDokument = "Artikli" Or TekuciDokument = "NoviArtikli" Then
             Dim tmpArts As New List(Of Artikal)
@@ -569,39 +554,6 @@ Class MainWindow
             lojalnost.Filtriraj(txtTrazi.Text)
         End If
 
-        If TekuciDokument = "Reports" Then
-            IsAiLoading = True
-            cmdTrazi.IsEnabled = False
-            txtTrazi.IsEnabled = False
-
-            Dim odgovor As String = Await aiAsistent.PosaljiPorukuAsync(SekvencaZaTrazenje)
-
-            Dim upit As New ExecSqlRequest
-            upit.SQL = aiAsistent.IzdvojiSqlIzOdgovora(odgovor)
-            Dim r As String = Await ExecSqlQueryAsync(upit)
-
-            rep.txtSQL.Text = upit.SQL
-
-            If r.Contains("Internal Server Error") Then
-                MessageBox.Show(Recnik.DajRec("Greška u SQL upitu!", Kineski), "SQL", MessageBoxButton.OK, MessageBoxImage.Error)
-
-                IsAiLoading = False
-                cmdTrazi.IsEnabled = True
-                txtTrazi.IsEnabled = True
-
-                Exit Sub
-            End If
-
-            Dim dt As DataTable = JsonConvert.DeserializeObject(Of DataTable)(r)
-            rep.GrdStavke.ItemsSource = dt.DefaultView
-
-            IsAiLoading = False
-            cmdTrazi.IsEnabled = True
-            txtTrazi.IsEnabled = True
-
-            Await aiAsistent.OslobodiVramServeraAsync()
-        End If
-
         If TekuciDokument = "Promet" AndAlso promet.TekuciIzvestaj <> "za_period" Then
             ' novi izvestaji (Promet -> grupe): pretraga po svim tekstualnim kolonama i siframa
             promet.FiltrirajIzvestaj(txtTrazi.Text)
@@ -632,22 +584,6 @@ Class MainWindow
             promet.OsveziPodnozje()
 
         End If
-    End Sub
-
-    Private Sub cmdReports_Click(sender As Object, e As RoutedEventArgs)
-        OznaciMeni(cmdReports)
-        TekuciDokument = "Reports"
-        DokumentacioniPut.Add(TekuciDokument)
-
-        tbPanel.Children.Clear()
-        rep.prozor = Me
-        rep.txtSearch = txtTrazi
-        rep.modulGrid = modulGrid
-        rep.grdSrednji = grdUlaz
-        rep.sPanel = tbPanel
-        rep.mainPanel = mainPanel
-        rep.SetInterface()
-
     End Sub
 
     Private Sub txtTrazi_PreviewKeyDown(sender As Object, e As KeyEventArgs)

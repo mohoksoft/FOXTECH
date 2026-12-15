@@ -16,7 +16,7 @@ Partial Public Class PrometFront
         ("ARTIKLI", "Artikli", "Najprodavaniji artikli, artikli bez prodaje, robne grupe, ABC analiza i obrt zaliha", "Artikal.png"),
         ("POPUSTI", "Popusti", "Popusti po vrsti, efekat akcija i ručni rabati po kasiru", "Akcije.png"),
         ("LOJALNOST", "Lojalnost", "Kupci sa karticom: udeo u prometu, najbolji, neaktivni i novi kupci, nivoi", "Lojalnost.png"),
-        ("KONTROLNI", "Kontrolni", "* računi, storna, refundacije i razlike popisa", "Kontrolni.png")
+        ("KONTROLNI", "Kontrolni", "* računi, storna, refundacije, razlike popisa i praćenje ispravki", "Kontrolni.png")
     }
 
     Private Shared ReadOnly Definicije As List(Of IzvestajDefinicija) = NapraviDefinicije()
@@ -95,6 +95,8 @@ Partial Public Class PrometFront
           {"Količina", "Iznos"}, Nothing, Nothing, {"Vrsta"})
         Dodaj("KONTROLNI", "popis", "Razlike popisa", "Artikli kod kojih se popisana količina razlikuje od stanja u sistemu",
           {"Vrednost razlike"}, Nothing, Nothing, {"Proknjiženo"})
+        Dodaj("KONTROLNI", "pracenje_ispravki", "Praćenje ispravki", "Stavke računa koje su više puta poslate na server (ista šifra, kasa, redni broj i broj računa)",
+          {"Iznos"})
         Return l
     End Function
 
@@ -385,8 +387,8 @@ Partial Public Class PrometFront
         lblNaslov.Text = Recnik.DajRec(NazivGrupe(tekuci.Grupa), Kineski) & "  –  " & Recnik.DajRec(tekuci.Naziv, Kineski)
         lblOpis.Text = Recnik.DajRec(tekuci.Opis, Kineski)
         DatDatumDo.IsEnabled = Not tekuci.SamoJedanDatum
-        ' postojeci izvestaji ne razlikuju fiskalizovane racune
-        chkFisk.IsEnabled = Not JePostojeciIzvestaj(tekuci.Kod)
+        ' postojeci izvestaji i pracenje ispravki ne razlikuju fiskalizovane racune
+        chkFisk.IsEnabled = Not JePostojeciIzvestaj(tekuci.Kod) AndAlso tekuci.Kod <> "pracenje_ispravki"
     End Sub
 
     Private Shared Function JePostojeciIzvestaj(kod As String) As Boolean

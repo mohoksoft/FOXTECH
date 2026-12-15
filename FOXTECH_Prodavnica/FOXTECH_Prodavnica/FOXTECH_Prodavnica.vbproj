@@ -172,7 +172,6 @@
     <Compile Include="promet\PrometFront.vb" />
     <Compile Include="promet\PrometIzvestaji.vb" />
     <Compile Include="promet\Izvestaj.vb" />
-    <Compile Include="reports\ReportsFront.vb" />
     <Compile Include="Response.vb" />
     <Compile Include="rgrupe\RGrupeFront.vb" />
     <Compile Include="stampaulaz\StampaUlazFront.vb" />
