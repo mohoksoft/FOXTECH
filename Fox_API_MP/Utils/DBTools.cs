@@ -551,6 +551,55 @@ namespace Fox_API_MP.Utils
 			return resp;
 		}
 
+		// Baze (Initial Catalog) u kojima je kolona IzvorRabata vec proverena/dodata.
+		static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> izvorRabataProveren = new();
+
+		// Tabela stavki u centrali dobija kolonu IzvorRabata (kao lokalno), ako je nema.
+		// Vraca da li kolona postoji (ako dodavanje ne uspe, npr. zbog prava, stavke se i dalje upisuju bez nje).
+		// Ocekuje otvorenu konekciju.
+		bool ObezbediKolonuIzvorRabata()
+		{
+			string baza = connection.Database;
+			if (izvorRabataProveren.TryGetValue(baza, out bool postoji))
+				return postoji;
+
+			try
+			{
+				using (SqlCommand cmd = new SqlCommand(
+					"IF COL_LENGTH('dbo.FiskalniRacunStavke', 'IzvorRabata') IS NULL "
+					+ "ALTER TABLE dbo.FiskalniRacunStavke ADD IzvorRabata NVARCHAR(20) NOT NULL "
+					+ "CONSTRAINT DF_FiskalniRacunStavke_IzvorRabata DEFAULT N'Bez popusta'", connection))
+				{
+					cmd.ExecuteNonQuery();
+				}
+			}
+			catch (SqlException)
+			{
+			}
+			postoji = KolonaPostoji("IzvorRabata");
+			if (postoji)
+				izvorRabataProveren[baza] = true;
+			return postoji;
+		}
+
+		// Ocekuje otvorenu konekciju.
+		bool KolonaPostoji(string kolona)
+		{
+			using (SqlCommand cmd = new SqlCommand("SELECT COL_LENGTH('dbo.FiskalniRacunStavke', @Kolona)", connection))
+			{
+				cmd.Parameters.Add("@Kolona", SqlDbType.NVarChar, 128).Value = kolona;
+				return cmd.ExecuteScalar() is not (null or DBNull);
+			}
+		}
+
+		static string IzvorRabataZaUpis(string? izvor)
+		{
+			if (string.IsNullOrWhiteSpace(izvor))
+				return "Bez popusta";
+			izvor = izvor.Trim();
+			return izvor.Length > 20 ? izvor.Substring(0, 20) : izvor;
+		}
+
 		public Response SnimiFRStavku(FiskalniRacunStavka stavka)
 		{
 			Response resp = new Response();
@@ -562,6 +611,10 @@ namespace Fox_API_MP.Utils
 			{
 				SqlDataReader reader;
 				connection.Open();
+				// IzvorRabata se upisuje samo ako ga je posiljalac poslao (nova kasa) i kolona postoji u bazi.
+				// Starija kasa ga ne salje: upisuje se sve ostalo, a IzvorRabata ostaje kakav je
+				// (novi red dobija podrazumevano 'Bez popusta', postojeci zadrzava svoj).
+				bool imaIzvorRabata = ObezbediKolonuIzvorRabata() && !string.IsNullOrWhiteSpace(stavka.IzvorRabata);
 
 				SqlCommand cmd = new SqlCommand("SELECT * FROM FiskalniRacunStavke WHERE Prodavnica = "
 					+ stavka.Prodavnica + " AND Kasa = " + stavka.Kasa + " AND Broj = " + stavka.Broj + " AND SifraArtikla = "
@@ -570,8 +623,10 @@ namespace Fox_API_MP.Utils
 
 				if (reader.HasRows)
 				{
+					reader.Close();
 					cmd = new SqlCommand("UPDATE FiskalniRacunStavke SET Kolicina = @Kolicina, Iznos = @Iznos, Rabat = @Rabat, Cena = @Cena, ProdajnaCena = @ProdajnaCena, "
-						+ "Brisanje = @Brisanje WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND SifraArtikla = @SifraArtikla AND RBR = @RBR", connection);
+						+ "Brisanje = @Brisanje" + (imaIzvorRabata ? ", IzvorRabata = @IzvorRabata" : "") + " WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND SifraArtikla = @SifraArtikla AND RBR = @RBR", connection);
+					cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = IzvorRabataZaUpis(stavka.IzvorRabata);
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;
@@ -616,8 +671,16 @@ namespace Fox_API_MP.Utils
 					//		NoviRBR = Convert.ToInt32(reader["Poslednji"].ToString()) + 1;
 					//}
 
-					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
-						+ "@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje)", connection);
+					reader.Close();
+					bool imaBekap = KolonaPostoji("Bekap");
+
+					cmd = new SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, RBR, SifraArtikla, NazivArtikla, JedinicaMere, "
+						+ "PDVTarifa, Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje"
+						+ (imaIzvorRabata ? ", IzvorRabata" : "") + (imaBekap ? ", Bekap" : "") + ") "
+						+ "VALUES(@Prodavnica,@Kasa,@Broj,@Rbr,@SifraArtikla,@NazivArtikla,@JedinicaMere,"
+						+ "@PDVTarifa,@Cena,@Kolicina,@Rabat,@ProdajnaCena,@Iznos,@VremeUnosa,@Brisanje"
+						+ (imaIzvorRabata ? ",@IzvorRabata" : "") + (imaBekap ? ",0" : "") + ")", connection);
+					cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = IzvorRabataZaUpis(stavka.IzvorRabata);
 					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica;
 					cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = stavka.Kasa;
 					cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = stavka.Broj;

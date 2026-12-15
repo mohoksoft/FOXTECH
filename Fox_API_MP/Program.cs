@@ -13,6 +13,12 @@ builder.Services.AddSignalR();
 
 builder.Services.AddSingleton<SocketManagerN2>();
 
+// Lojalnost - aplikacija za telefon (Controllers\LoyaltyController.cs, api/lojalnost/...)
+builder.Services.AddSingleton<Fox_API_MP.Utils.ILoyaltyMejl, Fox_API_MP.Utils.LoyaltyMejl>();
+builder.Services.AddSingleton<Fox_API_MP.Utils.LoyaltyAppServis>(sp =>
+	new Fox_API_MP.Utils.LoyaltyAppServis(sp.GetRequiredService<Fox_API_MP.Utils.ILoyaltyMejl>()));
+builder.Services.AddSingleton<Fox_API_MP.Utils.LoyaltySinhronizacijaCentrala>(_ => new Fox_API_MP.Utils.LoyaltySinhronizacijaCentrala());
+
 builder.Services.AddCors(options =>
 {
 	options.AddPolicy("CorsPolicy", policy =>

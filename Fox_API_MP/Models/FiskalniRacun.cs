@@ -38,6 +38,9 @@
 		public string? VremeUnosa { get; set; }
 		public bool Brisanje { get; set; } = false;
 		public bool Bekap { get; set; } = false;
+		// null = posiljalac (starija kasa / lokalni API) ne zna za IzvorRabata - tada se kolona ne dira
+		// (novi red dobija podrazumevanu vrednost iz baze, 'Bez popusta'; postojeci zadrzava svoju).
+		public string? IzvorRabata { get; set; }
 	}
 
 	public class Promet
