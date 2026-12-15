@@ -10,8 +10,13 @@
     End Sub
 
     Private Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
-        Dim kasir As Kasir = DajKasira(PrijavljenaProdavnica, txtLozinkaKasira.Password)
-        If kasir.Ime Is Nothing Then
+        Dim visestruka As Boolean = False
+        Dim kasir As Kasir = DajKasira(PrijavljenaProdavnica, txtLozinkaKasira.Password, visestruka)
+        If visestruka Then
+            MessageBox.Show(Recnik.DajRec("Više kasira ima istu lozinku. Obratite se administratoru.", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
+            txtLozinkaKasira.Focus()
+            txtLozinkaKasira.SelectAll()
+        ElseIf kasir.Ime Is Nothing Then
             MessageBox.Show(Recnik.DajRec("Lozinka kasira nije ispravna", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
             txtLozinkaKasira.Focus()
             txtLozinkaKasira.SelectAll()
@@ -19,7 +24,8 @@
             PrijavljeniKasirSifra = kasir.Sifra
             PrijavljeniKasirIme = kasir.Ime
             PrijavljeniKasirLozinka = kasir.Lozinka
-            Close()
+            ' DialogResult = True zatvara prozor i javlja pozivaocu da je prijava uspela
+            DialogResult = True
         End If
     End Sub
 

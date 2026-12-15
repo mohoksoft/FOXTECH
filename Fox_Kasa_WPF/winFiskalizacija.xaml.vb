@@ -12,6 +12,8 @@ Public Class winFiskalizacija
     Dim Fiskalizacija As Boolean = False
     Dim FRacun As New FiskalniRacun
     Dim PDH As New PrinterDrawingHelper
+    'zastita od dvostrukog formiranja suf.in fajla (F5/F6 auto-repeat, dupli pritisak dok se ceka suf.out)
+    Dim FiskalizacijaUToku As Boolean = False
 
 
 
@@ -156,6 +158,20 @@ Public Class winFiskalizacija
 
     End Sub
     Private Sub Window_PreviewKeyDown(sender As Object, e As KeyEventArgs)
+
+        If e.Key = Key.F5 Or e.Key = Key.F6 Or e.Key = Key.F8 Then
+            'drzanje tastera (auto-repeat) ili pritisak dok fiskalizacija vec traje se ignorise
+            If e.IsRepeat Or FiskalizacijaUToku Or Not cmdFiskalniRacun.IsEnabled Then
+                e.Handled = True
+                Exit Sub
+            End If
+        End If
+
+        'drzanje Entera (auto-repeat) ne sme samo da pokrene fiskalizaciju preko fokusiranog dugmeta
+        If e.Key = Key.Enter And e.IsRepeat And Keyboard.FocusedElement Is cmdFiskalniRacun Then
+            e.Handled = True
+            Exit Sub
+        End If
 
         If e.Key = Key.F5 Then
             TxtKartica.Text = "0.00"
@@ -820,6 +836,17 @@ Public Class winFiskalizacija
 
 #Region "Tasteri"
     Private Async Sub cmdFiskalniRacun_Click(sender As Object, e As RoutedEventArgs)
+        'ako je fiskalizacija vec pokrenuta (F5/F6/klik), ne sme se ponovo formirati suf.in
+        If FiskalizacijaUToku Then Exit Sub
+        FiskalizacijaUToku = True
+        Try
+            Await FiskalniRacunObrada()
+        Finally
+            FiskalizacijaUToku = False
+            Cursor = Cursors.Arrow
+        End Try
+    End Sub
+    Private Async Function FiskalniRacunObrada() As Task
         Dim resp As New Response
 
         cmdFiskalniRacun.IsEnabled = False
@@ -828,7 +855,7 @@ Public Class winFiskalizacija
             If TxtPovracaj.Text <> 0 Then
                 MsgBox("Proverite unete vrednosi za plaćanja", MsgBoxStyle.Exclamation)
                 cmdFiskalniRacun.IsEnabled = True
-                Exit Sub
+                Exit Function
             End If
         End If
 
@@ -841,7 +868,7 @@ Public Class winFiskalizacija
             TxtGotovina.Focus()
             TxtGotovina.SelectAll()
             cmdFiskalniRacun.IsEnabled = True
-            Exit Sub
+            Exit Function
         End If
 
         File.Delete(LokacijaSufOutFajla)
@@ -861,7 +888,8 @@ Public Class winFiskalizacija
                     Me.Topmost = True
 
                     If KarticaStatus <> "OK" Then
-                        Exit Sub
+                        cmdFiskalniRacun.IsEnabled = True
+                        Exit Function
                     End If
                 End If
             End If
@@ -902,7 +930,7 @@ Public Class winFiskalizacija
         End If
         Cursor = Cursors.Arrow
 
-    End Sub
+    End Function
     Private Sub CmdOdustajanje_Click(sender As Object, e As RoutedEventArgs)
         Parametri.OdustaniOdFiskalizacije = True
         Close()

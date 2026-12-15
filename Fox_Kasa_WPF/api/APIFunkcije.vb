@@ -607,6 +607,690 @@ Module APIFunkcije
         Return resp
     End Function
 
+#Region "Lojalnost - lokalne tabele i preuzimanje"
+    ' Kasa ima iste loyalty tabele kao server prodavnice i kupca uvek trazi lokalno.
+    ' Podatke preuzima kao ArtikliPopust: dajloyaltypodatkezakasu -> upis u lokalnu bazu -> potvrda.
+
+    ' Loyalty podaci koje kasa jos nije preuzela. Baca gresku ako server nije dostupan.
+    Public Async Function DajLoyaltyPodatkeZaKasu(prodavnica As Integer, kasa As Integer) As Task(Of LoyaltyPodaciZaKasu)
+        Dim response As HttpResponseMessage = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajloyaltypodatkezakasu/" & prodavnica & "/" & kasa)
+        If Not response.IsSuccessStatusCode Then
+            Throw New Exception($"Greška servera: {response.StatusCode}")
+        End If
+        Dim content As String = Await response.Content.ReadAsStringAsync()
+        Return If(JsonConvert.DeserializeObject(Of LoyaltyPodaciZaKasu)(content), New LoyaltyPodaciZaKasu)
+    End Function
+
+    ' Potvrda API-ju da je kasa upisala preuzete podatke u svoju bazu
+    Public Async Function PotvrdaLoyaltyPodatakaZaKasu(podaci As LoyaltyPodaciZaKasu, prodavnica As Integer, kasa As Integer) As Task(Of Response)
+        Dim resp As New Response
+        ' salje se ono sto je potrebno za potvrdu: verzija perioda, kljuc i verzija kupca,
+        ' racuni sa vrednostima (server potvrdjuje samo ako su iste kao trenutne) i kljucevi obrisanih racuna
+        Dim potvrda As New LoyaltyPodaciZaKasu With {.Verzija = podaci.Verzija, .Racuni = podaci.Racuni, .Obrisani = podaci.Obrisani}
+        For Each k As LoyaltyKupacKasa In podaci.Kupci
+            potvrda.Kupci.Add(New LoyaltyKupacKasa With {.Id = k.Id, .Prodavnica = k.Prodavnica, .VremeIzmene = k.VremeIzmene})
+        Next
+        Dim content As New StringContent(JsonConvert.SerializeObject(potvrda), Encoding.UTF8, "application/json")
+        Dim response As HttpResponseMessage = Await httpClient.PostAsync(KonekcijaAPI & "/api/potvrdaloyaltypodatakazakasu/" & prodavnica & "/" & kasa, content)
+        If response.IsSuccessStatusCode Then
+            JsonConvert.PopulateObject(Await response.Content.ReadAsStringAsync(), resp)
+        Else
+            resp.Status = "Error"
+            resp.Message = response.ReasonPhrase
+        End If
+        Return resp
+    End Function
+
+    Private Function DbVrednost(v As Object) As Object
+        Return If(v Is Nothing, DBNull.Value, v)
+    End Function
+
+    ' Upis preuzetih podataka u lokalnu bazu (jedna transakcija). Vraca broj upisanih redova.
+    ' - periodi i nivoi: cele tabele se zamenjuju
+    ' - kupci: izmena ili novi red
+    ' - racuni: izmena ili novi red; racuni OVE kase se ne prepisuju ako vec postoje (kasa je izvor tih podataka)
+    ' - racuni drugih kasa iz ranijih perioda se brisu (tokeni vaze samo u tekucem periodu)
+    Public Function UpisiLoyaltyPodatkeLokalno(podaci As LoyaltyPodaciZaKasu, prodavnica As Integer, kasa As Integer) As Integer
+        Dim n As Integer = 0
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            Using tran As SqlTransaction = veza.BeginTransaction()
+                If podaci.Verzija IsNot Nothing Then
+                    Using cmd As New SqlCommand("DELETE FROM LoyaltyNivoi WHERE Prodavnica = @Prodavnica; DELETE FROM LoyaltyPeriodi WHERE Prodavnica = @Prodavnica;", veza, tran)
+                        cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                        cmd.ExecuteNonQuery()
+                    End Using
+                    For Each p As LoyaltyPeriodKasa In podaci.Periodi
+                        Using cmd As New SqlCommand("INSERT INTO LoyaltyPeriodi (ID, Prodavnica, DatumOd, DatumDo, Korisnik, VremeUnosa, VremeIzmene, Bekap)
+                                VALUES (@ID, @Prodavnica, @DatumOd, @DatumDo, @Korisnik, @VremeUnosa, @VremeIzmene, 1)", veza, tran)
+                            cmd.Parameters.Add("@ID", SqlDbType.Int).Value = p.Id
+                            cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = p.Prodavnica
+                            cmd.Parameters.Add("@DatumOd", SqlDbType.Date).Value = p.DatumOd.Date
+                            cmd.Parameters.Add("@DatumDo", SqlDbType.Date).Value = p.DatumDo.Date
+                            cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = DbVrednost(p.Korisnik)
+                            cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = p.VremeUnosa
+                            cmd.Parameters.Add("@VremeIzmene", SqlDbType.DateTime).Value = If(p.VremeIzmene.HasValue, CObj(p.VremeIzmene.Value), DBNull.Value)
+                            n += cmd.ExecuteNonQuery()
+                        End Using
+                    Next
+                    For Each nv As LoyaltyNivoKasa In podaci.Nivoi
+                        Using cmd As New SqlCommand("INSERT INTO LoyaltyNivoi (ID, Prodavnica, PeriodID, Redosled, Naziv, PragTokena, Popust, VaziOd, Aktivan, Korisnik, VremeUnosa, Bekap)
+                                VALUES (@ID, @Prodavnica, @PeriodID, @Redosled, @Naziv, @PragTokena, @Popust, @VaziOd, @Aktivan, @Korisnik, @VremeUnosa, 1)", veza, tran)
+                            cmd.Parameters.Add("@ID", SqlDbType.Int).Value = nv.Id
+                            cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = nv.Prodavnica
+                            cmd.Parameters.Add("@PeriodID", SqlDbType.Int).Value = nv.PeriodId
+                            cmd.Parameters.Add("@Redosled", SqlDbType.TinyInt).Value = nv.Redosled
+                            cmd.Parameters.Add("@Naziv", SqlDbType.NVarChar, 20).Value = nv.Naziv
+                            cmd.Parameters.Add("@PragTokena", SqlDbType.Int).Value = nv.PragTokena
+                            cmd.Parameters.Add(New SqlParameter("@Popust", SqlDbType.Decimal) With {.Precision = 5, .Scale = 2, .Value = nv.Popust})
+                            cmd.Parameters.Add("@VaziOd", SqlDbType.DateTime).Value = nv.VaziOd
+                            cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = nv.Aktivan
+                            cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = DbVrednost(nv.Korisnik)
+                            cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = nv.VremeUnosa
+                            n += cmd.ExecuteNonQuery()
+                        End Using
+                    Next
+                End If
+
+                For Each k As LoyaltyKupacKasa In podaci.Kupci
+                    Using cmd As New SqlCommand("UPDATE LoyaltyKupci SET Prodavnica = @Prodavnica, LoyaltyKod = @LoyaltyKod, Ime = @Ime, Prezime = @Prezime,
+                                Telefon = @Telefon, Email = @Email, DatumRegistracije = @DatumRegistracije, SaglasnostDatum = @SaglasnostDatum,
+                                SaglasnostVerzija = @SaglasnostVerzija, Aktivan = @Aktivan, Anonimizovan = @Anonimizovan, Korisnik = @Korisnik,
+                                VremeIzmene = @VremeIzmene, Bekap = 1
+                            WHERE ID = @ID;
+                            IF @@ROWCOUNT = 0
+                                INSERT INTO LoyaltyKupci (ID, Prodavnica, LoyaltyKod, Ime, Prezime, Telefon, Email, DatumRegistracije, SaglasnostDatum,
+                                    SaglasnostVerzija, Aktivan, Anonimizovan, Korisnik, VremeIzmene, Bekap)
+                                VALUES (@ID, @Prodavnica, @LoyaltyKod, @Ime, @Prezime, @Telefon, @Email, @DatumRegistracije, @SaglasnostDatum,
+                                    @SaglasnostVerzija, @Aktivan, @Anonimizovan, @Korisnik, @VremeIzmene, 1);", veza, tran)
+                        cmd.Parameters.Add("@ID", SqlDbType.Int).Value = k.Id
+                        cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = k.Prodavnica
+                        cmd.Parameters.Add("@LoyaltyKod", SqlDbType.NVarChar, 20).Value = DbVrednost(k.LoyaltyKod)
+                        cmd.Parameters.Add("@Ime", SqlDbType.NVarChar, 50).Value = DbVrednost(k.Ime)
+                        cmd.Parameters.Add("@Prezime", SqlDbType.NVarChar, 50).Value = DbVrednost(k.Prezime)
+                        cmd.Parameters.Add("@Telefon", SqlDbType.NVarChar, 30).Value = DbVrednost(k.Telefon)
+                        cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = DbVrednost(k.Email)
+                        cmd.Parameters.Add("@DatumRegistracije", SqlDbType.DateTime).Value = If(k.DatumRegistracije.HasValue, CObj(k.DatumRegistracije.Value), Now)
+                        cmd.Parameters.Add("@SaglasnostDatum", SqlDbType.DateTime).Value = If(k.SaglasnostDatum.HasValue, CObj(k.SaglasnostDatum.Value), DBNull.Value)
+                        cmd.Parameters.Add("@SaglasnostVerzija", SqlDbType.NVarChar, 20).Value = DbVrednost(k.SaglasnostVerzija)
+                        cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = k.Aktivan
+                        cmd.Parameters.Add("@Anonimizovan", SqlDbType.Bit).Value = k.Anonimizovan
+                        cmd.Parameters.Add("@Korisnik", SqlDbType.NVarChar, 50).Value = DbVrednost(k.Korisnik)
+                        cmd.Parameters.Add("@VremeIzmene", SqlDbType.DateTime).Value = If(k.VremeIzmene.HasValue, CObj(k.VremeIzmene.Value), DBNull.Value)
+                        n += cmd.ExecuteNonQuery()
+                    End Using
+                Next
+
+                For Each r As LoyaltyRacun In podaci.Racuni
+                    If r.Kasa = kasa Then
+                        ' racun ove kase: upisuje se samo ako ga lokalno nema (npr. kasa ponovo instalirana)
+                        Using cmd As New SqlCommand("SELECT COUNT(*) FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj", veza, tran)
+                            cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = r.Prodavnica
+                            cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = r.Kasa
+                            cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = r.Broj
+                            If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then Continue For
+                        End Using
+                    End If
+                    UpisiLoyaltyRacun(r, veza, tran, True)
+                    n += 1
+                Next
+
+                ' kupac uklonjen sa racuna druge kase - red se brise (racune ove kase brise sama kasa)
+                For Each r As LoyaltyRacun In podaci.Obrisani
+                    If r.Kasa = kasa Then Continue For
+                    Using cmd As New SqlCommand("DELETE FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj", veza, tran)
+                        cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = r.Prodavnica
+                        cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = r.Kasa
+                        cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = r.Broj
+                        n += cmd.ExecuteNonQuery()
+                    End Using
+                Next
+
+                ' racuni drugih kasa iz ranijih perioda vise nisu potrebni
+                Using cmd As New SqlCommand("DECLARE @Od date = (SELECT TOP 1 DatumOd FROM LoyaltyPeriodi
+                            WHERE Prodavnica = @Prodavnica AND CAST(GETDATE() AS date) BETWEEN DatumOd AND DatumDo);
+                        IF @Od IS NOT NULL
+                            DELETE FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa <> @Kasa AND Datum < @Od;", veza, tran)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    cmd.ExecuteNonQuery()
+                End Using
+
+                tran.Commit()
+            End Using
+        End Using
+        Return n
+    End Function
+
+    ' Upis (izmena ili novi red) jednog racuna u lokalnu LoyaltyRacuni.
+    ' bekap = False: izmena na ovoj kasi, jos nije poslata serveru (salje se ponovo pri startu dok server ne primi);
+    ' bekap = True: red je stigao sa servera.
+    Private Sub UpisiLoyaltyRacun(lr As LoyaltyRacun, veza As SqlConnection, tran As SqlTransaction, Optional bekap As Boolean = False)
+        Using cmd As New SqlCommand("UPDATE LoyaltyRacuni SET KupacID = @KupacID, LoyaltyKod = @LoyaltyKod, LoyaltyNivo = @LoyaltyNivo, LoyaltyPopust = @LoyaltyPopust,
+                        Datum = @Datum, Transakcija = @Transakcija, Iznos = @Iznos, Tokeni = @Tokeni, Kasir = @Kasir, Bekap = @Bekap
+                    WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj;
+                    IF @@ROWCOUNT = 0
+                        INSERT INTO LoyaltyRacuni (Prodavnica, Kasa, Broj, KupacID, LoyaltyKod, LoyaltyNivo, LoyaltyPopust, Datum, Transakcija, Iznos, Tokeni, Kasir, Bekap)
+                        VALUES (@Prodavnica, @Kasa, @Broj, @KupacID, @LoyaltyKod, @LoyaltyNivo, @LoyaltyPopust, @Datum, @Transakcija, @Iznos, @Tokeni, @Kasir, @Bekap);", veza, tran)
+            cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = bekap
+            ' novi kupac na racunu ove kase zamenjuje i ranije uklanjanje (server upisuje red preko starog)
+            If Not bekap Then
+                cmd.CommandText &= "
+                    IF OBJECT_ID('dbo.LoyaltyRacuniBrisanja', 'U') IS NOT NULL
+                        DELETE FROM LoyaltyRacuniBrisanja WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj;"
+            End If
+            cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = lr.Prodavnica
+            cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = lr.Kasa
+            cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = lr.Broj
+            cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = lr.KupacId
+            cmd.Parameters.Add("@LoyaltyKod", SqlDbType.NVarChar, 20).Value = DbVrednost(lr.LoyaltyKod)
+            cmd.Parameters.Add("@LoyaltyNivo", SqlDbType.NVarChar, 20).Value = If(String.IsNullOrEmpty(lr.LoyaltyNivo), CObj(DBNull.Value), lr.LoyaltyNivo)
+            cmd.Parameters.Add(New SqlParameter("@LoyaltyPopust", SqlDbType.Decimal) With {.Precision = 5, .Scale = 2, .Value = If(lr.LoyaltyPopust.HasValue, CObj(lr.LoyaltyPopust.Value), DBNull.Value)})
+            cmd.Parameters.Add("@Datum", SqlDbType.Date).Value = If(lr.Datum, Today).Date
+            cmd.Parameters.Add("@Transakcija", SqlDbType.Int).Value = If(lr.Transakcija = 2, 2, 1)
+            cmd.Parameters.Add(New SqlParameter("@Iznos", SqlDbType.Decimal) With {.Precision = 18, .Scale = 2, .Value = lr.Iznos})
+            cmd.Parameters.Add("@Tokeni", SqlDbType.Int).Value = lr.Tokeni
+            ' kasir je uvek upisan: bez kasira (ili stari red sa servera bez kasira) = 0
+            cmd.Parameters.Add("@Kasir", SqlDbType.Int).Value = If(lr.Kasir, 0)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    ' Kupac po loyalty kodu iz lokalne baze. Nothing = ne postoji.
+    Public Function DajLoyaltyKupcaLokalno(prodavnica As Integer, kod As String) As LoyaltyKupacKasa
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT * FROM LoyaltyKupci WHERE Prodavnica = @Prodavnica AND LoyaltyKod = @Kod", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kod", SqlDbType.NVarChar, 20).Value = If(kod, "").Trim().ToUpperInvariant()
+                    Using r As SqlDataReader = cmd.ExecuteReader()
+                        If r.Read() Then
+                            Return New LoyaltyKupacKasa With {
+                                .Id = Convert.ToInt32(r("ID")),
+                                .Prodavnica = Convert.ToInt32(r("Prodavnica")),
+                                .LoyaltyKod = Convert.ToString(r("LoyaltyKod")),
+                                .Ime = If(IsDBNull(r("Ime")), "", Convert.ToString(r("Ime"))),
+                                .Prezime = If(IsDBNull(r("Prezime")), "", Convert.ToString(r("Prezime"))),
+                                .Aktivan = Convert.ToBoolean(r("Aktivan")),
+                                .Anonimizovan = Convert.ToBoolean(r("Anonimizovan"))
+                            }
+                        End If
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("DajLoyaltyKupcaLokalno: " & ex.Message)
+        End Try
+        Return Nothing
+    End Function
+
+    ' Stanje kupca iz lokalne baze: tokeni tekuceg perioda (racuni sa svih kasa) -> nivo i popust
+    ' (isto pravilo kao na serveru). Racun bezKasa/bezBroja se ne racuna (racun na koji se kupac upravo skenira).
+    Public Function IzracunajStanjeKupcaLokalno(prodavnica As Integer, kupacId As Integer, aktivan As Boolean,
+                                               Optional bezKasa As Integer = 0, Optional bezBroja As Integer = 0) As LoyaltyStanjeKupca
+        Dim st As New LoyaltyStanjeKupca
+        Dim nivoi As New List(Of LoyaltyNivoKasa)
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            Using cmd As New SqlCommand("DECLARE @Danas date = CAST(GETDATE() AS date);
+                    DECLARE @PeriodID int, @Od date, @Do date;
+                    SELECT TOP 1 @PeriodID = ID, @Od = DatumOd, @Do = DatumDo FROM LoyaltyPeriodi
+                    WHERE Prodavnica = @Prodavnica AND @Danas BETWEEN DatumOd AND DatumDo;
+                    SELECT CASE WHEN @PeriodID IS NULL THEN 0 ELSE 1 END AS PostojiPeriod,
+                           ISNULL((SELECT SUM(Tokeni) FROM LoyaltyRacuni
+                                   WHERE Prodavnica = @Prodavnica AND KupacID = @KupacID
+                                     AND Datum BETWEEN @Od AND @Do
+                                     AND NOT (Kasa = @BezKasa AND Broj = @BezBroja)), 0) AS Tokeni;
+                    SELECT Redosled, Naziv, PragTokena, Popust FROM LoyaltyNivoi
+                    WHERE PeriodID = @PeriodID AND Aktivan = 1
+                      AND VaziOd = (SELECT MAX(VaziOd) FROM LoyaltyNivoi WHERE PeriodID = @PeriodID)
+                    ORDER BY Redosled;", veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = kupacId
+                cmd.Parameters.Add("@BezKasa", SqlDbType.Int).Value = bezKasa
+                cmd.Parameters.Add("@BezBroja", SqlDbType.Int).Value = bezBroja
+                Using r As SqlDataReader = cmd.ExecuteReader()
+                    If r.Read() Then
+                        st.PostojiPeriod = Convert.ToInt32(r("PostojiPeriod")) = 1
+                        st.TokeniTekuci = Convert.ToInt32(r("Tokeni"))
+                    End If
+                    r.NextResult()
+                    While r.Read()
+                        nivoi.Add(New LoyaltyNivoKasa With {
+                            .Redosled = Convert.ToInt32(r("Redosled")),
+                            .Naziv = Convert.ToString(r("Naziv")),
+                            .PragTokena = Convert.ToInt32(r("PragTokena")),
+                            .Popust = Convert.ToDecimal(r("Popust"))
+                        })
+                    End While
+                End Using
+            End Using
+        End Using
+
+        Dim nivo As LoyaltyNivoKasa = nivoi.Where(Function(x) x.PragTokena <= st.TokeniTekuci).OrderByDescending(Function(x) x.Redosled).FirstOrDefault()
+        If nivo IsNot Nothing Then
+            st.Nivo = nivo.Naziv
+            st.Popust = If(aktivan, nivo.Popust, 0D)
+        End If
+        Dim sledeci As LoyaltyNivoKasa = nivoi.Where(Function(x) x.Redosled > If(nivo Is Nothing, 0, nivo.Redosled)).OrderBy(Function(x) x.Redosled).FirstOrDefault()
+        If sledeci IsNot Nothing Then
+            st.SledeciNivo = sledeci.Naziv
+            st.DoSledecegNivoa = Math.Max(0, sledeci.PragTokena - st.TokeniTekuci)
+        End If
+        Return st
+    End Function
+
+    ' Iznos racuna za tokene (zbir neobrisanih stavki) i vrsta / transakcija / fiskalizovano iz zaglavlja
+    ' (Nothing / False = zaglavlje jos ne postoji)
+    Public Function DajIznosRacunaZaLoyalty(prodavnica As Integer, kasa As Integer, broj As Integer,
+                                           ByRef vrstaRacuna As Integer?, ByRef transakcija As Integer?,
+                                           ByRef fiskalizovano As Boolean) As Decimal
+        vrstaRacuna = Nothing
+        transakcija = Nothing
+        fiskalizovano = False
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            Using cmd As New SqlCommand("SELECT CAST(ISNULL((SELECT SUM(Iznos) FROM FiskalniRacunStavke
+                            WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND Brisanje = 0), 0) AS decimal(18,2)) AS Iznos,
+                        (SELECT TOP 1 VrstaRacuna FROM FiskalniRacun WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj) AS VrstaRacuna,
+                        (SELECT TOP 1 Transakcija FROM FiskalniRacun WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj) AS Transakcija,
+                        (SELECT TOP 1 Fiskalizovano FROM FiskalniRacun WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj) AS Fiskalizovano", veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+                Using r As SqlDataReader = cmd.ExecuteReader()
+                    If r.Read() Then
+                        If Not IsDBNull(r("VrstaRacuna")) Then vrstaRacuna = Convert.ToInt32(r("VrstaRacuna"))
+                        If Not IsDBNull(r("Transakcija")) Then transakcija = Convert.ToInt32(r("Transakcija"))
+                        If Not IsDBNull(r("Fiskalizovano")) Then fiskalizovano = Convert.ToBoolean(r("Fiskalizovano"))
+                        Return Math.Round(Convert.ToDecimal(r("Iznos")), 2)
+                    End If
+                End Using
+            End Using
+        End Using
+        Return 0D
+    End Function
+
+    ' Kupac upisan na racun (lokalna tabela LoyaltyRacuni). Nothing = racun nema kupca.
+    Public Function DajLoyaltyRacunLokalno(prodavnica As Integer, kasa As Integer, broj As Integer) As LoyaltyRacun
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT lr.*, LTRIM(RTRIM(ISNULL(k.Ime, '') + ' ' + ISNULL(k.Prezime, ''))) AS KupacNaziv
+                        FROM LoyaltyRacuni lr
+                        LEFT JOIN LoyaltyKupci k ON k.ID = lr.KupacID
+                        WHERE lr.Prodavnica = @Prodavnica AND lr.Kasa = @Kasa AND lr.Broj = @Broj", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+                    Using r As SqlDataReader = cmd.ExecuteReader()
+                        If r.Read() Then
+                            Return New LoyaltyRacun With {
+                                .Prodavnica = Convert.ToInt32(r("Prodavnica")),
+                                .Kasa = Convert.ToInt32(r("Kasa")),
+                                .Broj = Convert.ToInt32(r("Broj")),
+                                .KupacId = Convert.ToInt32(r("KupacID")),
+                                .LoyaltyKod = Convert.ToString(r("LoyaltyKod")),
+                                .KupacNaziv = Convert.ToString(r("KupacNaziv")),
+                                .LoyaltyNivo = If(IsDBNull(r("LoyaltyNivo")), Nothing, Convert.ToString(r("LoyaltyNivo"))),
+                                .LoyaltyPopust = If(IsDBNull(r("LoyaltyPopust")), CType(Nothing, Decimal?), Convert.ToDecimal(r("LoyaltyPopust"))),
+                                .Datum = If(IsDBNull(r("Datum")), CType(Nothing, Date?), Convert.ToDateTime(r("Datum"))),
+                                .Transakcija = Convert.ToInt32(r("Transakcija")),
+                                .Iznos = Convert.ToDecimal(r("Iznos")),
+                                .Tokeni = Convert.ToInt32(r("Tokeni")),
+                                .Kasir = If(IsDBNull(r("Kasir")), CType(Nothing, Integer?), Convert.ToInt32(r("Kasir")))
+                            }
+                        End If
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("DajLoyaltyRacunLokalno: " & ex.Message)
+        End Try
+        Return Nothing
+    End Function
+
+    ' Upis kupca na racun u lokalnu bazu (zamenjuje prethodnog kupca na tom racunu)
+    Public Sub SnimiLoyaltyRacunLokalno(lr As LoyaltyRacun)
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            UpisiLoyaltyRacun(lr, veza, Nothing)
+        End Using
+    End Sub
+
+    ' Server je primio racun: Bekap = 1, ali samo ako se red u medjuvremenu nije menjao
+    ' (novija izmena je u redu za slanje i ostaje Bekap = 0 dok i ona ne stigne)
+    Public Sub OznaciLoyaltyRacunPoslat(lr As LoyaltyRacun)
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("UPDATE LoyaltyRacuni SET Bekap = 1
+                        WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj AND KupacID = @KupacID AND LoyaltyKod = @LoyaltyKod
+                          AND Transakcija = @Transakcija AND Iznos = @Iznos AND Tokeni = @Tokeni", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = lr.Prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = lr.Kasa
+                    cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = lr.Broj
+                    cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = lr.KupacId
+                    cmd.Parameters.Add("@LoyaltyKod", SqlDbType.NVarChar, 20).Value = DbVrednost(lr.LoyaltyKod)
+                    cmd.Parameters.Add("@Transakcija", SqlDbType.Int).Value = If(lr.Transakcija = 2, 2, 1)
+                    cmd.Parameters.Add(New SqlParameter("@Iznos", SqlDbType.Decimal) With {.Precision = 18, .Scale = 2, .Value = lr.Iznos})
+                    cmd.Parameters.Add("@Tokeni", SqlDbType.Int).Value = lr.Tokeni
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("OznaciLoyaltyRacunPoslat: " & ex.Message)
+        End Try
+    End Sub
+
+    ' Kupac uklonjen sa racuna: pamti se u LoyaltyRacuniBrisanja dok server ne primi brisanje.
+    ' Vraca poruku za ApiSender (i kad pamcenje ne uspe - tada BrisanjeId = 0 i salje se samo iz memorije).
+    Public Function NapraviBrisanjeLoyaltyRacuna(prodavnica As Integer, kasa As Integer, broj As Integer, kod As String) As LoyaltyRacun
+        Dim b As New LoyaltyRacun With {.Prodavnica = prodavnica, .Kasa = kasa, .Broj = broj, .LoyaltyKod = kod, .Brisanje = True}
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("INSERT INTO LoyaltyRacuniBrisanja (Prodavnica, Kasa, Broj, LoyaltyKod)
+                        OUTPUT inserted.ID VALUES (@Prodavnica, @Kasa, @Broj, @LoyaltyKod)", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+                    cmd.Parameters.Add("@LoyaltyKod", SqlDbType.NVarChar, 20).Value = DbVrednost(kod)
+                    b.BrisanjeId = Convert.ToInt32(cmd.ExecuteScalar())
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("NapraviBrisanjeLoyaltyRacuna: " & ex.Message)
+        End Try
+        Return b
+    End Function
+
+    Public Sub OznaciBrisanjeLoyaltyRacunaPoslato(id As Integer)
+        If id <= 0 Then Exit Sub
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("DELETE FROM LoyaltyRacuniBrisanja WHERE ID = @ID", veza)
+                    cmd.Parameters.Add("@ID", SqlDbType.Int).Value = id
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("OznaciBrisanjeLoyaltyRacunaPoslato: " & ex.Message)
+        End Try
+    End Sub
+
+    ' Uklanjanja kupaca sa racuna ove kase koja server jos nije primio
+    Public Function DajNeposlataBrisanjaLoyaltyRacuna(prodavnica As Integer, kasa As Integer) As List(Of LoyaltyRacun)
+        Dim lista As New List(Of LoyaltyRacun)
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT ID, Prodavnica, Kasa, Broj, LoyaltyKod FROM LoyaltyRacuniBrisanja
+                        WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa ORDER BY ID", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    Using r As SqlDataReader = cmd.ExecuteReader()
+                        While r.Read()
+                            lista.Add(New LoyaltyRacun With {
+                                .BrisanjeId = Convert.ToInt32(r("ID")),
+                                .Prodavnica = Convert.ToInt32(r("Prodavnica")),
+                                .Kasa = Convert.ToInt32(r("Kasa")),
+                                .Broj = Convert.ToInt32(r("Broj")),
+                                .LoyaltyKod = If(IsDBNull(r("LoyaltyKod")), Nothing, Convert.ToString(r("LoyaltyKod"))),
+                                .Brisanje = True
+                            })
+                        End While
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("DajNeposlataBrisanjaLoyaltyRacuna: " & ex.Message)
+        End Try
+        Return lista
+    End Function
+
+    ' Racuni sa kupcem ove kase koje server jos nije primio (kasa ugasena pre slanja / server nije bio dostupan)
+    ' Tokene donose samo fiskalizovani racuni: racuni ove kase sa kupcem koji nisu fiskalizovani, a imaju tokene
+    ' (upisani pre ovog pravila), dobijaju 0 tokena i Bekap = 0 - salju se ponovo serveru (pa centrali i drugim kasama).
+    ' Vraca broj izmenjenih racuna.
+    Public Function PonistiTokeneNefiskalizovanih(prodavnica As Integer, kasa As Integer) As Integer
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("UPDATE lr SET Tokeni = 0, Bekap = 0
+                        FROM LoyaltyRacuni lr
+                        INNER JOIN FiskalniRacun f ON f.Prodavnica = lr.Prodavnica AND f.Kasa = lr.Kasa AND f.Broj = lr.Broj
+                        WHERE lr.Prodavnica = @Prodavnica AND lr.Kasa = @Kasa AND lr.Tokeni <> 0 AND ISNULL(f.Fiskalizovano, 0) = 0", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    Return cmd.ExecuteNonQuery()
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("PonistiTokeneNefiskalizovanih: " & ex.Message)
+        End Try
+        Return 0
+    End Function
+
+    Public Function DajNeposlateLoyaltyRacune(prodavnica As Integer, kasa As Integer) As List(Of LoyaltyRacun)
+        Dim lista As New List(Of LoyaltyRacun)
+        Dim brojevi As New List(Of Integer)
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT Broj FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Bekap = 0 ORDER BY Broj", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    Using r As SqlDataReader = cmd.ExecuteReader()
+                        While r.Read()
+                            brojevi.Add(Convert.ToInt32(r("Broj")))
+                        End While
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("DajNeposlateLoyaltyRacune: " & ex.Message)
+        End Try
+        For Each b As Integer In brojevi
+            Dim lr As LoyaltyRacun = DajLoyaltyRacunLokalno(prodavnica, kasa, b)
+            If lr IsNot Nothing Then lista.Add(lr)
+        Next
+        Return lista
+    End Function
+
+    ' Da li u lokalnoj bazi postoji zaglavlje racuna (snima se tek kada racun dobije prvu stavku)
+    Public Function PostojiZaglavljeRacuna(prodavnica As Integer, kasa As Integer, broj As Integer) As Boolean
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT COUNT(*) FROM FiskalniRacun WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                    cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+                    Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("PostojiZaglavljeRacuna: " & ex.Message)
+            Return True   ' u slucaju greske ne brisati kupca
+        End Try
+    End Function
+
+    ' Racuni kupca u tekucem periodu, sa svih kasa (lokalna baza - radi i bez servera), najnoviji prvi.
+    ' periodOd / periodDo = Nothing: danas nije ni u jednom obracunskom periodu (lista je prazna).
+    Public Function DajKupovineKupcaLokalno(prodavnica As Integer, kupacId As Integer,
+                                           ByRef periodOd As Date?, ByRef periodDo As Date?) As List(Of LoyaltyKupovinaKasa)
+        Dim lista As New List(Of LoyaltyKupovinaKasa)
+        periodOd = Nothing
+        periodDo = Nothing
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            Using cmd As New SqlCommand("DECLARE @Od date, @Do date;
+                    SELECT TOP 1 @Od = DatumOd, @Do = DatumDo FROM LoyaltyPeriodi
+                    WHERE Prodavnica = @Prodavnica AND CAST(GETDATE() AS date) BETWEEN DatumOd AND DatumDo;
+                    SELECT @Od AS PeriodOd, @Do AS PeriodDo;
+                    SELECT lr.Datum, lr.Kasa, lr.Broj, lr.Transakcija, lr.Iznos, lr.Tokeni, lr.LoyaltyNivo, lr.LoyaltyPopust, lr.Kasir,
+                           (SELECT TOP 1 sk.Ime FROM SifarnikKasira sk WHERE sk.Prodavnica = lr.Prodavnica AND sk.Sifra = lr.Kasir) AS KasirIme
+                    FROM LoyaltyRacuni lr
+                    WHERE lr.Prodavnica = @Prodavnica AND lr.KupacID = @KupacID AND lr.Datum BETWEEN @Od AND @Do
+                    ORDER BY lr.Datum DESC, lr.Kasa, lr.Broj DESC;", veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                cmd.Parameters.Add("@KupacID", SqlDbType.Int).Value = kupacId
+                Using r As SqlDataReader = cmd.ExecuteReader()
+                    If r.Read() Then
+                        If Not IsDBNull(r("PeriodOd")) Then periodOd = Convert.ToDateTime(r("PeriodOd"))
+                        If Not IsDBNull(r("PeriodDo")) Then periodDo = Convert.ToDateTime(r("PeriodDo"))
+                    End If
+                    r.NextResult()
+                    While r.Read()
+                        Dim kasir As String = ""
+                        If Not IsDBNull(r("KasirIme")) Then
+                            kasir = Convert.ToString(r("KasirIme"))
+                        ElseIf Not IsDBNull(r("Kasir")) AndAlso Convert.ToInt32(r("Kasir")) <> 0 Then
+                            kasir = Convert.ToString(r("Kasir"))
+                        End If
+                        lista.Add(New LoyaltyKupovinaKasa With {
+                            .Datum = If(IsDBNull(r("Datum")), CType(Nothing, Date?), Convert.ToDateTime(r("Datum"))),
+                            .Kasa = Convert.ToInt32(r("Kasa")),
+                            .Broj = Convert.ToInt32(r("Broj")),
+                            .Transakcija = Convert.ToInt32(r("Transakcija")),
+                            .Iznos = Convert.ToDecimal(r("Iznos")),
+                            .Tokeni = Convert.ToInt32(r("Tokeni")),
+                            .LoyaltyNivo = If(IsDBNull(r("LoyaltyNivo")), Nothing, Convert.ToString(r("LoyaltyNivo"))),
+                            .LoyaltyPopust = If(IsDBNull(r("LoyaltyPopust")), CType(Nothing, Decimal?), Convert.ToDecimal(r("LoyaltyPopust"))),
+                            .Kasir = kasir
+                        })
+                    End While
+                End Using
+            End Using
+        End Using
+        Return lista
+    End Function
+
+    ' Kupac uklonjen sa racuna: red se brise (i na serveru)
+    Public Sub ObrisiLoyaltyRacunLokalno(prodavnica As Integer, kasa As Integer, broj As Integer)
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            Using cmd As New SqlCommand("DELETE FROM LoyaltyRacuni WHERE Prodavnica = @Prodavnica AND Kasa = @Kasa AND Broj = @Broj", veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
+                cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = broj
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
+    End Sub
+#End Region
+
+#Region "Popusti artikala (fiksni popust)"
+    ' Cita kolonu IzvorRabata iz stavke; ako kolona ne postoji ili je prazna vraca "Bez popusta".
+    ' Stare brojcane vrednosti (0 / 1) prevodi u tekst.
+    Public Function CitajIzvorRabata(reader As IDataRecord) As String
+        For i As Integer = 0 To reader.FieldCount - 1
+            If String.Equals(reader.GetName(i), "IzvorRabata", StringComparison.OrdinalIgnoreCase) Then
+                If reader.IsDBNull(i) Then Return FiskalniRacunStavka.IzvorRabataBezPopusta
+                Dim v As String = Convert.ToString(reader.GetValue(i)).Trim()
+                If v = "" OrElse v = "0" Then Return FiskalniRacunStavka.IzvorRabataBezPopusta
+                If v = "1" Then Return FiskalniRacunStavka.IzvorRabataAkcija
+                Return v
+            End If
+        Next
+        Return FiskalniRacunStavka.IzvorRabataBezPopusta
+    End Function
+
+    ' Aktivan fiksni popust za artikal iz lokalne baze kase:
+    ' Aktivan = 1 i Aktivacija <= sada. Ako ga nema (ili baza nije dostupna) vraca Nothing.
+    Public Function DajAktivanPopust(prodavnica As Integer, sifraArtikla As Integer) As ArtikalPopust
+        Try
+            Using veza As New SqlConnection(connString)
+                veza.Open()
+                Using cmd As New SqlCommand("SELECT TOP 1 Prodavnica, SifraArtikla, Cena, Rabat, ProdajnaCena, Aktivacija, Aktivan
+                        FROM ArtikliPopust
+                        WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla
+                          AND Aktivan = 1 AND Aktivacija IS NOT NULL AND Aktivacija <= GETDATE()
+                          AND Cena > 0 AND Rabat > 0 AND ProdajnaCena > 0", veza)
+                    cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
+                    cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = sifraArtikla
+                    Using r As SqlDataReader = cmd.ExecuteReader()
+                        If r.Read() Then
+                            Return New ArtikalPopust With {
+                                .Prodavnica = Convert.ToInt32(r("Prodavnica")),
+                                .SifraArtikla = Convert.ToInt32(r("SifraArtikla")),
+                                .Cena = Convert.ToDecimal(r("Cena")),
+                                .Rabat = Convert.ToDecimal(r("Rabat")),
+                                .ProdajnaCena = Convert.ToDecimal(r("ProdajnaCena")),
+                                .Aktivacija = Convert.ToDateTime(r("Aktivacija")),
+                                .Aktivan = True
+                            }
+                        End If
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            Log("DajAktivanPopust: " & ex.Message)
+        End Try
+        Return Nothing
+    End Function
+
+    ' Popusti koje ova kasa jos nije preuzela (novi, izmenjeni, ukljuceni ili iskljuceni)
+    Public Async Function DajNovePopusteZaKasu(prodavnica As Integer, kasa As Integer) As Task(Of List(Of ArtikalPopust))
+        Dim lp As New List(Of ArtikalPopust)
+
+        Dim response As HttpResponseMessage = Await httpClient.GetAsync(KonekcijaAPI & "/api/dajnovepopustezakasu/" & prodavnica & "/" & kasa)
+        If Not response.IsSuccessStatusCode Then
+            Throw New Exception($"Greška servera: {response.StatusCode}")
+        End If
+        Dim content As String = Await response.Content.ReadAsStringAsync()
+        lp = JsonConvert.DeserializeObject(Of List(Of ArtikalPopust))(content)
+
+        Return If(lp, New List(Of ArtikalPopust))
+    End Function
+
+    ' Potvrda API-ju da je kasa upisala popuste u svoju bazu
+    Public Async Function PotvrdaPopustaZaKasu(popusti As List(Of ArtikalPopust), prodavnica As Integer, kasa As Integer) As Task(Of Response)
+        Dim url As String = KonekcijaAPI & "/api/potvrdapopustazakasu/" & prodavnica & "/" & kasa
+        Dim resp As New Response
+
+        Dim jsonPayload As String = JsonConvert.SerializeObject(popusti)
+        Dim content As New StringContent(jsonPayload, Encoding.UTF8, "application/json")
+        Dim response As HttpResponseMessage = Await httpClient.PostAsync(url, content)
+
+        If response.IsSuccessStatusCode Then
+            Dim responseBody As String = Await response.Content.ReadAsStringAsync()
+            JsonConvert.PopulateObject(responseBody, resp)
+        Else
+            resp.Status = "Error"
+            resp.Message = response.ReasonPhrase
+        End If
+
+        Return resp
+    End Function
+
+    ' Upis popusta u lokalnu bazu kase (izmena ako postoji, inace novi zapis)
+    Public Sub SnimiPopustLokalno(ap As ArtikalPopust)
+        Using veza As New SqlConnection(connString)
+            veza.Open()
+            ' lokalna tabela na kasi: VremeSinhronizacije = vreme preuzimanja
+            Using cmd As New SqlCommand("UPDATE ArtikliPopust SET Cena = @Cena, Rabat = @Rabat, ProdajnaCena = @ProdajnaCena,
+                        Aktivacija = @Aktivacija, Aktivan = @Aktivan, VremeSinhronizacije = GETDATE()
+                    WHERE Prodavnica = @Prodavnica AND SifraArtikla = @SifraArtikla;
+                    IF @@ROWCOUNT = 0
+                        INSERT INTO ArtikliPopust (Prodavnica, SifraArtikla, Cena, Rabat, ProdajnaCena, Aktivacija, Aktivan, VremeSinhronizacije)
+                        VALUES (@Prodavnica, @SifraArtikla, @Cena, @Rabat, @ProdajnaCena, @Aktivacija, @Aktivan, GETDATE());", veza)
+                cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = ap.Prodavnica
+                cmd.Parameters.Add("@SifraArtikla", SqlDbType.Int).Value = ap.SifraArtikla
+                cmd.Parameters.Add(New SqlParameter("@Cena", SqlDbType.Decimal) With {.Precision = 10, .Scale = 2, .Value = ap.Cena})
+                cmd.Parameters.Add(New SqlParameter("@Rabat", SqlDbType.Decimal) With {.Precision = 10, .Scale = 2, .Value = ap.Rabat})
+                cmd.Parameters.Add(New SqlParameter("@ProdajnaCena", SqlDbType.Decimal) With {.Precision = 10, .Scale = 2, .Value = ap.ProdajnaCena})
+                cmd.Parameters.Add("@Aktivacija", SqlDbType.DateTime).Value = If(ap.Aktivacija.HasValue, CObj(ap.Aktivacija.Value), DBNull.Value)
+                cmd.Parameters.Add("@Aktivan", SqlDbType.Bit).Value = ap.Aktivan
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
+    End Sub
+#End Region
+
     Public Async Function DajNoveKasire() As Task(Of List(Of Kasir))
         Dim url As String = KonekcijaAPI & "/api/dajnovekasirezakasu/" & PrijavljenaProdavnica & "/" & PrijavljenaKasaSifra
         Dim resp As New List(Of Kasir)
@@ -645,18 +1329,37 @@ Module APIFunkcije
         resp.Status = "OK"
         resp.Message = "Kasir uspešno snimljen."
 
+        ' Kasir se identifikuje po (Prodavnica, Sifra): postojeci red(ovi) se brisu i upisuje se aktuelno stanje
+        ' sa servera, tako da promena imena/lozinke ne ostavlja stari aktivan red, a ponovljeno slanje ne pravi duplikat.
+        ' Parametri umesto spajanja teksta - ime sa apostrofom (npr. D'Angelo) vise ne obara upis.
         Try
             Veza.Open()
 
-            Dim cmdArt As SqlCommand = New SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Sifra, Ime, Lozinka, Pasivan) 
-                        VALUES (" & nkasir.Prodavnica & ", " & nkasir.Sifra & ", '" & nkasir.Ime & "', '" & nkasir.Lozinka & "',0)", Veza)
-            cmdArt.ExecuteNonQuery()
+            Using tran As SqlTransaction = Veza.BeginTransaction()
+                Using cmdDel As New SqlCommand("DELETE FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Sifra = @Sifra", Veza, tran)
+                    cmdDel.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = nkasir.Prodavnica
+                    cmdDel.Parameters.Add("@Sifra", SqlDbType.Int).Value = nkasir.Sifra
+                    cmdDel.ExecuteNonQuery()
+                End Using
 
-        Catch e As SqlException
+                Using cmdIns As New SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Sifra, Ime, Lozinka, Pasivan)
+                        VALUES (@Prodavnica, @Sifra, @Ime, @Lozinka, @Pasivan)", Veza, tran)
+                    cmdIns.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = nkasir.Prodavnica
+                    cmdIns.Parameters.Add("@Sifra", SqlDbType.Int).Value = nkasir.Sifra
+                    cmdIns.Parameters.Add("@Ime", SqlDbType.NVarChar, 100).Value = If(nkasir.Ime, "")
+                    cmdIns.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = If(nkasir.Lozinka, "")
+                    cmdIns.Parameters.Add("@Pasivan", SqlDbType.Bit).Value = nkasir.Pasivan
+                    cmdIns.ExecuteNonQuery()
+                End Using
+
+                tran.Commit()
+            End Using
+
+        Catch e As Exception
             resp.Status = "Error"
             resp.Message = e.Message
         Finally
-            Veza.Close()
+            If Veza.State = ConnectionState.Open Then Veza.Close()
         End Try
 
         Return resp
@@ -804,7 +1507,7 @@ Module APIFunkcije
                                     .ProdajnaCena = Convert.ToSingle(readerStavke("ProdajnaCena")),
                                     .Iznos = Convert.ToSingle(readerStavke("Iznos")),
                                     .VremeUnosa = readerStavke("VremeUnosa").ToString(),
-                                    .Brisanje = Convert.ToBoolean(readerStavke("Brisanje"))
+                                    .Brisanje = Convert.ToBoolean(readerStavke("Brisanje")), .IzvorRabata = CitajIzvorRabata(readerStavke)
                                 }
                                     UkupanIznos += stavka.Iznos
                                     fr.Stavke.Add(stavka)
@@ -877,7 +1580,7 @@ Module APIFunkcije
                                     .ProdajnaCena = Convert.ToSingle(reader2("ProdajnaCena")),
                                     .Iznos = Convert.ToSingle(reader2("Iznos")),
                                     .VremeUnosa = Convert.ToDateTime(reader2("VremeUnosa")).ToString("HH:mm"),
-                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje"))
+                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje")), .IzvorRabata = CitajIzvorRabata(reader2)
                                 }
                             UkupanIznos += Convert.ToSingle(reader2("Iznos"))
                             fr.Stavke.Add(stavka)
@@ -1045,7 +1748,8 @@ Module APIFunkcije
                             .ProdajnaCena = Convert.ToSingle(reader("ProdajnaCena")),
                             .Iznos = Convert.ToSingle(reader("Iznos")),
                             .VremeUnosa = reader("VremeUnosa").ToString(),
-                            .Brisanje = Convert.ToBoolean(reader("Brisanje"))
+                            .Brisanje = Convert.ToBoolean(reader("Brisanje")),
+                            .IzvorRabata = CitajIzvorRabata(reader)
                         })
                         End While
                     End Using
@@ -1074,13 +1778,13 @@ Module APIFunkcije
                 '                    AND Broj = @Broj 
                 '                    AND Brisanje = 0 
                 '                    ORDER BY Rbr"
-                Dim query As String = "Select Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, SUM(Kolicina) As Kolicina, 
-                                        Rabat, ProdajnaCena, SUM(Iznos) As Iznos, VremeUnosa, Brisanje, Bekap
+                Dim query As String = "Select Prodavnica, Kasa, Broj, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, SUM(Kolicina) As Kolicina, 
+                                        Rabat, ProdajnaCena, SUM(Iznos) As Iznos, Brisanje, Bekap
                                         FROM dbo.FiskalniRacunStavke
-                                        GROUP BY Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, Rabat, ProdajnaCena, 
-                                        VremeUnosa, Bekap, Brisanje
+                                        GROUP BY Prodavnica, Kasa, Broj, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa, Cena, Rabat, ProdajnaCena, 
+                                        Bekap, Brisanje
                                         HAVING(Prodavnica = @Prodavnica) And (Kasa = @Kasa) And (Broj = @Broj) And (Brisanje = 0) And (SUM(Kolicina) <> 0)
-                                        ORDER BY Rbr"
+                                      "
 
                 Using cmd As New SqlCommand(query, conn)
                     cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
@@ -1093,7 +1797,6 @@ Module APIFunkcije
                             .Prodavnica = reader.GetInt32(reader.GetOrdinal("Prodavnica")),
                             .Kasa = reader.GetInt32(reader.GetOrdinal("Kasa")),
                             .Broj = reader.GetInt32(reader.GetOrdinal("Broj")),
-                            .Rbr = reader.GetInt32(reader.GetOrdinal("Rbr")),
                             .SifraArtikla = reader.GetInt32(reader.GetOrdinal("SifraArtikla")),
                             .NazivArtikla = reader("NazivArtikla").ToString(),
                             .JedinicaMere = reader("JedinicaMere").ToString(),
@@ -1103,8 +1806,8 @@ Module APIFunkcije
                             .Rabat = Convert.ToSingle(reader("Rabat")),
                             .ProdajnaCena = Convert.ToSingle(reader("ProdajnaCena")),
                             .Iznos = Convert.ToSingle(reader("Iznos")),
-                            .VremeUnosa = reader("VremeUnosa").ToString(),
-                            .Brisanje = Convert.ToBoolean(reader("Brisanje"))
+                            .Brisanje = Convert.ToBoolean(reader("Brisanje")),
+                            .IzvorRabata = CitajIzvorRabata(reader)
                         })
                         End While
                     End Using
@@ -1128,9 +1831,10 @@ Module APIFunkcije
             Veza.Open()
             For Each stavka As FiskalniRacunStavka In stavke
                 Dim cmd As SqlCommand = New SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, RBR, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa,
-                                Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap)
+                                Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata)
                                 VALUES (@Prodavnica, @Kasa, @Broj, @RBR, @SifraArtikla, @NazivArtikla, @JedinicaMere, @PDVTarifa,
-                                @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa,0, 0)", Veza)
+                                @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa,0, 0, @IzvorRabata)", Veza)
+                cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = stavka.IzvorRabata
                 cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
                 cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
                 cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = novibroj
@@ -1164,9 +1868,10 @@ Module APIFunkcije
             Veza.Open()
             For Each stavka As FiskalniRacunStavka In stavke
                 Dim cmd As SqlCommand = New SqlCommand("INSERT INTO FiskalniRacunStavke (Prodavnica, Kasa, Broj, RBR, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa,
-                                Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap)
+                                Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata)
                                 VALUES (@Prodavnica, @Kasa, @Broj, @RBR, @SifraArtikla, @NazivArtikla, @JedinicaMere, @PDVTarifa,
-                                @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa,0, 0)", Veza)
+                                @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa,0, 0, @IzvorRabata)", Veza)
+                cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = stavka.IzvorRabata
                 cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
                 cmd.Parameters.Add("@Kasa", SqlDbType.Int).Value = kasa
                 cmd.Parameters.Add("@Broj", SqlDbType.Int).Value = novibroj
@@ -1547,10 +2252,10 @@ Module APIFunkcije
                 Dim sqlInsert As String = "
                 INSERT INTO FiskalniRacunStavke
                 (Prodavnica, Kasa, Broj, RBR, SifraArtikla, NazivArtikla, JedinicaMere, PDVTarifa,
-                 Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap)
+                 Cena, Kolicina, Rabat, ProdajnaCena, Iznos, VremeUnosa, Brisanje, Bekap, IzvorRabata)
                 VALUES
                 (@Prodavnica, @Kasa, @Broj, @RBR, @SifraArtikla, @NazivArtikla, @JedinicaMere, @PDVTarifa,
-                 @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa, @Brisanje, @Bekap)"
+                 @Cena, @Kolicina, @Rabat, @ProdajnaCena, @Iznos, @VremeUnosa, @Brisanje, @Bekap, @IzvorRabata)"
 
                 Using cmd As New SqlCommand(sqlInsert, conn)
                     cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = stavka.Prodavnica
@@ -1569,6 +2274,7 @@ Module APIFunkcije
                     cmd.Parameters.Add("@VremeUnosa", SqlDbType.DateTime).Value = stavka.VremeUnosa
                     cmd.Parameters.Add("@Brisanje", SqlDbType.Bit).Value = stavka.Brisanje
                     cmd.Parameters.Add("@Bekap", SqlDbType.Bit).Value = False
+                    cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = stavka.IzvorRabata
                     cmd.ExecuteNonQuery()
                 End Using
                 resp.Message = NoviRBR
@@ -1654,9 +2360,10 @@ Module APIFunkcije
                 SET Kolicina = @Kolicina, 
                     Rabat = @Rabat, 
                     Cena=@Cena,
-                    ProdajnaCena = @ProdajnaCena, 
-                    Iznos = @Iznos
-                WHERE Prodavnica = @Prodavnica 
+                    ProdajnaCena = @ProdajnaCena,
+                    Iznos = @Iznos,
+                    IzvorRabata = @IzvorRabata
+                WHERE Prodavnica = @Prodavnica
                   AND Kasa = @Kasa  
                   AND Broj = @Broj 
                   AND SifraArtikla = @SifraArtikla 
@@ -1674,6 +2381,7 @@ Module APIFunkcije
                     cmd.Parameters.Add("@Cena", SqlDbType.Decimal).Value = stavka.Cena
                     cmd.Parameters.Add("@ProdajnaCena", SqlDbType.Decimal).Value = stavka.ProdajnaCena
                     cmd.Parameters.Add("@Iznos", SqlDbType.Decimal).Value = stavka.Iznos
+                    cmd.Parameters.Add("@IzvorRabata", SqlDbType.NVarChar, 20).Value = stavka.IzvorRabata
                     cmd.ExecuteNonQuery()
                 End Using
             End Using
@@ -2653,32 +3361,23 @@ Module APIFunkcije
                 Console.WriteLine(ex.Message)
             End Try
         Else
+            ' Ispravka 19.11.2026: ranije je UPDATE isao dok je SqlDataReader jos otvoren na istoj vezi
+            ' ("There is already an open DataReader...") - pucalo je cim prevod vec postoji na kasi.
+            ' Tekst se poredi TACNO (velika/mala slova, razmaci), kao u programu: tabela je CI.
             Try
-                Dim reader As SqlDataReader
                 Veza.Open()
-
-                Dim cmd As SqlCommand = New SqlCommand("SELECT * FROM Prevodi WHERE Srpski =@Srpski", Veza)
-                cmd.Parameters.Add("@Srpski", SqlDbType.NVarChar).Value = srpski
-                reader = cmd.ExecuteReader()
-
-                If reader.HasRows Then
-                    While reader.Read()
-                        cmd = New SqlCommand("UPDATE Prevodi SET Prevod =@Prevod WHERE Srpski =@Srpski", Veza)
-                        cmd.Parameters.Add("@Srpski", SqlDbType.NVarChar).Value = srpski
-                        cmd.Parameters.Add("@Prevod", SqlDbType.NVarChar).Value = kineski
-                        cmd.ExecuteNonQuery()
-                    End While
-                Else
-                    cmd = New SqlCommand("INSERT INTO Prevodi VALUES(@Srpski,@Prevod,@Engleski)", Veza)
-                    cmd.Parameters.Add("@Srpski", SqlDbType.NVarChar).Value = srpski
-                    cmd.Parameters.Add("@Prevod", SqlDbType.NVarChar).Value = kineski
-                    cmd.Parameters.Add("@Engleski", SqlDbType.NVarChar).Value = ""
-                    cmd.ExecuteNonQuery()
-                End If
-
-            Catch e As SqlException
+                Dim cmd As New SqlCommand(
+                    "UPDATE Prevodi SET Prevod = @Prevod " &
+                    "WHERE Srpski COLLATE Latin1_General_CS_AS = @Srpski COLLATE Latin1_General_CS_AS AND DATALENGTH(Srpski) = DATALENGTH(@Srpski); " &
+                    "IF @@ROWCOUNT = 0 INSERT INTO Prevodi (Srpski, Prevod, Engleski) VALUES (@Srpski, @Prevod, N'');", Veza)
+                cmd.Parameters.Add("@Srpski", SqlDbType.NVarChar, -1).Value = If(srpski, "")
+                cmd.Parameters.Add("@Prevod", SqlDbType.NVarChar, -1).Value = If(kineski, "")
+                cmd.ExecuteNonQuery()
+                lp.Status = "OK"
+            Catch e As Exception
                 lp.Status = "Error"
                 lp.Message = e.Message
+                Log("Snimanje prevoda '" & srpski & "': " & e.Message)
             Finally
                 Veza.Close()
             End Try
@@ -2875,19 +3574,29 @@ Module APIFunkcije
         Return lp
     End Function
 
-    Public Function DajKasira(prodavnica As Integer, lozinka As String) As Kasir
+    ' Kasir se prijavljuje samo lozinkom. Ako istu lozinku ima vise razlicitih kasira (razlicita Sifra),
+    ' ne zna se ko je to - vraca se prazan Kasir i visestruka = True, umesto da se uzme bilo koji od njih.
+    Public Function DajKasira(prodavnica As Integer, lozinka As String, Optional ByRef visestruka As Boolean = False) As Kasir
         Dim lp As Kasir = New Kasir
+        visestruka = False
 
         Try
             Veza.Open()
-            Using command As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Lozinka = @Lozinka AND Pasivan=0", Veza)
+            Using command As SqlCommand = New SqlCommand("SELECT * FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Lozinka = @Lozinka AND ISNULL(Pasivan, 0) = 0", Veza)
                 command.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica
-                command.Parameters.Add("@Lozinka", SqlDbType.VarChar).Value = lozinka
+                command.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = If(lozinka, "")
 
+                Dim nadjen As Boolean = False
                 Using reader As SqlDataReader = command.ExecuteReader()
                     While reader.Read()
-                        lp.Prodavnica = reader("Prodavnica").ToString()
-                        lp.Sifra = reader("Sifra").ToString()
+                        Dim sifra As Integer = Convert.ToInt32(reader("Sifra"))
+                        If nadjen AndAlso sifra <> lp.Sifra Then
+                            visestruka = True
+                            Exit While
+                        End If
+                        nadjen = True
+                        lp.Prodavnica = Convert.ToInt32(reader("Prodavnica"))
+                        lp.Sifra = sifra
                         lp.Ime = reader("Ime").ToString()
                         lp.Lozinka = reader("Lozinka").ToString()
                     End While
@@ -2897,9 +3606,10 @@ Module APIFunkcije
         Catch ex As Exception
             Console.WriteLine($"Error fetching : {ex.Message}")
         Finally
-            Veza.Close()
+            If Veza.State = ConnectionState.Open Then Veza.Close()
         End Try
 
+        If visestruka Then lp = New Kasir
         Return lp
     End Function
 
@@ -3131,7 +3841,7 @@ Module APIFunkcije
                                     .ProdajnaCena = Convert.ToSingle(reader2("ProdajnaCena")),
                                     .Iznos = Convert.ToSingle(reader2("Iznos")),
                                     .VremeUnosa = Convert.ToDateTime(reader2("VremeUnosa")).ToString("HH:mm"),
-                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje"))
+                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje")), .IzvorRabata = CitajIzvorRabata(reader2)
                                 }
                             fr.Stavke.Add(stavka)
                         End While
@@ -3172,7 +3882,7 @@ Module APIFunkcije
                                     .ProdajnaCena = Convert.ToSingle(reader2("ProdajnaCena")),
                                     .Iznos = Convert.ToSingle(reader2("Iznos")),
                                     .VremeUnosa = Convert.ToDateTime(reader2("VremeUnosa")).ToString("HH:mm"),
-                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje"))
+                                    .Brisanje = Convert.ToBoolean(reader2("Brisanje")), .IzvorRabata = CitajIzvorRabata(reader2)
                                 }
                         resp.Add(stavka)
                     End While

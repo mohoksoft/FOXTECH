@@ -85,7 +85,8 @@ Class MainWindow
 
         GrdDnevniPromet.Visibility = Visibility.Hidden
 
-        ProveriIKreirajTabelu()
+        'prebaceno u LogIn
+        'ProveriIKreirajTabelu()
 
         ArtikliZaBrisanje()
 
@@ -94,10 +95,13 @@ Class MainWindow
         SnimiNoveArtikle()
         SnimiNovePrevode()
         SnimiNoveKasire()
+        SinhronizujPopuste()
+        SinhronizujLoyalty()
 
         BekapZaostalihRacuna()
         BekapZaostalihVrstaPlacanja()
         BekapZaostalihPFRBrojeva()
+        BekapZaostalihLoyaltyRacuna()
 
         GrdFiskalniRacuni.Visibility = Visibility.Hidden
         GrdDnevniPromet.Visibility = Visibility.Hidden
@@ -116,7 +120,6 @@ Class MainWindow
         SufTimOut = GetSetting(My.Application.Info.Title, "Settings", "SufTimOut", 9)
 
         Valuta = GetSetting(My.Application.Info.Title, "Settings", "Valuta", "RSD")
-        PIB = GetSetting(My.Application.Info.Title, "Settings", "PIB", "PIB")
 
         If POSUredjajPrikljucen Then
             CmdKrajDanaPOS.Visibility = Visibility.Visible
@@ -141,6 +144,10 @@ Class MainWindow
         End If
 
         AddHandler Me.PreviewKeyDown, AddressOf Window_PreviewKeyDown
+
+        ' Lojalnost: pri svakoj promeni racuna (novi, izbor iz liste, prethodni / sledeci) prikazati kupca tog racuna
+        AddHandler txtBroj.TextChanged, Sub(s, ev) UcitajKupcaZaRacun()
+        UcitajKupcaZaRacun()
 
         txtSifraArtikla.Focus()
 
@@ -319,8 +326,13 @@ Class MainWindow
 
     End Sub
     Sub DajNefiskalizovaneRacune(Datum As Date)
+        'ako je posle lozinke izabran drugi datum, pregled ostaje na tom datumu (i posle F1, fiskalizacije...)
+        If dtpDatumNefiskalizovani.Visibility = Visibility.Visible AndAlso dtpDatumNefiskalizovani.SelectedDate.HasValue Then
+            Datum = dtpDatumNefiskalizovani.SelectedDate.Value
+        End If
+
         Dim fracuni As New List(Of FiskalniRacun)
-        fracuni = DajFRacuneZaPeriod(PrijavljenaProdavnica, PrijavljenaKasaSifra, Now.ToString("yyyy-MM-dd"), Now.ToString("yyyy-MM-dd"))
+        fracuni = DajFRacuneZaPeriod(PrijavljenaProdavnica, PrijavljenaKasaSifra, Datum.ToString("yyyy-MM-dd"), Datum.ToString("yyyy-MM-dd"))
         fracuni = fracuni.Where(Function(x) x.Fiskalizovano = False).OrderByDescending(Function(x) x.Broj).ToList
 
         GrdFiskalniRacuni.ItemsSource = fracuni
@@ -408,6 +420,12 @@ Class MainWindow
         TxtUkupno.Text = FormatNumber(Ukupno, 2,,, TriState.True)
         TxtSumaKolicina.Text = FormatNumber(kolicina, 2,,, TriState.True)
 
+        ' Lojalnost: iznos i tokeni racuna sa kupcem prate stavke
+        Dim brojRacuna As Integer
+        If TekuciKupac IsNot Nothing AndAlso Integer.TryParse(txtBroj.Text, brojRacuna) AndAlso TekuciKupac.Broj = brojRacuna Then
+            AzurirajLoyaltyIznos(brojRacuna)
+        End If
+
     End Sub
     Sub BrisiPolja()
         txtSifraArtikla.Text = ""
@@ -430,11 +448,655 @@ Class MainWindow
 
     End Sub
 
+#Region "Lojalnost - kupac na racunu"
+    ' Kupac se uvek trazi u lokalnoj bazi kase (iste tabele kao na serveru, preuzima ih SinhronizujLoyalty),
+    ' pa kasa radi i kada server nije dostupan. Tokene, nivo i popust kasa racuna sama.
+
+    ' Kupac na racunu koji je trenutno otvoren (Nothing = racun bez kupca)
+    Private TekuciKupac As LoyaltyRacun = Nothing
+    Private skeniranjeKupcaRadi As Boolean = False
+
+    ' Popust kupca koji vazi za stavke racuna (0 = nema kupca, kupac nema nivo ili je racun refundacija)
+    Private Function LoyaltyPopustZaRacun(broj As Integer) As Decimal
+        If TekuciKupac Is Nothing OrElse TekuciKupac.Broj <> broj OrElse TekuciKupac.Transakcija = 2 Then Return 0
+        Return TekuciKupac.LoyaltyPopust.GetValueOrDefault()
+    End Function
+
+    ' Poziva se pri svakoj promeni broja racuna: ucitava kupca tog racuna iz lokalne baze.
+    ' Kupac upisan na racun koji nikad nije dobio stavke (racun napusten, broj ponovo dodeljen) se brise.
+    Private Sub UcitajKupcaZaRacun()
+        TekuciKupac = Nothing
+        Dim broj As Integer
+        If Integer.TryParse(txtBroj.Text, broj) AndAlso broj > 0 Then
+            Dim lr As LoyaltyRacun = DajLoyaltyRacunLokalno(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj)
+            If lr IsNot Nothing Then
+                If PostojiZaglavljeRacuna(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj) Then
+                    TekuciKupac = lr
+                Else
+                    Try
+                        ObrisiLoyaltyRacunLokalno(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj)
+                        Application.ApiSender.Enqueue(NapraviBrisanjeLoyaltyRacuna(lr.Prodavnica, lr.Kasa, lr.Broj, lr.LoyaltyKod))
+                    Catch ex As Exception
+                        Log("Brisanje kupca sa napustenog racuna: " & ex.Message)
+                    End Try
+                End If
+            End If
+        End If
+        PrikaziKupca()
+    End Sub
+
+    ' Traka kupca pored polja za unos artikla
+    Private Sub PrikaziKupca()
+        If TekuciKupac Is Nothing Then
+            BrdKupac.Visibility = Visibility.Collapsed
+            Exit Sub
+        End If
+        BrdKupac.Visibility = Visibility.Visible
+        TxtKupacNaziv.Text = If(String.IsNullOrEmpty(TekuciKupac.KupacNaziv), TekuciKupac.LoyaltyKod, TekuciKupac.KupacNaziv)
+
+        ' tokeni kupca u tekucem periodu, sa svih kasa (zajedno sa ovim racunom)
+        Dim tokeni As Integer = 0
+        Try
+            tokeni = IzracunajStanjeKupcaLokalno(TekuciKupac.Prodavnica, TekuciKupac.KupacId, True).TokeniTekuci
+        Catch ex As Exception
+            Log("Stanje kupca: " & ex.Message)
+        End Try
+        Dim tekstTokena As String = FormatNumber(tokeni, 0,,, TriState.True) & " " & Recnik.DajRec("tokena", Kineski)
+
+        If TekuciKupac.Transakcija = 2 Then
+            TxtKupacNivo.Text = Recnik.DajRec("Refundacija", Kineski) & ": " & FormatNumber(TekuciKupac.Tokeni, 0,,, TriState.True)
+            TxtKupacTokeni.Text = tekstTokena
+        Else
+            Dim nivo As String = If(String.IsNullOrEmpty(TekuciKupac.LoyaltyNivo),
+                                    Recnik.DajRec("bez nivoa", Kineski),
+                                    TekuciKupac.LoyaltyNivo & " " & FormatNumber(TekuciKupac.LoyaltyPopust.GetValueOrDefault(), 0,,, TriState.False) & "%")
+            TxtKupacNivo.Text = nivo
+            TxtKupacTokeni.Text = tekstTokena
+        End If
+    End Sub
+
+    ' Datum otvorenog racuna (polje txtDatum)
+    Private Function DatumRacuna() As Date
+        Dim d As Date
+        If Date.TryParse(txtDatum.Text, d) Then Return d.Date
+        Return Today
+    End Function
+
+    ' Iznos i tokeni racuna iz njegovih stavki (lokalna baza):
+    ' prodaja +tokeni (racun sa negativnim zbirom oduzima), refundacija -tokeni, racun koji nije Promet (VrstaRacuna <> 1) 0 tokena.
+    ' Tokene donose SAMO FISKALIZOVANI racuni: dok racun nije fiskalizovan tokeni su 0 (iznos se pamti);
+    ' posle fiskalizacije AzurirajLoyaltyIznos upisuje prave tokene.
+    ' 1 token = 1 dinar, zaokruzeno nanize.
+    Private Sub IzracunajTokeneRacuna(lr As LoyaltyRacun)
+        Dim vrsta As Integer? = Nothing
+        Dim trans As Integer? = Nothing
+        Dim fiskalizovan As Boolean = False
+        Dim iznos As Decimal = DajIznosRacunaZaLoyalty(lr.Prodavnica, lr.Kasa, lr.Broj, vrsta, trans, fiskalizovan)
+        If trans.HasValue AndAlso trans.Value = 2 Then lr.Transakcija = 2
+        If lr.Transakcija = 2 Then
+            lr.Iznos = Math.Abs(iznos)
+            lr.Tokeni = -CInt(Math.Floor(Math.Abs(iznos)))
+        Else
+            lr.Iznos = iznos
+            lr.Tokeni = Math.Sign(iznos) * CInt(Math.Floor(Math.Abs(iznos)))
+        End If
+        If vrsta.HasValue AndAlso vrsta.Value <> 1 Then lr.Tokeni = 0
+        If Not fiskalizovan Then lr.Tokeni = 0
+    End Sub
+
+    ' Posle svake promene stavki (DajSume) i posle fiskalizacije: ako se iznos / tokeni racuna sa kupcem
+    ' promenili, upisuju se lokalno i salju serveru.
+    Private Sub AzurirajLoyaltyIznos(broj As Integer)
+        Try
+            Dim lr As LoyaltyRacun
+            If TekuciKupac IsNot Nothing AndAlso TekuciKupac.Broj = broj Then
+                lr = TekuciKupac
+            Else
+                lr = DajLoyaltyRacunLokalno(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj)
+            End If
+            If lr Is Nothing Then Exit Sub
+
+            Dim staroIznos As Decimal = lr.Iznos, staroTokeni As Integer = lr.Tokeni, staroTrans As Integer = lr.Transakcija
+            IzracunajTokeneRacuna(lr)
+            If lr.Iznos = staroIznos AndAlso lr.Tokeni = staroTokeni AndAlso lr.Transakcija = staroTrans Then Exit Sub
+
+            SnimiLoyaltyRacunLokalno(lr)
+            Application.ApiSender.Enqueue(lr.Kopija())
+            If lr Is TekuciKupac Then PrikaziKupca()
+        Catch ex As Exception
+            Log("AzurirajLoyaltyIznos: " & ex.Message)
+        End Try
+    End Sub
+
+    ' Kod kupca skeniran u polje za artikal
+    Private Async Sub SkenirajKupca(kod As String)
+        If skeniranjeKupcaRadi Then Exit Sub
+        kod = kod.Trim().ToUpperInvariant()
+        If txtBroj.Text = "" Then DajNoviBrojFiskalnog()
+        Dim broj As Integer = CInt(txtBroj.Text)
+
+        Dim fracun As FiskalniRacun = DajFRacunZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj)
+        If fracun.Fiskalizovano Then
+            MsgBox(Recnik.DajRec("Račun je fiskalizovan!", Kineski), MsgBoxStyle.Exclamation)
+            txtSifraArtikla.Focus()
+            Exit Sub
+        End If
+        If fracun.Transakcija = 2 OrElse (TekuciKupac IsNot Nothing AndAlso TekuciKupac.Broj = broj AndAlso TekuciKupac.Transakcija = 2) Then
+            MsgBox(Recnik.DajRec("Kupac se ne skenira na refundaciji - tokeni se oduzimaju kupcu sa originalnog računa.", Kineski), MsgBoxStyle.Information)
+            txtSifraArtikla.Focus()
+            Exit Sub
+        End If
+        If TekuciKupac IsNot Nothing AndAlso TekuciKupac.Broj = broj Then
+            If TekuciKupac.LoyaltyKod = kod Then
+                TxtMsg.Text = Recnik.DajRec("Kupac je već na računu.", Kineski)
+                txtSifraArtikla.Focus()
+                Exit Sub
+            End If
+            If MsgBox(Recnik.DajRec("Na računu je već kupac", Kineski) & " " & If(TekuciKupac.KupacNaziv <> "", TekuciKupac.KupacNaziv, TekuciKupac.LoyaltyKod) & ". " &
+                      Recnik.DajRec("Zameniti ga?", Kineski), MsgBoxStyle.YesNo Or MsgBoxStyle.Question) <> MsgBoxResult.Yes Then
+                txtSifraArtikla.Focus()
+                Exit Sub
+            End If
+        End If
+
+        Dim kupac As LoyaltyKupacKasa = DajLoyaltyKupcaLokalno(PrijavljenaProdavnica, kod)
+        If kupac Is Nothing Then
+            ' kupac mozda upravo registrovan u prodavnici - preuzeti nove podatke (najvise 3 s) i pokusati ponovo
+            skeniranjeKupcaRadi = True
+            TxtMsg.Text = Recnik.DajRec("Provera kupca", Kineski) & " " & kod & "..."
+            Try
+                Await Task.WhenAny(SinhronizujLoyaltyAsync(), Task.Delay(3000))
+            Finally
+                skeniranjeKupcaRadi = False
+            End Try
+            If txtBroj.Text <> broj.ToString() Then Exit Sub
+            kupac = DajLoyaltyKupcaLokalno(PrijavljenaProdavnica, kod)
+        End If
+        If kupac Is Nothing Then
+            TxtMsg.Text = ""
+            MsgBox(Recnik.DajRec("Nepoznat kod kupca", Kineski) & ": " & kod, MsgBoxStyle.Exclamation)
+            txtSifraArtikla.Focus()
+            Exit Sub
+        End If
+        If Not kupac.Aktivan Then
+            TxtMsg.Text = ""
+            MsgBox(Recnik.DajRec("Kupac", Kineski) & " " & kupac.Ime & " " & kupac.Prezime & " " &
+                   Recnik.DajRec("je deaktiviran. Račun ide bez kupca.", Kineski), MsgBoxStyle.Exclamation)
+            txtSifraArtikla.Focus()
+            Exit Sub
+        End If
+
+        ' nivo po tokenima tekuceg perioda, bez ovog racuna
+        Dim st As LoyaltyStanjeKupca
+        Try
+            st = IzracunajStanjeKupcaLokalno(PrijavljenaProdavnica, kupac.Id, kupac.Aktivan, PrijavljenaKasaSifra, broj)
+        Catch ex As Exception
+            Log("IzracunajStanjeKupcaLokalno: " & ex.Message)
+            MsgBox(Recnik.DajRec("Kupac nije upisan na račun.", Kineski), MsgBoxStyle.Critical)   ' tehnicki detalji samo u logu
+            Exit Sub
+        End Try
+
+        ' prethodni kupac sa ovog racuna: stavke vracaju redovnu cenu (novi zapis ga zamenjuje i na serveru)
+        If TekuciKupac IsNot Nothing AndAlso TekuciKupac.Broj = broj Then UkloniKupcaSaRacuna(False)
+
+        Dim lr As New LoyaltyRacun With {
+            .Prodavnica = PrijavljenaProdavnica,
+            .Kasa = PrijavljenaKasaSifra,
+            .Broj = broj,
+            .KupacId = kupac.Id,
+            .LoyaltyKod = kupac.LoyaltyKod,
+            .KupacNaziv = (kupac.Ime & " " & kupac.Prezime).Trim(),
+            .LoyaltyNivo = st.Nivo,
+            .LoyaltyPopust = If(st.Nivo Is Nothing, CType(Nothing, Decimal?), st.Popust),
+            .Datum = DatumRacuna(),
+            .Transakcija = 1,
+            .Kasir = PrijavljeniKasirSifra
+        }
+        Try
+            IzracunajTokeneRacuna(lr)
+            SnimiLoyaltyRacunLokalno(lr)
+        Catch ex As Exception
+            Log("SnimiLoyaltyRacunLokalno: " & ex.Message)
+            MsgBox(Recnik.DajRec("Kupac nije upisan na račun.", Kineski), MsgBoxStyle.Critical)   ' tehnicki detalji samo u logu
+            Exit Sub
+        End Try
+        Application.ApiSender.Enqueue(lr.Kopija())
+
+        TekuciKupac = lr
+        Dim primenjeno As Integer = PrimeniLoyaltyPopust()
+        PrikaziKupca()
+
+        TxtMsg.Text = Recnik.DajRec("Kupac", Kineski) & ": " & lr.KupacNaziv &
+                      If(String.IsNullOrEmpty(lr.LoyaltyNivo), " - " & Recnik.DajRec("bez nivoa, popust 0%", Kineski),
+                         " - " & lr.LoyaltyNivo & " " & FormatNumber(lr.LoyaltyPopust.GetValueOrDefault(), 0,,, TriState.False) & "% " &
+                         Recnik.DajRec("primenjen na", Kineski) & " " & primenjeno & " " & Recnik.DajRec("stavki", Kineski))
+        If Not st.PostojiPeriod Then
+            TxtMsg.Text &= " (" & Recnik.DajRec("danas nije u obračunskom periodu", Kineski) & ")"
+        End If
+        txtSifraArtikla.Focus()
+    End Sub
+
+    ' Refundacija racuna sa kupcem: novi red za refundaciju sa kupcem originalnog racuna, tokeni se oduzimaju
+    ' u periodu u koji pada datum refundacije (originalni racun je uvek racun ove kase, pa je u lokalnoj bazi).
+    Private Sub KupacNaRefundaciju(originalBroj As Integer, broj As Integer)
+        Try
+            Dim orig As LoyaltyRacun = DajLoyaltyRacunLokalno(PrijavljenaProdavnica, PrijavljenaKasaSifra, originalBroj)
+            If orig Is Nothing OrElse orig.KupacId = 0 OrElse orig.Transakcija = 2 Then Exit Sub
+
+            Dim lr As New LoyaltyRacun With {
+                .Prodavnica = PrijavljenaProdavnica,
+                .Kasa = PrijavljenaKasaSifra,
+                .Broj = broj,
+                .KupacId = orig.KupacId,
+                .LoyaltyKod = orig.LoyaltyKod,
+                .KupacNaziv = orig.KupacNaziv,
+                .LoyaltyNivo = orig.LoyaltyNivo,
+                .LoyaltyPopust = orig.LoyaltyPopust,
+                .Datum = DatumRacuna(),
+                .Transakcija = 2,
+                .Kasir = PrijavljeniKasirSifra
+            }
+            IzracunajTokeneRacuna(lr)
+            SnimiLoyaltyRacunLokalno(lr)
+            Application.ApiSender.Enqueue(lr.Kopija())
+
+            TekuciKupac = lr
+            PrikaziKupca()
+            TxtMsg.Text = Recnik.DajRec("Refundacija - tokeni se oduzimaju kupcu", Kineski) & " " & lr.KupacNaziv
+        Catch ex As Exception
+            Log("KupacNaRefundaciju: " & ex.Message)
+        End Try
+    End Sub
+
+    ' Akcija i lojalnost: vazi VECI rabat. Popust kupca ide na stavku bez popusta, i na akcijsku stavku
+    ' cija je akcija manja od popusta kupca (jednak rabat = ostaje akcija). Ostali izvori (rucni rabat,
+    ' rabat na sve, vaucer) se ne diraju.
+    Private Function ImaPrednostLojalnost(izvor As String, trenutniRabat As Double, loyaltyPopust As Decimal) As Boolean
+        If loyaltyPopust <= 0 Then Return False
+        If izvor = FiskalniRacunStavka.IzvorRabataBezPopusta Then Return True
+        If izvor = FiskalniRacunStavka.IzvorRabataAkcija Then Return CDbl(loyaltyPopust) > trenutniRabat + 0.005
+        Return False
+    End Function
+
+    ' Popust kupca na stavke racuna bez popusta i na akcijske stavke sa manjim rabatom. Vraca broj izmenjenih stavki.
+    Private Function PrimeniLoyaltyPopust() As Integer
+        Dim broj As Integer
+        If Not Integer.TryParse(txtBroj.Text, broj) Then Return 0
+        Dim popust As Decimal = LoyaltyPopustZaRacun(broj)
+        If popust <= 0 Then
+            DajSume()
+            Return 0
+        End If
+
+        Dim n As Integer = 0
+        For Each red As FiskalniRacunStavka In DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj)
+            If Not ImaPrednostLojalnost(red.IzvorRabata, red.Rabat, popust) OrElse red.Cena <= 0 Then Continue For
+            red.Rabat = popust
+            red.ProdajnaCena = Math.Round(red.Cena * (1 - popust / 100), 2)
+            red.Iznos = red.Kolicina * red.ProdajnaCena
+            red.IzvorRabata = FiskalniRacunStavka.IzvorRabataLojalnost
+
+            Dim resp As Response = UpdateStavke(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj, red.SifraArtikla, red.Kolicina,
+                                                red.Rabat, red.Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
+            If resp.Status = "OK" Then
+                ReSetujBekapMarkerFRStavka(red)
+                Application.ApiSender.Enqueue(red)
+                n += 1
+            Else
+                Log("PrimeniLoyaltyPopust: " & resp.Message)
+            End If
+        Next
+
+        DajStavkeZaGrid(DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, broj))
+        DajSume()
+        Return n
+    End Function
+
+    ' Uklanja kupca sa otvorenog racuna: stavke sa loyalty popustom vracaju akcijsku cenu (ako artikal ima
+    ' aktivnu akciju), inace redovnu cenu.
+    ' posaljiServeru = False kada se kupac odmah zamenjuje drugim (novi zapis zamenjuje stari na serveru).
+    Private Sub UkloniKupcaSaRacuna(posaljiServeru As Boolean)
+        If TekuciKupac Is Nothing Then Exit Sub
+        Dim lr As LoyaltyRacun = TekuciKupac
+
+        For Each red As FiskalniRacunStavka In DajFRStavkeZaBroj(lr.Prodavnica, lr.Kasa, lr.Broj)
+            If red.IzvorRabata <> FiskalniRacunStavka.IzvorRabataLojalnost Then Continue For
+            Dim ap As ArtikalPopust = Nothing
+            Try
+                ap = DajAktivanPopust(lr.Prodavnica, red.SifraArtikla)
+            Catch ex As Exception
+                Log("UkloniKupcaSaRacuna akcija: " & ex.Message)
+            End Try
+            If ap IsNot Nothing Then
+                red.Cena = ap.Cena
+                red.Rabat = ap.Rabat
+                red.ProdajnaCena = ap.ProdajnaCena
+                red.Iznos = Math.Round(red.Kolicina * red.ProdajnaCena, 2)
+                red.IzvorRabata = FiskalniRacunStavka.IzvorRabataAkcija
+            Else
+                red.Rabat = 0
+                red.ProdajnaCena = red.Cena
+                red.Iznos = red.Kolicina * red.Cena
+                red.IzvorRabata = FiskalniRacunStavka.IzvorRabataBezPopusta
+            End If
+
+            Dim resp As Response = UpdateStavke(lr.Prodavnica, lr.Kasa, lr.Broj, red.SifraArtikla, red.Kolicina,
+                                                red.Rabat, red.Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
+            If resp.Status = "OK" Then
+                ReSetujBekapMarkerFRStavka(red)
+                Application.ApiSender.Enqueue(red)
+            Else
+                Log("UkloniKupcaSaRacuna: " & resp.Message)
+            End If
+        Next
+
+        Try
+            ObrisiLoyaltyRacunLokalno(lr.Prodavnica, lr.Kasa, lr.Broj)
+        Catch ex As Exception
+            Log("ObrisiLoyaltyRacunLokalno: " & ex.Message)
+        End Try
+        If posaljiServeru Then
+            Application.ApiSender.Enqueue(NapraviBrisanjeLoyaltyRacuna(lr.Prodavnica, lr.Kasa, lr.Broj, lr.LoyaltyKod))
+        End If
+
+        TekuciKupac = Nothing
+        PrikaziKupca()
+        If txtBroj.Text = lr.Broj.ToString() Then
+            DajStavkeZaGrid(DajFRStavkeZaBroj(lr.Prodavnica, lr.Kasa, lr.Broj))
+            DajSume()
+        End If
+    End Sub
+
+    Private Sub CmdUkloniKupca_Click(sender As Object, e As RoutedEventArgs)
+        If TekuciKupac Is Nothing Then Exit Sub
+        If TekuciKupac.Transakcija = 2 Then
+            MsgBox(Recnik.DajRec("Na refundaciji je kupac sa originalnog računa i ne uklanja se.", Kineski), MsgBoxStyle.Information)
+            Exit Sub
+        End If
+        Dim fracun As FiskalniRacun = DajFRacunZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, TekuciKupac.Broj)
+        If fracun.Fiskalizovano Then
+            MsgBox(Recnik.DajRec("Račun je fiskalizovan!", Kineski), MsgBoxStyle.Exclamation)
+            Exit Sub
+        End If
+        If MsgBox(Recnik.DajRec("Ukloniti kupca sa računa? Stavke sa popustom kupca vraćaju redovnu cenu.", Kineski),
+                  MsgBoxStyle.YesNo Or MsgBoxStyle.Question) <> MsgBoxResult.Yes Then Exit Sub
+        UkloniKupcaSaRacuna(True)
+        TxtMsg.Text = Recnik.DajRec("Kupac je uklonjen sa računa.", Kineski)
+        txtSifraArtikla.Focus()
+    End Sub
+
+    ' Kupovine kupca sa racuna: svi racuni tekuceg perioda sa svih kasa (iz lokalne baze, radi i bez servera)
+    Private Sub CmdKupovineKupca_Click(sender As Object, e As RoutedEventArgs)
+        If TekuciKupac Is Nothing Then Exit Sub
+        Dim kupac As LoyaltyRacun = TekuciKupac
+
+        Dim periodOd As Date? = Nothing, periodDo As Date? = Nothing
+        Dim lista As List(Of LoyaltyKupovinaKasa)
+        Dim st As LoyaltyStanjeKupca
+        Try
+            lista = DajKupovineKupcaLokalno(kupac.Prodavnica, kupac.KupacId, periodOd, periodDo)
+            Dim aktivan As Boolean = True
+            Dim k As LoyaltyKupacKasa = DajLoyaltyKupcaLokalno(kupac.Prodavnica, kupac.LoyaltyKod)
+            If k IsNot Nothing Then aktivan = k.Aktivan
+            st = IzracunajStanjeKupcaLokalno(kupac.Prodavnica, kupac.KupacId, aktivan)
+        Catch ex As Exception
+            Log("Kupovine kupca: " & ex.Message)   ' kasiru se ne prikazuje greska, samo log
+            Exit Sub
+        End Try
+        For Each kp As LoyaltyKupovinaKasa In lista
+            kp.TekuciRacun = (kp.Kasa = kupac.Kasa AndAlso kp.Broj = kupac.Broj)
+        Next
+
+        Dim prozor As New Window With {
+            .Title = Recnik.DajRec("Kupovine kupca", Kineski) & " - " & If(String.IsNullOrEmpty(kupac.KupacNaziv), kupac.LoyaltyKod, kupac.KupacNaziv),
+            .Owner = Me,
+            .Width = 900,
+            .Height = 560,
+            .WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            .WindowStyle = WindowStyle.ToolWindow,
+            .Background = New SolidColorBrush(Color.FromRgb(&H4F, &H6D, &H7A)),
+            .ShowInTaskbar = False
+        }
+        Dim bojaPozadine As New SolidColorBrush(Color.FromRgb(&H4F, &H6D, &H7A))
+        Dim bojaReda As New SolidColorBrush(Color.FromRgb(&HD6, &HE5, &HEA))
+        Dim bojaSelekcije As New SolidColorBrush(Color.FromRgb(&HA7, &HB6, &HBC))
+        Dim bojaNaslova As New SolidColorBrush(Color.FromRgb(&HE6, &HA0, &HA0))
+        Dim koren As New Grid With {.Margin = New Thickness(15, 10, 15, 10)}
+        koren.RowDefinitions.Add(New RowDefinition With {.Height = GridLength.Auto})
+        koren.RowDefinitions.Add(New RowDefinition With {.Height = New GridLength(1, GridUnitType.Star)})
+        koren.RowDefinitions.Add(New RowDefinition With {.Height = GridLength.Auto})
+
+        ' zaglavlje: kupac, period, stanje
+        Dim zaglavljeGrid As New Grid With {.Margin = New Thickness(0, 0, 0, 8)}
+        zaglavljeGrid.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(1, GridUnitType.Star)})
+        zaglavljeGrid.ColumnDefinitions.Add(New ColumnDefinition With {.Width = GridLength.Auto})
+        Dim zaglavlje As New StackPanel With {.VerticalAlignment = VerticalAlignment.Top}
+        zaglavlje.Children.Add(New TextBlock With {
+            .Text = If(String.IsNullOrEmpty(kupac.KupacNaziv), kupac.LoyaltyKod, kupac.KupacNaziv),
+            .FontSize = 32, .FontWeight = FontWeights.Bold, .Foreground = bojaNaslova})
+        If Not String.IsNullOrEmpty(kupac.KupacNaziv) Then
+            zaglavlje.Children.Add(New TextBlock With {.Text = kupac.LoyaltyKod, .FontSize = 18, .FontWeight = FontWeights.SemiBold, .Foreground = bojaNaslova})
+        End If
+        Dim tekstPerioda As String = If(periodOd.HasValue,
+            Recnik.DajRec("Obračunski period", Kineski) & " " & periodOd.Value.ToString("dd.MM.yyyy") & " - " & periodDo.Value.ToString("dd.MM.yyyy"),
+            Recnik.DajRec("Danas nije u obračunskom periodu", Kineski))
+        zaglavlje.Children.Add(New TextBlock With {.Text = tekstPerioda, .FontSize = 14, .Foreground = Brushes.White})
+        Grid.SetColumn(zaglavlje, 0)
+        zaglavljeGrid.Children.Add(zaglavlje)
+
+        ' stanje kupca u gornjem desnom uglu: broj tokena najuocljiviji, ispod nivo i koliko fali do sledeceg
+        Dim stanje As New StackPanel With {.HorizontalAlignment = HorizontalAlignment.Right, .VerticalAlignment = VerticalAlignment.Top}
+        stanje.Children.Add(New TextBlock With {
+            .Text = FormatNumber(st.TokeniTekuci, 0,,, TriState.True) & " " & Recnik.DajRec("tokena", Kineski),
+            .FontSize = 32, .FontWeight = FontWeights.Bold, .Foreground = bojaNaslova, .HorizontalAlignment = HorizontalAlignment.Right})
+        Dim tekstNivoa As String = Recnik.DajRec("Nivo", Kineski) & ": " &
+            If(String.IsNullOrEmpty(st.Nivo), Recnik.DajRec("bez nivoa", Kineski), st.Nivo & " " & FormatNumber(st.Popust, 0,,, TriState.False) & "%")
+        stanje.Children.Add(New TextBlock With {.Text = tekstNivoa, .FontSize = 14, .FontWeight = FontWeights.SemiBold, .Foreground = Brushes.White, .HorizontalAlignment = HorizontalAlignment.Right})
+        If Not String.IsNullOrEmpty(st.SledeciNivo) Then
+            stanje.Children.Add(New TextBlock With {
+                .Text = Recnik.DajRec("do", Kineski) & " " & st.SledeciNivo & " " & Recnik.DajRec("fali", Kineski) & " " & FormatNumber(st.DoSledecegNivoa, 0,,, TriState.True),
+                .FontSize = 14, .Foreground = Brushes.White, .HorizontalAlignment = HorizontalAlignment.Right})
+        End If
+        Grid.SetColumn(stanje, 1)
+        zaglavljeGrid.Children.Add(stanje)
+        Grid.SetRow(zaglavljeGrid, 0)
+        koren.Children.Add(zaglavljeGrid)
+
+        ' lista racuna: refundacije crveno, racun koji je otvoren na kasi podebljano
+        Dim grdKupovine As New DataGrid With {
+            .AutoGenerateColumns = False, .IsReadOnly = True, .CanUserAddRows = False,
+            .HeadersVisibility = DataGridHeadersVisibility.Column, .SelectionMode = DataGridSelectionMode.Single,
+            .FontSize = 16, .ItemsSource = lista, .RowHeaderWidth = 0, .Background = bojaPozadine,
+            .CanUserResizeRows = False, .HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            .VerticalScrollBarVisibility = ScrollBarVisibility.Auto, .SelectionUnit = DataGridSelectionUnit.FullRow}
+        Dim desno As New Style(GetType(TextBlock))
+        desno.Setters.Add(New Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right))
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Datum", Kineski), .Binding = New Binding("Datum") With {.StringFormat = "dd.MM.yyyy"}, .Width = New DataGridLength(100)})
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Kasa", Kineski), .Binding = New Binding("Kasa"), .Width = New DataGridLength(60)})
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Broj", Kineski), .Binding = New Binding("Broj"), .Width = New DataGridLength(90)})
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Iznos", Kineski), .Binding = New Binding("Iznos") With {.StringFormat = "N2"}, .Width = New DataGridLength(120), .ElementStyle = desno})
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Tokeni", Kineski), .Binding = New Binding("Tokeni") With {.StringFormat = "N0"}, .Width = New DataGridLength(90), .ElementStyle = desno})
+        grdKupovine.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Nivo na računu", Kineski), .Binding = New Binding("NivoPrikaz"), .Width = New DataGridLength(1, DataGridLengthUnitType.Star)})
+        ' izgled kao u ostalim listama programa (boje reda i selekcije); zaglavlje bela slova na tamnoj pozadini
+        Dim stilZaglavlja As New Style(GetType(DataGridColumnHeader))
+        stilZaglavlja.Setters.Add(New Setter(Control.BackgroundProperty, bojaPozadine))
+        stilZaglavlja.Setters.Add(New Setter(Control.ForegroundProperty, Brushes.White))
+        stilZaglavlja.Setters.Add(New Setter(Control.FontWeightProperty, FontWeights.Bold))
+        stilZaglavlja.Setters.Add(New Setter(Control.PaddingProperty, New Thickness(6, 4, 6, 4)))
+        grdKupovine.ColumnHeaderStyle = stilZaglavlja
+
+        Dim stilReda As New Style(GetType(DataGridRow))
+        stilReda.Setters.Add(New Setter(DataGridRow.BackgroundProperty, bojaReda))
+        Dim redIzabran As New Trigger With {.Property = DataGridRow.IsSelectedProperty, .Value = True}
+        redIzabran.Setters.Add(New Setter(DataGridRow.BackgroundProperty, bojaSelekcije))
+        stilReda.Triggers.Add(redIzabran)
+        grdKupovine.RowStyle = stilReda
+
+        ' refundacije crveno, racun otvoren na kasi podebljano (na nivou celije, jer stil celije postavlja boju slova)
+        Dim stilCelije As New Style(GetType(DataGridCell))
+        stilCelije.Setters.Add(New Setter(DataGridCell.BackgroundProperty, Brushes.Transparent))
+        stilCelije.Setters.Add(New Setter(DataGridCell.ForegroundProperty, Brushes.Black))
+        stilCelije.Setters.Add(New Setter(DataGridCell.BorderThicknessProperty, New Thickness(0)))
+        Dim refundacija As New DataTrigger With {.Binding = New Binding("Transakcija"), .Value = 2}
+        refundacija.Setters.Add(New Setter(DataGridCell.ForegroundProperty, Brushes.Firebrick))
+        stilCelije.Triggers.Add(refundacija)
+        Dim otvoren As New DataTrigger With {.Binding = New Binding("TekuciRacun"), .Value = True}
+        otvoren.Setters.Add(New Setter(DataGridCell.FontWeightProperty, FontWeights.Bold))
+        stilCelije.Triggers.Add(otvoren)
+        Dim celijaIzabrana As New Trigger With {.Property = DataGridCell.IsSelectedProperty, .Value = True}
+        celijaIzabrana.Setters.Add(New Setter(DataGridCell.BackgroundProperty, bojaSelekcije))
+        celijaIzabrana.Setters.Add(New Setter(DataGridCell.ForegroundProperty, Brushes.White))
+        stilCelije.Triggers.Add(celijaIzabrana)
+        grdKupovine.CellStyle = stilCelije
+        Grid.SetRow(grdKupovine, 1)
+        koren.Children.Add(grdKupovine)
+
+        ' dno: zbir i zatvaranje
+        Dim dno As New DockPanel With {.Margin = New Thickness(0, 8, 0, 0), .LastChildFill = False}
+        Dim zatvori As New Button With {
+            .Content = Recnik.DajRec("Zatvori", Kineski), .IsCancel = True, .IsDefault = True,
+            .Style = CType(FindResource("RoundedButtonStyleManji"), Style),
+            .Background = Brushes.White, .Foreground = New SolidColorBrush(Color.FromRgb(&H40, &H58, &H63)),
+            .BorderBrush = New SolidColorBrush(Color.FromRgb(&H40, &H58, &H63)), .BorderThickness = New Thickness(1),
+            .FontSize = 14, .FontWeight = FontWeights.Bold, .MinHeight = 30, .MinWidth = 110,
+            .Padding = New Thickness(8, 2, 8, 2), .Cursor = Cursors.Hand}
+        AddHandler zatvori.Click, Sub() prozor.Close()
+        DockPanel.SetDock(zatvori, Dock.Right)
+        dno.Children.Add(zatvori)
+        dno.Children.Add(New TextBlock With {
+            .Text = Recnik.DajRec("Računa", Kineski) & ": " & lista.Count,
+            .FontSize = 13, .Foreground = Brushes.White, .VerticalAlignment = VerticalAlignment.Center})
+        Grid.SetRow(dno, 2)
+        koren.Children.Add(dno)
+
+        prozor.Content = koren
+        prozor.ShowDialog()
+        txtSifraArtikla.Focus()
+    End Sub
+
+    ' Sinhronizacija loyalty podataka (kao SinhronizujPopuste): preuzima sa API-ja periode, nivoe, kupce i
+    ' racune tekuceg perioda sa svih kasa koje ova kasa jos nema, upisuje ih lokalno i potvrdjuje.
+    ' Poziva se pri pokretanju, kad se websocket (ponovo) poveze i kad API javi "NoviLoyalty". Uvek na UI niti.
+    Private loyaltySyncTask As Task = Nothing
+    Private loyaltySyncPonovo As Boolean = False
+
+    Sub SinhronizujLoyalty()
+        Dim t As Task = SinhronizujLoyaltyAsync()
+    End Sub
+
+    ' Ako je sinhronizacija u toku, ponavlja se kad se zavrsi (vraca isti Task)
+    Function SinhronizujLoyaltyAsync() As Task
+        If loyaltySyncTask IsNot Nothing AndAlso Not loyaltySyncTask.IsCompleted Then
+            loyaltySyncPonovo = True
+            Return loyaltySyncTask
+        End If
+        loyaltySyncTask = SinhronizujLoyaltyPetlja()
+        Return loyaltySyncTask
+    End Function
+
+    Private Async Function SinhronizujLoyaltyPetlja() As Task
+        Try
+            Do
+                loyaltySyncPonovo = False
+                Dim podaci As LoyaltyPodaciZaKasu = Await DajLoyaltyPodatkeZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                If podaci.Verzija IsNot Nothing OrElse podaci.Kupci.Count > 0 OrElse podaci.Racuni.Count > 0 OrElse podaci.Obrisani.Count > 0 Then
+                    UpisiLoyaltyPodatkeLokalno(podaci, PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                    Dim r As Response = Await PotvrdaLoyaltyPodatakaZaKasu(podaci, PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                    If r.Status <> "OK" Then Log("Potvrda loyalty podataka: " & r.Message)
+                    If TekuciKupac IsNot Nothing Then PrikaziKupca()
+                End If
+            Loop While loyaltySyncPonovo
+        Catch ex As Exception
+            ' server nije dostupan - podaci ce biti preuzeti sledeci put
+            Log("Sinhronizacija loyalty podataka: " & ex.Message)
+        End Try
+    End Function
+#End Region
+
+    ' Poslednja stavka koju je SnimiStavku pripremio (za ispis akcijske cene na displeju)
+    Private PoslednjaSnimljenaStavka As New FiskalniRacunStavka
+
+    ' primeniAkciju = True: ako artikal ima aktivan fiksni popust (lokalna ArtikliPopust),
+    ' stavka dobija Cenu, Rabat i Prodajnu cenu iz popusta i IzvorRabata = "Akcija".
+    ' Koristi se samo kad se artikal otkuca / izabere sa svojom cenom, ne kad kasir rucno unosi cenu.
+    ' Bez akcije: ako je kasir uneo rabat -> "Rabat", inace "Bez popusta".
+    ' Izvor rabata posle rucne izmene rabata / prodajne cene u gridu:
+    ' ako je rabat (ili prodajna cena) isti kao aktivna akcija artikla -> "Akcija",
+    ' ako je isti kao popust kupca na racunu -> "Lojalnost" (jednako i akciji i kupcu -> "Akcija"),
+    ' inace "Rabat" / "Bez popusta".
+    ' Rabat % posle rucne izmene prodajne cene: (1 - prodajna / cena) * 100, na 2 decimale.
+    ' Cena jednaka ili veca od redovne (ili redovna cena 0) -> rabat 0.
+    Private Shared Function RabatIzCene(cena As Double, prodajnaCena As Double) As Single
+        If cena <= 0 OrElse prodajnaCena >= cena Then Return 0
+        Return CSng(Math.Round((1 - prodajnaCena / cena) * 100, 2))
+    End Function
+
+    ' samoCena = True: kasir je menjao prodajnu cenu (rabat je preracunat iz nje i moze imati gresku zaokruzivanja) -
+    ' izvor se odredjuje samo po novoj prodajnoj ceni.
+    Private Function IzvorPosleRucneIzmene(red As FiskalniRacunStavka, Optional samoCena As Boolean = False) As String
+        Dim izvor As String
+        If samoCena Then
+            izvor = If(red.ProdajnaCena < red.Cena, FiskalniRacunStavka.IzvorRabataRucni, FiskalniRacunStavka.IzvorRabataBezPopusta)
+        Else
+            izvor = FiskalniRacunStavka.IzvorZaRucniRabat(red.Rabat, red.Cena, red.ProdajnaCena)
+        End If
+        If izvor <> FiskalniRacunStavka.IzvorRabataRucni Then Return izvor
+        ' Rabat se poredi samo kad ga je kasir menjao; posle izmene cene poredi se samo cena.
+        Dim rabatIsti = Function(r As Double) Not samoCena AndAlso Math.Abs(CDbl(red.Rabat) - r) < 0.005
+        Try
+            Dim ap As ArtikalPopust = DajAktivanPopust(PrijavljenaProdavnica, red.SifraArtikla)
+            If ap IsNot Nothing AndAlso ap.Rabat > 0 AndAlso
+               (rabatIsti(CDbl(ap.Rabat)) OrElse Math.Abs(CDbl(red.ProdajnaCena) - CDbl(ap.ProdajnaCena)) < 0.005) Then
+                Return FiskalniRacunStavka.IzvorRabataAkcija
+            End If
+        Catch ex As Exception
+            Log("IzvorPosleRucneIzmene: " & ex.Message)
+        End Try
+
+        ' Lojalnost: rabat (ili prodajna cena) isti kao popust kupca sa racuna
+        Dim broj As Integer
+        If Integer.TryParse(txtBroj.Text, broj) Then
+            Dim popust As Double = CDbl(LoyaltyPopustZaRacun(broj))
+            If popust > 0 AndAlso red.Cena > 0 AndAlso
+               (rabatIsti(popust) OrElse
+                Math.Abs(CDbl(red.ProdajnaCena) - Math.Round(CDbl(red.Cena) * (1 - popust / 100), 2)) < 0.005) Then
+                Return FiskalniRacunStavka.IzvorRabataLojalnost
+            End If
+        End If
+        Return izvor
+    End Function
+
     Function SnimiStavku(Prodavnica As Integer, Kasa As Integer, Broj As Integer, SifraArtikla As Integer,
                                NazivArtikla As String, JedinicaMere As String, PDVTarifa As Integer, Cena As Double, Kolicina As Double, Rabat As Double,
-                               ProdajnaCena As Double, Iznos As Double, Vreme As String, Brisanje As Boolean) As Response
+                               ProdajnaCena As Double, Iznos As Double, Vreme As String, Brisanje As Boolean,
+                               Optional primeniAkciju As Boolean = False) As Response
+
+        Dim izvorRabata As String = FiskalniRacunStavka.IzvorZaRucniRabat(Rabat, Cena, ProdajnaCena)
+        If primeniAkciju Then
+            Dim ap As ArtikalPopust = DajAktivanPopust(Prodavnica, SifraArtikla)
+            If ap IsNot Nothing Then
+                Cena = ap.Cena
+                Rabat = ap.Rabat
+                ProdajnaCena = ap.ProdajnaCena
+                Iznos = Math.Round(Kolicina * ProdajnaCena, 2)
+                izvorRabata = FiskalniRacunStavka.IzvorRabataAkcija
+                TxtMsg.Text = Recnik.DajRec("Artikal na akciji: ", Kineski) & NazivArtikla & " -" & FormatNumber(ap.Rabat, 2,,, TriState.False) & "%"
+            End If
+        End If
+
+        ' Lojalnost: stavka bez drugog popusta dobija popust kupca sa racuna;
+        ' akcijska stavka dobija popust kupca samo ako je VECI od akcije (vazi veci rabat, jednak = ostaje akcija)
+        Dim loyaltyPopust As Decimal = LoyaltyPopustZaRacun(Broj)
+        If ImaPrednostLojalnost(izvorRabata, Rabat, loyaltyPopust) AndAlso Cena > 0 Then
+            Rabat = loyaltyPopust
+            ProdajnaCena = Math.Round(Cena * (1 - loyaltyPopust / 100), 2)
+            Iznos = Math.Round(Kolicina * ProdajnaCena, 2)
+            izvorRabata = FiskalniRacunStavka.IzvorRabataLojalnost
+        End If
 
         Dim stavka As New FiskalniRacunStavka
+        stavka.IzvorRabata = izvorRabata
+        PoslednjaSnimljenaStavka = stavka
         stavka.Prodavnica = Prodavnica
         stavka.Kasa = Kasa
         stavka.Broj = Broj
@@ -461,9 +1123,11 @@ Class MainWindow
         Return resp
     End Function
     Function UpdateStavke(Prodavnica As Integer, Kasa As Integer, Broj As Integer, SifraArtikla As Integer,
-                               Kolicina As Double, Rabat As Double, Cena As Double, ProdajnaCena As Double, Iznos As Double, Rbr As Integer) As Response
+                               Kolicina As Double, Rabat As Double, Cena As Double, ProdajnaCena As Double, Iznos As Double, Rbr As Integer,
+                               IzvorRabata As String) As Response
 
         Dim stavka As New FiskalniRacunStavka
+        stavka.IzvorRabata = IzvorRabata
         stavka.Prodavnica = Prodavnica
         stavka.Kasa = Kasa
         stavka.Broj = Broj
@@ -754,6 +1418,9 @@ Class MainWindow
         Select Case kolonaIme
             Case "ProdajnaCena"
                 red.ProdajnaCena = textBox.Text
+                red.Rabat = RabatIzCene(red.Cena, red.ProdajnaCena)
+                ' kasir je rucno promenio cenu - akcija / lojalnost samo ako je cena ista kao akcijska / cena sa popustom kupca
+                red.IzvorRabata = IzvorPosleRucneIzmene(red, samoCena:=True)
             Case "Rabat"
                 red.Rabat = textBox.Text
                 If red.Rabat > 0 Then
@@ -762,6 +1429,8 @@ Class MainWindow
                 Else
                     red.ProdajnaCena = red.Cena
                 End If
+                ' kasir je rucno promenio rabat - akcija samo ako je rabat isti kao akcija artikla
+                red.IzvorRabata = IzvorPosleRucneIzmene(red)
             Case "Kolicina"
                 red.Kolicina = textBox.Text
         End Select
@@ -770,7 +1439,7 @@ Class MainWindow
 
         Dim resp As New Response
         resp = UpdateStavke(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, red.SifraArtikla, red.Kolicina,
-                            red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr)
+                            red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
 
         If resp.Status = "OK" Then
             Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -840,10 +1509,14 @@ Class MainWindow
             Select Case kolonaIme
                 Case "ProdajnaCena"
                     red.ProdajnaCena = textBox.Text
+                    red.Rabat = RabatIzCene(red.Cena, red.ProdajnaCena)
+                    red.IzvorRabata = IzvorPosleRucneIzmene(red, samoCena:=True)
                 Case "Rabat"
                     red.Rabat = textBox.Text
+                    Rabat = red.Cena * (red.Rabat / 100)
                     Cena = red.ProdajnaCena
                     red.ProdajnaCena = red.Cena - Rabat
+                    red.IzvorRabata = IzvorPosleRucneIzmene(red)
                 Case "Kolicina"
                     red.Kolicina = textBox.Text
             End Select
@@ -852,7 +1525,7 @@ Class MainWindow
 
             Dim resp As New Response
             resp = UpdateStavke(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, red.SifraArtikla, red.Kolicina,
-                            red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr)
+                            red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
 
             If resp.Status = "OK" Then
                 Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -948,6 +1621,14 @@ Class MainWindow
                 Else
                     CmdBrisiPoslednjuStavku_Click(sender, e)
                 End If
+            Case Key.F7
+                'listanje fiskalnih racuna unazad (isto kao taster CmdPredhodniFR)
+                e.Handled = True
+                CmdPredhodniFR_Click(CmdPredhodniFR, e)
+            Case Key.F8
+                'listanje fiskalnih racuna unapred (isto kao taster CmdSledeciFR)
+                e.Handled = True
+                CmdSledeciFR_Click(CmdSledeciFR, e)
             Case Key.F11
                 'cena
                 e.Handled = True
@@ -1000,6 +1681,15 @@ Class MainWindow
                 If tb Is Nothing Then Return
                 If tb.Name <> "txtSifraArtikla" Then Return
                 If tb.Text = "" Then Return
+
+                ' Lojalnost: kod kupca (QR iz aplikacije / kartica) umesto artikla
+                If tb.Text.Trim().StartsWith("FXK", StringComparison.OrdinalIgnoreCase) Then
+                    e.Handled = True
+                    Dim kodKupca As String = tb.Text.Trim().ToUpperInvariant()
+                    txtSifraArtikla.Text = ""
+                    SkenirajKupca(kodKupca)
+                    Return
+                End If
 
                 If txtBroj.Text = "" Then
                     DajNoviBrojFiskalnog()
@@ -1070,7 +1760,7 @@ Class MainWindow
                         txtKolicina.SelectAll()
                     ElseIf artBC_Sifra.Cena = 1 And Cena1Din = True Then
                         resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, artBC_Sifra.Sifra, artBC_Sifra.NazivSrpski,
-                                                artBC_Sifra.JedinicaMere, artBC_Sifra.TipPoreskeStope, artBC_Sifra.Cena, 1, 0, artBC_Sifra.Cena, artBC_Sifra.Cena, Now, False)
+                                                artBC_Sifra.JedinicaMere, artBC_Sifra.TipPoreskeStope, artBC_Sifra.Cena, 1, 0, artBC_Sifra.Cena, artBC_Sifra.Cena, Now, False, primeniAkciju:=True)
 
                         Dim resp1 As Response = SnimiFiskalniRacun()
                         If resp1.Status <> "OK" Then
@@ -1084,7 +1774,7 @@ Class MainWindow
                                 Displej.BrisiDisplej()
                                 Displej.PisiPrviRed(artBC_Sifra.NazivSrpski)
                                 Displej.PisiDrugiRed("KOLICINA: " & FormatNumber(1, 2,,, TriState.False))
-                                Displej.PisiTreciRed("CENA: " & FormatNumber(artBC_Sifra.Cena, 2,,, TriState.False))
+                                Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                                 Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                             Else
                                 MsgBox(resp.Message)
@@ -1098,7 +1788,7 @@ Class MainWindow
                         txtSifraArtikla.Focus()
                     Else
                         resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, artBC_Sifra.Sifra, artBC_Sifra.NazivSrpski,
-                                                artBC_Sifra.JedinicaMere, artBC_Sifra.TipPoreskeStope, artBC_Sifra.Cena, 1, 0, artBC_Sifra.Cena, artBC_Sifra.Cena, Now, False)
+                                                artBC_Sifra.JedinicaMere, artBC_Sifra.TipPoreskeStope, artBC_Sifra.Cena, 1, 0, artBC_Sifra.Cena, artBC_Sifra.Cena, Now, False, primeniAkciju:=True)
 
                         Dim resp1 As Response = SnimiFiskalniRacun()
                         If resp1.Status <> "OK" Then
@@ -1112,7 +1802,7 @@ Class MainWindow
                                 Displej.BrisiDisplej()
                                 Displej.PisiPrviRed(artBC_Sifra.NazivSrpski)
                                 Displej.PisiDrugiRed("KOLICINA: " & FormatNumber(1, 2,,, TriState.False))
-                                Displej.PisiTreciRed("CENA: " & FormatNumber(artBC_Sifra.Cena, 2,,, TriState.False))
+                                Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                                 Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                             Else
                                 MsgBox(resp.Message)
@@ -1263,7 +1953,7 @@ Class MainWindow
                 ElseIf art.Cena = 1 And Cena1Din = True Then
                     Dim resp As New Response
                     resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, art.Sifra, art.NazivSrpski,
-                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False)
+                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False, primeniAkciju:=True)
                     resp = SnimiFiskalniRacun()
                     If resp.Status = "OK" Then
                         Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -1272,7 +1962,7 @@ Class MainWindow
                         Displej.BrisiDisplej()
                         Displej.PisiPrviRed(art.NazivSrpski)
                         Displej.PisiDrugiRed("KOLICINA: " & 1)
-                        Displej.PisiTreciRed("CENA: " & FormatNumber(art.Cena, 2,,, TriState.False))
+                        Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                         Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                     Else
                         MsgBox(resp.Message)
@@ -1283,7 +1973,7 @@ Class MainWindow
                 Else
                     Dim resp As New Response
                     resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, art.Sifra, art.NazivSrpski,
-                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False)
+                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False, primeniAkciju:=True)
                     resp = SnimiFiskalniRacun()
                     If resp.Status = "OK" Then
                         Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -1292,7 +1982,7 @@ Class MainWindow
                         Displej.BrisiDisplej()
                         Displej.PisiPrviRed(art.NazivSrpski)
                         Displej.PisiDrugiRed("KOLICINA: " & 1)
-                        Displej.PisiTreciRed("CENA: " & FormatNumber(art.Cena, 2,,, TriState.False))
+                        Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                         Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                     Else
                         MsgBox(resp.Message)
@@ -1344,7 +2034,7 @@ Class MainWindow
             ElseIf art.Cena = 1 And Cena1Din = True Then
                 Dim resp As New Response
                 resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, art.Sifra, art.NazivSrpski,
-                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False)
+                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False, primeniAkciju:=True)
                 resp = SnimiFiskalniRacun()
                 If resp.Status = "OK" Then
                     Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -1353,7 +2043,7 @@ Class MainWindow
                     Displej.BrisiDisplej()
                     Displej.PisiPrviRed(art.NazivSrpski)
                     Displej.PisiDrugiRed("KOLICINA: " & 1)
-                    Displej.PisiTreciRed("CENA: " & FormatNumber(art.Cena, 2,,, TriState.False))
+                    Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                     Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                 Else
                     MsgBox(resp.Message)
@@ -1363,7 +2053,7 @@ Class MainWindow
             Else
                 Dim resp As New Response
                 resp = SnimiStavku(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, art.Sifra, art.NazivSrpski,
-                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False)
+                                             art.JedinicaMere, art.TipPoreskeStope, art.Cena, 1, 0, art.Cena, art.Cena, Now, False, primeniAkciju:=True)
                 resp = SnimiFiskalniRacun()
                 If resp.Status = "OK" Then
                     Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
@@ -1372,7 +2062,7 @@ Class MainWindow
                     Displej.BrisiDisplej()
                     Displej.PisiPrviRed(art.NazivSrpski)
                     Displej.PisiDrugiRed("KOLICINA: " & 1)
-                    Displej.PisiTreciRed("CENA: " & FormatNumber(art.Cena, 2,,, TriState.False))
+                    Displej.PisiTreciRed("CENA: " & FormatNumber(PoslednjaSnimljenaStavka.ProdajnaCena, 2,,, TriState.False))
                     Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
                 Else
                     MsgBox(resp.Message)
@@ -1451,21 +2141,25 @@ Class MainWindow
             End If
             For n = 0 To GrdStavke.Items.Count - 1
                 Dim red As FiskalniRacunStavka = TryCast(GrdStavke.Items(n), FiskalniRacunStavka)
+                ' stavke na akciji i sa loyalty popustom zadrzavaju svoj popust
+                If FiskalniRacunStavka.ZadrzavaPopust(red.IzvorRabata) Then Continue For
                 Dim Cena As Double = red.Cena
                 red.Rabat = TxtRabatNaCeoRacun.Text
 
                 If TxtRabatNaCeoRacun.Text > 0 Then
                     Dim Rabat As Double = red.Cena * (TxtRabatNaCeoRacun.Text / 100)
                     red.ProdajnaCena = Cena - Rabat
+                    red.IzvorRabata = FiskalniRacunStavka.IzvorRabataNaSve
                 Else
                     red.ProdajnaCena = Cena
+                    red.IzvorRabata = FiskalniRacunStavka.IzvorRabataBezPopusta
                 End If
 
                 red.Iznos = red.Kolicina * red.ProdajnaCena
 
                 Dim resp As New Response
                 resp = UpdateStavke(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, red.SifraArtikla, red.Kolicina,
-                                              red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr)
+                                              red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
 
                 ReSetujBekapMarkerFRStavka(red)
                 Application.ApiSender.Enqueue(red)
@@ -1503,25 +2197,41 @@ Class MainWindow
                 TxtVaucer.Text = "0.00"
                 Exit Sub
             End If
-            Dim rabatVaucer As Double = (TxtVaucer.Text / TxtUkupno.Text) * 100
+            ' vaucer se rasporedjuje samo na stavke koje nisu na akciji i nemaju loyalty popust
+            Dim osnovicaVaucer As Double = 0
+            For n = 0 To GrdStavke.Items.Count - 1
+                Dim s As FiskalniRacunStavka = TryCast(GrdStavke.Items(n), FiskalniRacunStavka)
+                If s IsNot Nothing AndAlso Not FiskalniRacunStavka.ZadrzavaPopust(s.IzvorRabata) Then osnovicaVaucer += s.Iznos
+            Next
+            If osnovicaVaucer <= 0 Then
+                MsgBox(Recnik.DajRec("Sve stavke su na akciji ili sa popustom kupca - vaučer ne može da se primeni.", Kineski), MsgBoxStyle.Exclamation)
+                TxtVaucer.Text = "0.00"
+                Exit Sub
+            End If
+
+            Dim rabatVaucer As Double = (TxtVaucer.Text / osnovicaVaucer) * 100
 
             For n = 0 To GrdStavke.Items.Count - 1
                 Dim red As FiskalniRacunStavka = TryCast(GrdStavke.Items(n), FiskalniRacunStavka)
+                ' stavke na akciji i sa loyalty popustom zadrzavaju svoj popust
+                If FiskalniRacunStavka.ZadrzavaPopust(red.IzvorRabata) Then Continue For
                 Dim Cena As Double = red.Cena
                 red.Rabat = rabatVaucer
 
                 If rabatVaucer > 0 Then
                     Dim Rabat As Double = red.Cena * (rabatVaucer / 100)
                     red.ProdajnaCena = Cena - Rabat
+                    red.IzvorRabata = FiskalniRacunStavka.IzvorRabataVaucer
                 Else
                     red.ProdajnaCena = Cena
+                    red.IzvorRabata = FiskalniRacunStavka.IzvorRabataBezPopusta
                 End If
 
                 red.Iznos = red.Kolicina * red.ProdajnaCena
 
                 Dim resp As New Response
                 resp = UpdateStavke(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text, red.SifraArtikla, red.Kolicina,
-                                              red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr)
+                                              red.Rabat, Cena, red.ProdajnaCena, red.Iznos, red.Rbr, red.IzvorRabata)
 
                 ReSetujBekapMarkerFRStavka(red)
                 Application.ApiSender.Enqueue(red)
@@ -1616,6 +2326,47 @@ Class MainWindow
         PgbMain1.Visibility = Visibility.Hidden
     End Sub
 
+    ' Sinhronizacija fiksnih popusta: preuzima sa API-ja popuste koje ova kasa jos nema
+    ' (novi, izmenjeni, ukljuceni / iskljuceni), upisuje ih u lokalnu tabelu ArtikliPopust
+    ' i potvrdjuje API-ju. Poziva se pri pokretanju, kad se websocket (ponovo) poveze
+    ' i kad API javi "NoviPopusti". Uvek se izvrsava na UI niti.
+    Private popustiSyncRadi As Boolean = False
+    Private popustiSyncPonovo As Boolean = False
+
+    Async Sub SinhronizujPopuste()
+        If popustiSyncRadi Then
+            ' sinhronizacija je u toku - ponovi je kad se zavrsi
+            popustiSyncPonovo = True
+            Return
+        End If
+
+        popustiSyncRadi = True
+        Try
+            Do
+                popustiSyncPonovo = False
+
+                Dim popusti As List(Of ArtikalPopust) = Await DajNovePopusteZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                If popusti.Count > 0 Then
+                    For Each ap As ArtikalPopust In popusti
+                        SnimiPopustLokalno(ap)
+                    Next
+
+                    Dim r As Response = Await PotvrdaPopustaZaKasu(popusti, PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                    If r.Status = "OK" Then
+                        TxtMsg.Text = Recnik.DajRec("Preuzeti popusti artikala: ", Kineski) & popusti.Count
+                    Else
+                        Log("Potvrda popusta: " & r.Message)
+                    End If
+                End If
+            Loop While popustiSyncPonovo
+        Catch ex As Exception
+            ' server nije dostupan - popusti ce biti preuzeti sledeci put
+            Log("Sinhronizacija popusta: " & ex.Message)
+        Finally
+            popustiSyncRadi = False
+        End Try
+    End Sub
+
     Async Sub SnimiNovePrevode()
         Dim nPrevodi As List(Of Translated)
         Dim Greska As String = ""
@@ -1631,13 +2382,25 @@ Class MainWindow
         PgbMain.Maximum = 100
         Dim x = 100.0 / nPrevodi.Count
 
-        For Each art As Translated In nPrevodi
-            Await SnimiPrevod(art.Srpski, art.Kineski)
-            Recnik.Prevodi.Add(art)
-            Dim nArt As List(Of Translated) = New List(Of Translated) From {art}
-            Await PotvrdaNovihPrevodaZaKasu(nArt, PrijavljenaProdavnica, PrijavljenaKasaSifra)
-            If PgbMain.Value < PgbMain.Maximum - x Then PgbMain.Value += x
-        Next
+        Try
+            For Each art As Translated In nPrevodi
+                Dim snimljen = Await SnimiPrevod(art.Srpski, art.Kineski)
+                If snimljen.Status = "Error" Then
+                    Greska = snimljen.Message
+                    Continue For   ' bez potvrde - prevod stize ponovo sledeci put
+                End If
+                ' u memoriji: zameni postojeci (tacno isti tekst) ili dodaj novi
+                Recnik.Prevodi.RemoveAll(Function(p) String.Equals(p.Srpski, art.Srpski, StringComparison.Ordinal))
+                Recnik.Prevodi.Add(art)
+                Dim nArt As List(Of Translated) = New List(Of Translated) From {art}
+                Await PotvrdaNovihPrevodaZaKasu(nArt, PrijavljenaProdavnica, PrijavljenaKasaSifra)
+                If PgbMain.Value < PgbMain.Maximum - x Then PgbMain.Value += x
+            Next
+        Catch ex As Exception
+            ' server nije dostupan - ostatak prevoda stize sledeci put
+            Greska = ex.Message
+            Log("Preuzimanje prevoda: " & ex.Message)
+        End Try
 
         If Greska = "" Then
             If nPrevodi.Count = 0 Then
@@ -1674,6 +2437,19 @@ Class MainWindow
         Next
     End Sub
 
+    ' Kupci na racunima ove kase koje server prodavnice jos nije primio (Bekap = 0) i uklanjanja kupaca
+    ' koja jos nije primio - salju se ponovo (prvo brisanja, pa upisi)
+    Sub BekapZaostalihLoyaltyRacuna()
+        ' tokene donose samo fiskalizovani racuni (raniji nefiskalizovani dobijaju 0 i salju se ponovo)
+        PonistiTokeneNefiskalizovanih(PrijavljenaProdavnica, PrijavljenaKasaSifra)
+        For Each b As LoyaltyRacun In DajNeposlataBrisanjaLoyaltyRacuna(PrijavljenaProdavnica, PrijavljenaKasaSifra)
+            Application.ApiSender.Enqueue(b)
+        Next
+        For Each lr As LoyaltyRacun In DajNeposlateLoyaltyRacune(PrijavljenaProdavnica, PrijavljenaKasaSifra)
+            Application.ApiSender.Enqueue(lr)
+        Next
+    End Sub
+
     Sub BekapZaostalihPFRBrojeva()
         PFRBrojevi = DajZaostalePFRBrojeveZaBekap()
 
@@ -1688,137 +2464,351 @@ Class MainWindow
 
     End Sub
 
-    Public Sub ProveriIKreirajTabelu()
-        Veza.Open()
+    'Public Sub ProveriIKreirajTabelu()
+    '    Veza.Open()
 
-        Dim createTableSQL As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'FiskalniRacunPFR' AND schema_id = SCHEMA_ID('dbo'))
-            BEGIN
-                CREATE TABLE [dbo].[FiskalniRacunPFR](
-	                        [Prodavnica] [int] NULL,
-	                        [Kasa] [int] NULL,
-	                        [Broj] [int] NULL,
-	                        [field] [nvarchar](250) NULL,
-	                        [error] [nvarchar](250) NULL,
-	                        [InvoiceNumber] [nvarchar](50) NULL,
-	                        [sdcDateTime] [nvarchar](50) NULL,
-	                        [invoiceCounter] [nvarchar](50) NULL,
-	                        [verificationUrl] [nvarchar](max) NULL,
-	                        [Status] [nvarchar](50) NULL,
-	                        [Iznos] [decimal](10, 2) NULL,
-                            [Refundacija] [bit] NULL,
-	                        [Bekap] [bit] NULL)
-            END"
+    '    Dim createTableSQL As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'FiskalniRacunPFR' AND schema_id = SCHEMA_ID('dbo'))
+    '        BEGIN
+    '            CREATE TABLE [dbo].[FiskalniRacunPFR](
+    '                     [Prodavnica] [int] NULL,
+    '                     [Kasa] [int] NULL,
+    '                     [Broj] [int] NULL,
+    '                     [field] [nvarchar](250) NULL,
+    '                     [error] [nvarchar](250) NULL,
+    '                     [InvoiceNumber] [nvarchar](50) NULL,
+    '                     [sdcDateTime] [nvarchar](50) NULL,
+    '                     [invoiceCounter] [nvarchar](50) NULL,
+    '                     [verificationUrl] [nvarchar](max) NULL,
+    '                     [Status] [nvarchar](50) NULL,
+    '                     [Iznos] [decimal](10, 2) NULL,
+    '                        [Refundacija] [bit] NULL,
+    '                     [Bekap] [bit] NULL)
+    '        END"
 
-        Using command As New SqlCommand(createTableSQL, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Using command As New SqlCommand(createTableSQL, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Dim createTableSQLKupci As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKomitenti' AND schema_id = SCHEMA_ID('dbo'))
-            BEGIN
-                CREATE TABLE [dbo].[SifarnikKomitenti](
-	                        [Prodavnica] [int] NULL,
-	                        [Sifra] [int] NULL,
-	                        [Naziv] [nvarchar](250) NULL,
-	                        [Adresa] [nvarchar](250) NULL,
-	                        [Mesto] [nvarchar](250) NULL,
-	                        [PIB] [nvarchar](50) NULL,
-                            [StatusKupac] [bit] NULL,
-                            [StatusDobavljac] [bit] NULL,
-                            [Pasivan] [bit] NULL,
-	                        [Bekap] [bit] NULL)
-            END"
+    '    Dim createTableSQLKupci As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKomitenti' AND schema_id = SCHEMA_ID('dbo'))
+    '        BEGIN
+    '            CREATE TABLE [dbo].[SifarnikKomitenti](
+    '                     [Prodavnica] [int] NULL,
+    '                     [Sifra] [int] NULL,
+    '                     [Naziv] [nvarchar](250) NULL,
+    '                     [Adresa] [nvarchar](250) NULL,
+    '                     [Mesto] [nvarchar](250) NULL,
+    '                     [PIB] [nvarchar](50) NULL,
+    '                        [StatusKupac] [bit] NULL,
+    '                        [StatusDobavljac] [bit] NULL,
+    '                        [Pasivan] [bit] NULL,
+    '                     [Bekap] [bit] NULL)
+    '        END"
 
-        Using command As New SqlCommand(createTableSQLKupci, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Using command As New SqlCommand(createTableSQLKupci, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Dim createTableKasiri As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKasira' AND schema_id = SCHEMA_ID('dbo'))
-            BEGIN
-                CREATE TABLE [dbo].[SifarnikKasira](
-	                        [Prodavnica] [int] NULL,
-	                        [Sifra] [int] NULL,
-	                        [Ime] [nvarchar](100) NULL,
-	                        [Lozinka] [nvarchar](20) NULL,
-	                        [Pasivan] [bit] NULL)
-            END"
+    '    Dim createTableKasiri As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SifarnikKasira' AND schema_id = SCHEMA_ID('dbo'))
+    '        BEGIN
+    '            CREATE TABLE [dbo].[SifarnikKasira](
+    '                     [Prodavnica] [int] NULL,
+    '                     [Sifra] [int] NULL,
+    '                     [Ime] [nvarchar](100) NULL,
+    '                     [Lozinka] [nvarchar](20) NULL,
+    '                     [Pasivan] [bit] NULL)
+    '        END"
 
-        Using command As New SqlCommand(createTableKasiri, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Using command As New SqlCommand(createTableKasiri, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Dim kreirajKolonu As String = "IF NOT EXISTS ( SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
-								INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
-								WHERE t.name = 'FiskalniRacun'
-								AND s.name = 'dbo'
-								AND c.name = 'Kasir' )
-                BEGIN
-								ALTER TABLE [dbo].[FiskalniRacun]
-								ADD [Kasir] INT NULL DEFAULT (0);
+    '    ' Fiksni popusti artikala - lokalna kopija tabele ArtikliPopust iz baze prodavnice,
+    '    ' ista polja kao u glavnoj bazi. Na kasi VremeSinhronizacije = kada je kasa preuzela popust.
+    '    Dim createTableArtikliPopust As String = "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ArtikliPopust' AND schema_id = SCHEMA_ID('dbo'))
+    '        BEGIN
+    '            CREATE TABLE [dbo].[ArtikliPopust](
+    '                     [Prodavnica] [int] NOT NULL,
+    '                     [SifraArtikla] [int] NOT NULL,
+    '                     [Cena] [decimal](10, 2) NULL,
+    '                     [Rabat] [decimal](10, 2) NULL,
+    '                     [ProdajnaCena] [decimal](10, 2) NULL,
+    '                     [Aktivacija] [datetime] NULL,
+    '                     [Aktivan] [bit] NOT NULL DEFAULT (0),
+    '                     [VremeSinhronizacije] [datetime] NULL,
+    '                     CONSTRAINT [PK_ArtikliPopust] PRIMARY KEY ([Prodavnica], [SifraArtikla]))
+    '        END"
 
-                                UPDATE [dbo].[FiskalniRacun]
-                                SET [Kasir] = 0
-                                WHERE [Kasir] IS NULL;
-								END"
+    '    Using command As New SqlCommand(createTableArtikliPopust, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Using command As New SqlCommand(kreirajKolonu, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    ' Uskladjivanje ranije napravljene tabele sa glavnom bazom:
+    '    ' ProdCena -> ProdajnaCena, bez kolone Id, decimal(10,2).
+    '    ' Greska ovde ne sme da zaustavi pokretanje kase - samo se upisuje u log.
+    '    Dim uskladiArtikliPopust As String = "
+    '        IF COL_LENGTH('dbo.ArtikliPopust', 'ProdCena') IS NOT NULL AND COL_LENGTH('dbo.ArtikliPopust', 'ProdajnaCena') IS NULL
+    '            EXEC sp_rename 'dbo.ArtikliPopust.ProdCena', 'ProdajnaCena', 'COLUMN';
 
-        'indeksiranje tabela
-        Dim IndexSifarnikArtikli As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
-                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
-                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
-                                WHERE i.object_id = OBJECT_ID('dbo.SifarnikArtikli') AND ic.key_ordinal = 1 AND c.name = 'Sifra') 
-                BEGIN 
-                                CREATE NONCLUSTERED INDEX SifarnikArtikli_Sifra 
-                                ON dbo.SifarnikArtikli (Sifra)
-                                END"
+    '        IF COL_LENGTH('dbo.ArtikliPopust', 'Id') IS NOT NULL
+    '            ALTER TABLE dbo.ArtikliPopust DROP COLUMN Id;
 
-        Using command As New SqlCommand(IndexSifarnikArtikli, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '        IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.ArtikliPopust')
+    '                   AND name = 'Cena' AND (precision <> 10 OR scale <> 2))
+    '            ALTER TABLE dbo.ArtikliPopust ALTER COLUMN Cena decimal(10, 2) NULL;
+    '        IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.ArtikliPopust')
+    '                   AND name = 'Rabat' AND (precision <> 10 OR scale <> 2))
+    '            ALTER TABLE dbo.ArtikliPopust ALTER COLUMN Rabat decimal(10, 2) NULL;
+    '        IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.ArtikliPopust')
+    '                   AND name = 'ProdajnaCena' AND (precision <> 10 OR scale <> 2))
+    '            ALTER TABLE dbo.ArtikliPopust ALTER COLUMN ProdajnaCena decimal(10, 2) NULL;"
 
-        Dim IndexFiskalniRacun As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
-                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
-                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
-                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacun') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
-                BEGIN 
-                                CREATE NONCLUSTERED INDEX FiskalniRacun_Broj 
-                                ON dbo.FiskalniRacun (Broj)
-                                END"
+    '    Try
+    '        Using command As New SqlCommand(uskladiArtikliPopust, Veza)
+    '            command.ExecuteNonQuery()
+    '        End Using
+    '    Catch ex As Exception
+    '        Log("Uskladjivanje tabele ArtikliPopust: " & ex.Message)
+    '    End Try
 
-        Using command As New SqlCommand(IndexFiskalniRacun, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Dim kreirajKolonu As String = "IF NOT EXISTS ( SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
+    '				INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+    '				WHERE t.name = 'FiskalniRacun'
+    '				AND s.name = 'dbo'
+    '				AND c.name = 'Kasir' )
+    '            BEGIN
+    '				ALTER TABLE [dbo].[FiskalniRacun]
+    '				ADD [Kasir] INT NULL DEFAULT (0);
 
-        Dim IndexFiskalniRacunStavkeBroj As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
-                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
-                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
-                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
-                BEGIN 
-                                CREATE NONCLUSTERED INDEX FiskalniRacunStavke_Broj 
-                                ON dbo.FiskalniRacunStavke (Broj)
-                                END"
+    '				END"
 
-        Using command As New SqlCommand(IndexFiskalniRacunStavkeBroj, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Using command As New SqlCommand(kreirajKolonu, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Dim IndexFiskalniRacunStavkeSifra As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
-                                ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
-                                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
-                                WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'SifraArtikla') 
-                BEGIN 
-                                CREATE NONCLUSTERED INDEX FiskalniRacunStavke_SifraArtikla 
-                                ON dbo.FiskalniRacunStavke (SifraArtikla)
-                                END"
+    '    Dim updateKasira As String = "UPDATE [dbo].[FiskalniRacun]
+    '                            SET [Kasir] = 0
+    '                            WHERE [Kasir] IS NULL"
 
-        Using command As New SqlCommand(IndexFiskalniRacunStavkeSifra, Veza)
-            command.ExecuteNonQuery()
-        End Using
+    '    Using command As New SqlCommand(updateKasira, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
 
-        Veza.Close()
-    End Sub
+    '    Dim updatePIB As String = $"UPDATE [dbo].[SifarnikVrstaIdentifikacije]
+    '                            SET [Naziv] = '{PIB}' WHERE [Sifra] = 10"
+
+    '    Using command As New SqlCommand(updatePIB, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    ' Izvor rabata na stavci, tekst: Bez popusta / Akcija / Rabat / Rabat na sve / Vaučer (kasnije lojalnost)
+    '    ' Ista kolona kao u bazi prodavnice (skript 03). Stara brojcana kolona (0/1) se prevodi u tekst.
+    '    Dim kreirajIzvorRabata As String = "IF COL_LENGTH('dbo.FiskalniRacunStavke', 'IzvorRabata') IS NULL
+    '            ALTER TABLE dbo.FiskalniRacunStavke
+    '                ADD IzvorRabata nvarchar(20) NOT NULL CONSTRAINT DF_FiskalniRacunStavke_IzvorRabata DEFAULT (N'Bez popusta') WITH VALUES;
+    '        ELSE IF EXISTS (SELECT 1 FROM sys.columns c INNER JOIN sys.types ty ON c.user_type_id = ty.user_type_id
+    '                        WHERE c.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND c.name = 'IzvorRabata' AND ty.name <> 'nvarchar')
+    '        BEGIN
+    '            DECLARE @df sysname;
+    '            SELECT @df = dc.name FROM sys.default_constraints dc
+    '                INNER JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+    '                WHERE dc.parent_object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND c.name = 'IzvorRabata';
+    '            IF @df IS NOT NULL EXEC('ALTER TABLE dbo.FiskalniRacunStavke DROP CONSTRAINT [' + @df + ']');
+    '            EXEC('ALTER TABLE dbo.FiskalniRacunStavke ALTER COLUMN IzvorRabata nvarchar(20) NOT NULL');
+    '            EXEC('UPDATE dbo.FiskalniRacunStavke SET IzvorRabata = CASE IzvorRabata WHEN ''1'' THEN N''Akcija'' ELSE N''Bez popusta'' END');
+    '            EXEC('ALTER TABLE dbo.FiskalniRacunStavke ADD CONSTRAINT DF_FiskalniRacunStavke_IzvorRabata DEFAULT (N''Bez popusta'') FOR IzvorRabata');
+    '        END"
+
+    '    Try
+    '        Using command As New SqlCommand(kreirajIzvorRabata, Veza)
+    '            command.ExecuteNonQuery()
+    '        End Using
+    '    Catch ex As Exception
+    '        Log("Uskladjivanje kolone IzvorRabata: " & ex.Message)
+    '    End Try
+
+    '    ' Lojalnost: iste tabele kao u bazi prodavnice (skriptovi 04-07), da kasa radi i bez servera.
+    '    ' ID-jevi dolaze sa servera (bez IDENTITY). Popunjava ih SinhronizujLoyalty; LoyaltyRacuni puni i sama kasa.
+    '    ' Starija LoyaltyRacuni (13.11.2026 bez Tokeni, ili prva verzija od 14.11. bez Kasir) se pravi ponovo -
+    '    ' racuni tekuceg perioda se preuzimaju sa servera.
+    '    Dim kreirajLoyalty As String = "IF OBJECT_ID('dbo.LoyaltyRacuni', 'U') IS NOT NULL AND (COL_LENGTH('dbo.LoyaltyRacuni', 'Tokeni') IS NULL OR COL_LENGTH('dbo.LoyaltyRacuni', 'Kasir') IS NULL)
+    '            DROP TABLE dbo.LoyaltyRacuni;
+    '        IF OBJECT_ID('dbo.LoyaltyRacuni', 'U') IS NULL
+    '            CREATE TABLE dbo.LoyaltyRacuni (
+    '                Prodavnica     int           NOT NULL,
+    '                Kasa           int           NOT NULL,
+    '                Broj           int           NOT NULL,
+    '                KupacID        int           NOT NULL,
+    '                LoyaltyKod     nvarchar(20)  NULL,
+    '                LoyaltyNivo    nvarchar(20)  NULL,
+    '                LoyaltyPopust  decimal(5,2)  NULL,
+    '                Bekap          bit           NOT NULL CONSTRAINT DF_LoyaltyRacuni_Bekap DEFAULT (0),
+    '                Datum          date          NULL,
+    '                Transakcija    int           NOT NULL CONSTRAINT DF_LoyaltyRacuni_Transakcija DEFAULT (1),
+    '                Iznos          decimal(18,2) NOT NULL CONSTRAINT DF_LoyaltyRacuni_Iznos DEFAULT (0),
+    '                Tokeni         int           NOT NULL CONSTRAINT DF_LoyaltyRacuni_Tokeni DEFAULT (0),
+    '                Kasir          int           NULL,
+    '                CONSTRAINT PK_LoyaltyRacuni PRIMARY KEY (Prodavnica, Kasa, Broj)
+    '            );
+    '        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.LoyaltyRacuni') AND name = 'IX_LoyaltyRacuni_Kupac')
+    '            CREATE INDEX IX_LoyaltyRacuni_Kupac ON dbo.LoyaltyRacuni (KupacID, Datum);
+    '        -- samo na kasi: kupac uklonjen sa racuna, a server to jos nije primio (salje se ponovo pri startu)
+    '        IF OBJECT_ID('dbo.LoyaltyRacuniBrisanja', 'U') IS NULL
+    '            CREATE TABLE dbo.LoyaltyRacuniBrisanja (
+    '                ID          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_LoyaltyRacuniBrisanja PRIMARY KEY,
+    '                Prodavnica  int           NOT NULL,
+    '                Kasa        int           NOT NULL,
+    '                Broj        int           NOT NULL,
+    '                LoyaltyKod  nvarchar(20)  NULL,
+    '                Vreme       datetime      NOT NULL CONSTRAINT DF_LoyaltyRacuniBrisanja_Vreme DEFAULT (GETDATE())
+    '            );
+    '        IF OBJECT_ID('dbo.LoyaltyPeriodi', 'U') IS NULL
+    '            CREATE TABLE dbo.LoyaltyPeriodi (
+    '                ID          int           NOT NULL CONSTRAINT PK_LoyaltyPeriodi PRIMARY KEY,
+    '                Prodavnica  int           NOT NULL,
+    '                DatumOd     date          NOT NULL,
+    '                DatumDo     date          NOT NULL,
+    '                Korisnik    nvarchar(50)  NULL,
+    '                VremeUnosa  datetime      NOT NULL CONSTRAINT DF_LoyaltyPeriodi_VremeUnosa DEFAULT (GETDATE()),
+    '                VremeIzmene datetime      NULL,
+    '                Bekap       bit           NOT NULL CONSTRAINT DF_LoyaltyPeriodi_Bekap DEFAULT (0)
+    '            );
+    '        IF OBJECT_ID('dbo.LoyaltyNivoi', 'U') IS NULL
+    '            CREATE TABLE dbo.LoyaltyNivoi (
+    '                ID          int           NOT NULL CONSTRAINT PK_LoyaltyNivoi PRIMARY KEY,
+    '                Prodavnica  int           NOT NULL,
+    '                PeriodID    int           NULL,
+    '                Redosled    tinyint       NOT NULL,
+    '                Naziv       nvarchar(20)  NOT NULL,
+    '                PragTokena  int           NOT NULL,
+    '                Popust      decimal(5,2)  NOT NULL,
+    '                VaziOd      datetime      NOT NULL,
+    '                Aktivan     bit           NOT NULL CONSTRAINT DF_LoyaltyNivoi_Aktivan DEFAULT (1),
+    '                Korisnik    nvarchar(50)  NULL,
+    '                VremeUnosa  datetime      NOT NULL CONSTRAINT DF_LoyaltyNivoi_VremeUnosa DEFAULT (GETDATE()),
+    '                Bekap       bit           NOT NULL CONSTRAINT DF_LoyaltyNivoi_Bekap DEFAULT (0)
+    '            );
+    '        IF OBJECT_ID('dbo.LoyaltyKupci', 'U') IS NULL
+    '            CREATE TABLE dbo.LoyaltyKupci (
+    '                ID                 int           NOT NULL CONSTRAINT PK_LoyaltyKupci PRIMARY KEY,
+    '                Prodavnica         int           NOT NULL,
+    '                LoyaltyKod         nvarchar(20)  NOT NULL,
+    '                Ime                nvarchar(50)  NULL,
+    '                Prezime            nvarchar(50)  NULL,
+    '                Telefon            nvarchar(30)  NULL,
+    '                Email              nvarchar(100) NULL,
+    '                DatumRegistracije  datetime      NOT NULL CONSTRAINT DF_LoyaltyKupci_DatumRegistracije DEFAULT (GETDATE()),
+    '                SaglasnostDatum    datetime      NULL,
+    '                SaglasnostVerzija  nvarchar(20)  NULL,
+    '                Aktivan            bit           NOT NULL CONSTRAINT DF_LoyaltyKupci_Aktivan DEFAULT (1),
+    '                Anonimizovan       bit           NOT NULL CONSTRAINT DF_LoyaltyKupci_Anonimizovan DEFAULT (0),
+    '                Korisnik           nvarchar(50)  NULL,
+    '                VremeIzmene        datetime      NULL,
+    '                Bekap              bit           NOT NULL CONSTRAINT DF_LoyaltyKupci_Bekap DEFAULT (0)
+    '            );
+    '        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.LoyaltyKupci') AND name = 'IX_LoyaltyKupci_LoyaltyKod')
+    '            CREATE INDEX IX_LoyaltyKupci_LoyaltyKod ON dbo.LoyaltyKupci (LoyaltyKod);"
+    '    Try
+    '        Using command As New SqlCommand(kreirajLoyalty, Veza)
+    '            command.ExecuteNonQuery()
+    '        End Using
+    '    Catch ex As Exception
+    '        Log("Kreiranje loyalty tabela: " & ex.Message)
+    '    End Try
+
+    '    'indeksiranje tabela
+    '    Dim IndexSifarnikArtikli As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.SifarnikArtikli') AND ic.key_ordinal = 1 AND c.name = 'Sifra') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX SifarnikArtikli_Sifra 
+    '                            ON dbo.SifarnikArtikli (Sifra)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexSifarnikArtikli, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexLager As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.Lager') AND ic.key_ordinal = 1 AND c.name = 'SifraArtikla') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX Lager_SifraArtikla 
+    '                            ON dbo.Lager (SifraArtikla)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexLager, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexFiskalniRacun As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacun') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX FiskalniRacun_Broj 
+    '                            ON dbo.FiskalniRacun (Broj)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexFiskalniRacun, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexFiskalniRacunStavkeBroj As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX FiskalniRacunStavke_Broj 
+    '                            ON dbo.FiskalniRacunStavke (Broj)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexFiskalniRacunStavkeBroj, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexFiskalniRacunStavkeSifra As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunStavke') AND ic.key_ordinal = 1 AND c.name = 'SifraArtikla') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX FiskalniRacunStavke_SifraArtikla 
+    '                            ON dbo.FiskalniRacunStavke (SifraArtikla)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexFiskalniRacunStavkeSifra, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexFiskalniRacunPFR As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunPFR') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX FiskalniRacunPFR_Broj 
+    '                            ON dbo.FiskalniRacunPFR (Broj)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexFiskalniRacunPFR, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Dim IndexFiskalniRacunVrstePlacanja As String = "IF NOT EXISTS (SELECT 1 FROM sys.indexes i INNER JOIN sys.index_columns ic 
+    '                            ON i.object_id = ic.object_id AND i.index_id = ic.index_id 
+    '                            INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id 
+    '                            WHERE i.object_id = OBJECT_ID('dbo.FiskalniRacunVrstePlacanja') AND ic.key_ordinal = 1 AND c.name = 'Broj') 
+    '            BEGIN 
+    '                            CREATE NONCLUSTERED INDEX FiskalniRacunVrstePlacanja_Broj 
+    '                            ON dbo.FiskalniRacunVrstePlacanja (Broj)
+    '                            END"
+
+    '    Using command As New SqlCommand(IndexFiskalniRacunVrstePlacanja, Veza)
+    '        command.ExecuteNonQuery()
+    '    End Using
+
+    '    Veza.Close()
+    'End Sub
 
     Async Sub SnimiNoveKasire()
         Dim nKasiri As List(Of Kasir)
@@ -1835,9 +2825,15 @@ Class MainWindow
         PgbMain1.Maximum = nKasiri.Count
 
         For Each kasir As Kasir In nKasiri
-            SnimiKasira(kasir)
-            Dim nKas As List(Of Kasir) = New List(Of Kasir) From {kasir}
-            Await PotvrdaKasiraZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra, kasir.Sifra)
+            ' Potvrda serveru samo ako je kasir stvarno upisan lokalno - inace bi server mislio da kasa
+            ' ima kasira, a on ne bi postojao i vise se ne bi preuzimao.
+            Dim respK As Response = SnimiKasira(kasir)
+            If respK.Status = "OK" Then
+                Await PotvrdaKasiraZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra, kasir.Sifra)
+            Else
+                Greska = respK.Message
+                Log("SnimiKasira " & kasir.Sifra & ": " & respK.Message)
+            End If
             If PgbMain1.Value < PgbMain1.Maximum - 1 Then PgbMain1.Value += 1
             'Thread.Sleep(10)
         Next
@@ -1848,6 +2844,8 @@ Class MainWindow
             Else
                 TxtMsg.Text = Recnik.DajRec("Uneti novi kasiri", Kineski)
             End If
+        Else
+            TxtMsg.Text = Recnik.DajRec("Greška pri upisu kasira", Kineski) & ": " & Greska
         End If
 
         PgbMain1.Visibility = Visibility.Hidden
@@ -2099,6 +3097,7 @@ Class MainWindow
         If GrdFiskalniRacuni.Visibility = Visibility.Visible Then
             GrdFiskalniRacuni.Visibility = Visibility.Hidden
             lblSumaNefiskalizovani.Visibility = Visibility.Hidden
+            SakrijDatumNefiskalizovanih()
         Else
             GrdFiskalniRacuni.Visibility = Visibility.Visible
             lblSumaNefiskalizovani.Visibility = Visibility.Hidden
@@ -2111,23 +3110,37 @@ Class MainWindow
         If GrdFiskalniRacuni.Visibility = Visibility.Visible Then
             GrdFiskalniRacuni.Visibility = Visibility.Hidden
             lblSumaNefiskalizovani.Visibility = Visibility.Hidden
+            SakrijDatumNefiskalizovanih()
         Else
-            lozinka = InputBox(Recnik.DajRec("Lozinka:", Kineski), Recnik.DajRec("_fiskalizovani računi", Kineski), "")
+            'lozinka se unosi skriveno (***)
+            Dim winL As New winLozinka(Recnik.DajRec("_fiskalizovani računi", Kineski))
+            winL.Owner = Me
+            If winL.ShowDialog() = True Then lozinka = winL.Lozinka
 
             If lozinka = LozinkaSumaNefiskalizovani Then
+                'datum za pregled - podrazumevano danas, moze se izabrati drugi
+                dtpDatumNefiskalizovani.SelectedDate = Today
+                dtpDatumNefiskalizovani.Visibility = Visibility.Visible
+
                 DajNefiskalizovaneRacune(Now)
-                If GrdFiskalniRacuni.Visibility = Visibility.Visible Then
-                    GrdFiskalniRacuni.Visibility = Visibility.Hidden
-                    lblSumaNefiskalizovani.Visibility = Visibility.Hidden
-                Else
-                    GrdFiskalniRacuni.Visibility = Visibility.Visible
-                    lblSumaNefiskalizovani.Visibility = Visibility.Visible
-                End If
+                GrdFiskalniRacuni.Visibility = Visibility.Visible
+                lblSumaNefiskalizovani.Visibility = Visibility.Visible
             ElseIf lozinka <> "" Then
                 MsgBox(Recnik.DajRec("Pogrešna lozinka!", Kineski), MsgBoxStyle.Exclamation)
             End If
         End If
 
+    End Sub
+    Private Sub dtpDatumNefiskalizovani_SelectedDateChanged(sender As Object, e As SelectionChangedEventArgs)
+        e.Handled = True
+        If dtpDatumNefiskalizovani.Visibility <> Visibility.Visible Then Exit Sub
+        If Not dtpDatumNefiskalizovani.SelectedDate.HasValue Then Exit Sub
+
+        DajNefiskalizovaneRacune(dtpDatumNefiskalizovani.SelectedDate.Value)
+    End Sub
+    Sub SakrijDatumNefiskalizovanih()
+        'sledeci prikaz bez lozinke (cmdNefiskalizovani) opet krece od danasnjeg datuma
+        dtpDatumNefiskalizovani.Visibility = Visibility.Collapsed
     End Sub
     Private Async Sub CmdKrajDanaPOS_Click(sender As Object, e As RoutedEventArgs)
         If POSUredjajPrikljucen Then
@@ -2168,6 +3181,8 @@ Class MainWindow
                 FrmF.ShowDialog()
 
                 If Parametri.OdustaniOdFiskalizacije = False Then
+                    ' lojalnost: konacna vrsta racuna i transakcija (npr. predracun / obuka ne donose tokene)
+                    AzurirajLoyaltyIznos(CInt(Parametri.BrojFiskalnogRacuna))
                     DajNoviBrojFiskalnog()
                     DajNefiskalizovaneRacune(Now)
                     GrdStavke.ItemsSource = Nothing
@@ -2211,6 +3226,8 @@ Class MainWindow
                 Dim stavke As List(Of FiskalniRacunStavka) = DajFRStavkeZaBroj(PrijavljenaProdavnica, PrijavljenaKasaSifra, txtBroj.Text)
                 DajStavkeZaGrid(stavke)
                 DajSume()
+                ' lojalnost: tokeni se oduzimaju kupcu sa originalnog racuna
+                KupacNaRefundaciju(CInt(Parametri.RefundacijaBrojFiskalnogRacuna), CInt(txtBroj.Text))
                 Displej.BrisiDisplej()
                 Displej.PisiPrviRed("REFUNDACIJA")
                 Displej.PisiCetvrtiRed("IZNOS: " & TxtUkupno.Text)
@@ -2517,12 +3534,9 @@ Class MainWindow
 
     Private Sub cmdKasir_Click(sender As Object, e As RoutedEventArgs)
 
-        PrijavljeniKasirSifra = Nothing
-        PrijavljeniKasirIme = Nothing
-        PrijavljeniKasirLozinka = Nothing
-
-        tbKasir.Text = Nothing
-
+        ' Prijavljeni kasir se menja samo ako je nova prijava uspela (winLogInKasira postavlja globalne
+        ' vrednosti tek posle ispravne lozinke). Ako se prozor zatvori bez prijave, ostaje prethodni kasir -
+        ' ranije se kasir brisao unapred pa su racuni isli sa Kasir = 0 i praznim imenom.
         Dim FrmLog As New winLogInKasira
         FrmLog.Topmost = True
         FrmLog.ShowDialog()
@@ -2560,8 +3574,8 @@ Class MainWindow
         tbPregledFiskalnih.Text = Recnik.DajRec("Pregled fiskalnih", Kineski)
         CmdPregledFiskalnih.ToolTip = Recnik.DajRec("Pregled fiskalnih računa - PDF", Kineski)
 
-        CmdPredhodniFR.ToolTip = Recnik.DajRec("Listanje unazad", Kineski)
-        CmdSledeciFR.ToolTip = Recnik.DajRec("Listanje unapred", Kineski)
+        CmdPredhodniFR.ToolTip = Recnik.DajRec("Listanje unazad", Kineski) & " (F7)"
+        CmdSledeciFR.ToolTip = Recnik.DajRec("Listanje unapred", Kineski) & " (F8)"
 
         GrdStavke.Columns(0).Header = Recnik.DajRec("Šifra", Kineski)
         GrdStavke.Columns(1).Header = Recnik.DajRec("Naziv artikla", Kineski)
@@ -2613,6 +3627,12 @@ Class MainWindow
                               End If
                           End Sub)
 
+        ' posle (ponovnog) povezivanja preuzmi popuste koji su izmenjeni dok kasa nije bila povezana
+        If state = WebSocketManager.WsState.Connected Then
+            Dispatcher.InvokeAsync(AddressOf SinhronizujPopuste)
+            Dispatcher.InvokeAsync(AddressOf SinhronizujLoyalty)
+        End If
+
     End Sub
 
     Private Async Sub Ws_MessageReceived(e As MessageWS) Handles _wsManager.MessageReceived
@@ -2638,6 +3658,14 @@ Class MainWindow
                     Dispatcher.Invoke(Sub()
                                           TxtMsg.Text = Recnik.DajRec("Ažuriran artikal: ", Kineski) & e.Art.Sifra & " - " & e.Art.NazivSrpski
                                       End Sub)
+                End If
+            Case "NoviPopusti"
+                If e.Prodavnica = 0 OrElse e.Prodavnica = PrijavljenaProdavnica Then
+                    Dispatcher.InvokeAsync(AddressOf SinhronizujPopuste)
+                End If
+            Case "NoviLoyalty"
+                If e.Prodavnica = 0 OrElse e.Prodavnica = PrijavljenaProdavnica Then
+                    Dispatcher.InvokeAsync(AddressOf SinhronizujLoyalty)
                 End If
             Case "NovaRobnaGrupa"
             Case "NoviPrevodi"
@@ -2941,7 +3969,7 @@ Class MainWindow
         PDFDnevnik(lp)
 
         dtpDatumPregleda.IsDropDownOpen = False
-        dtpDatumPregleda.Visibility = Visibility.Hidden
+        dtpDatumPregleda.Visibility = Visibility.Collapsed
     End Sub
 
     Public Sub PDFDnevnik(Stavke As List(Of VPDnevnik))

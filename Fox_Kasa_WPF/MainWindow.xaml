@@ -133,11 +133,12 @@ BorderThickness="{TemplateBinding BorderThickness}">
         <Border  Grid.Column="2" Background="#FF4F6D7A" Margin="0,10,10,10" x:Name="grdDesni" Grid.RowSpan="4">
             <Grid x:Name="modulGrid">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="10*" />
-                    <RowDefinition Height="10*" />
-                    <RowDefinition Height="60*" />
-                    <RowDefinition Height="10*" />
-                    <RowDefinition Height="10*" />
+                    <RowDefinition Height="9*" />
+                    <RowDefinition Height="9*" />
+                    <RowDefinition Height="64*" />
+                    <!-- poruke i status ispod dugmadi: fiksna, manja visina da bi dugmad i dtpDatumNefiskalizovani stali i na manjim rezolucijama -->
+                    <RowDefinition Height="58" />
+                    <RowDefinition Height="46" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0">
@@ -171,10 +172,11 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Button x:Name="cmdNefiskalizovani"  Style="{StaticResource RoundedButtonStyle}"  Click="cmdNefiskalizovani_Click"
-                            Margin="10,0,10,0" MinHeight="48" Cursor="Hand" Grid.Row="0" Background="#FF4F6D7A" Foreground="White" >
+                    <Button x:Name="cmdNefiskalizovani" Style="{StaticResource RoundedButtonStyle}"  Click="cmdNefiskalizovani_Click"
+                            Margin="10,0,10,0" MinHeight="45" Cursor="Hand" Grid.Row="0" Background="#FF4F6D7A" Foreground="White" >
                         <Grid >
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -187,7 +189,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
 
                     <Button x:Name="cmdFiskalizacija" ToolTip="Fiskalizacija računa" Style="{StaticResource RoundedButtonStyle}" Click="cmdFiskalizacija_Click"
-                            Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="1" Background="#FF4F6D7A" Foreground="White"   >
+                            Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="1" Background="#FF4F6D7A" Foreground="White"   >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -200,7 +202,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
 
                     <Button x:Name="CmdDnevniPromet" ToolTip="Dnevni promet po vrstama plaćanja" Style="{StaticResource RoundedButtonStyle}" Click="CmdDnevniPromet_Click"
-                         Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="2" Background="#FF4F6D7A" Foreground="White"  >
+                         Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="2" Background="#FF4F6D7A" Foreground="White"  >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -213,7 +215,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
 
                     <Button x:Name="CmdKrajDanaPOS" ToolTip="Štampanje izveštaja za kraj dana na POS uređaju" Style="{StaticResource RoundedButtonStyle}" Click="CmdKrajDanaPOS_Click"
-                             Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="3" Background="#FF4F6D7A" Foreground="White" >
+                             Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="3" Background="#FF4F6D7A" Foreground="White" >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -226,7 +228,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
                     
                     <Button x:Name="CmdRefundacija" ToolTip="Refundacija fiskalnih računa" Style="{StaticResource RoundedButtonStyle}" Click="CmdRefundacija_Click"
-                                Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="4" Background="#FF4F6D7A" Foreground="White" >
+                                Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="4" Background="#FF4F6D7A" Foreground="White" >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -239,7 +241,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
 
                     <Button x:Name="CmdPredracun" ToolTip="Predračun fiskalnih računa" Style="{StaticResource RoundedButtonStyle}" Click="CmdPredracun_Click"
-                            Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="5" Background="#FF4F6D7A" Foreground="White" >
+                            Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="5" Background="#FF4F6D7A" Foreground="White" >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -252,7 +254,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     </Button>
 
                     <Button x:Name="CmdPregledFiskalnih" ToolTip="Pregled fiskalnih računa - PDF" Style="{StaticResource RoundedButtonStyle}" Click="CmdPregledFiskalnih_Click"
-                                Margin="10,5,10,0" MinHeight="48" Cursor="Hand" Grid.Row="6" Background="#FF4F6D7A" Foreground="White" >
+                                Margin="10,5,10,0" MinHeight="45" Cursor="Hand" Grid.Row="6" Background="#FF4F6D7A" Foreground="White" >
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50"/>
@@ -264,20 +266,24 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         </Grid>
                     </Button>
                     
-                    <DatePicker x:Name="dtpDatumPregleda" Margin="10,5,10,0" Grid.Row="7" Visibility="Hidden" SelectedDateChanged="dtpDatumPregleda_SelectedDateChanged"/>
+                    <DatePicker x:Name="dtpDatumPregleda" Margin="10,5,10,0" Grid.Row="7" Visibility="Collapsed" SelectedDateChanged="dtpDatumPregleda_SelectedDateChanged"/>
 
 
-                    <Image x:Name="imageWebSocket" ToolTip="FOXTECH - Dimitrije" Height="50" Source="/icons/warningWEBsocket.png" VerticalAlignment="Bottom"  
-                         HorizontalAlignment="Left" Width="50" Grid.Row="8" />
+                    <Image x:Name="imageWebSocket" ToolTip="FOXTECH - Dimitrije" Height="45" Source="/icons/warningWEBsocket.png" VerticalAlignment="Top"
+                         HorizontalAlignment="Left" Width="45" Grid.Row="8" />
 
                     <Button x:Name="cmdNefiskalizovaniSuma"  Style="{StaticResource RoundedButtonStyle}" Click="cmdNefiskalizovaniSuma_Click"
-                         Cursor="Hand" Background="#FF4F6D7A" Foreground="White" HorizontalAlignment="Right" Width="50" Height="40" Grid.Row="8"
-                         VerticalAlignment="Bottom" >
+                         Cursor="Hand" Background="#FF4F6D7A" Foreground="White" HorizontalAlignment="Right" MinWidth="45" MinHeight="45" Grid.Row="8"
+                         VerticalAlignment="Top" >
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Width="50">
                             <TextBlock Text="..." x:Name="tbNefiskalizovaniSuma" Foreground="white" FontSize="16" Margin="10,0,0,0"   
                              Width="37" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+
+                    <!-- datum za pregled nefiskalizovanih racuna (vidljiv tek posle ispravne lozinke na cmdNefiskalizovaniSuma) -->
+                    <DatePicker x:Name="dtpDatumNefiskalizovani" Margin="10,5,10,0" Grid.Row="9" Visibility="Collapsed"
+                                SelectedDateChanged="dtpDatumNefiskalizovani_SelectedDateChanged"/>
                 </Grid>
                 <Grid Grid.Row="3" >
                     <TextBox x:Name="TxtMsg" Text="Msg7" Margin="5,0,0,0" Foreground="White"  Background="Transparent" BorderThickness="0" 
@@ -289,10 +295,10 @@ BorderThickness="{TemplateBinding BorderThickness}">
                     <ProgressBar x:Name="PgbMain" Margin="5,5,5,5" Visibility="Hidden"  Height="10" VerticalAlignment="Bottom" Grid.Row="3" />
                 </Grid>
                 <Grid Grid.Row="4">
-                    <TextBox x:Name="TxtWS" Text="Msg9" Foreground="Gray" Background="Transparent"  BorderThickness="0" Margin="5,10,0,5" Grid.Row="4"
+                    <TextBox x:Name="TxtWS" Text="Msg9" Foreground="Gray" Background="Transparent"  BorderThickness="0" Margin="5,2,0,0" Grid.Row="4"
                          Height="20" VerticalAlignment="Top"/>
                     <TextBox x:Name="TxtSistem" Text="Msg9" Foreground="Gray" Background="Transparent"  Grid.Row="4"
-                         BorderThickness="0" Margin="5,30,0,0" Height="20" VerticalAlignment="top"/>
+                         BorderThickness="0" Margin="5,22,0,0" Height="20" VerticalAlignment="top"/>
                 </Grid>
             </Grid>
         </Border>
@@ -342,7 +348,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                 <TextBox x:Name="txtDatum" FontSize="16" FontWeight="Bold" Width="120" Height="27" Margin="1,1,1,1"
                         Grid.Column="4" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Left" IsReadOnly="True" />
 
-                <Button x:Name="CmdPredhodniFR"  ToolTip="Listanje unazad" Background="white" Margin="0,0,1,0"
+                <Button x:Name="CmdPredhodniFR"  ToolTip="Listanje unazad (F7)" Background="white" Margin="0,0,1,0"
                         Grid.Column="6" Grid.Row="2" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Center"  >
                     <Button.Resources>
                         <ImageSource x:Key="DefaultImage">icons/Predhodni_FR.png</ImageSource>
@@ -384,7 +390,7 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         </Style>
                     </Button.Style>
                 </Button>
-                <Button x:Name="CmdSledeciFR"  ToolTip="Listanje unapred" Background="white"  Margin="1,0,0,0"
+                <Button x:Name="CmdSledeciFR"  ToolTip="Listanje unapred (F8)" Background="white"  Margin="1,0,0,0"
                         Grid.Column="7" Grid.Row="2" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" VerticalAlignment="Top"  >
                     <Button.Resources>
                         <ImageSource x:Key="DefaultImage">icons/Sledeci_FR.png</ImageSource>
@@ -555,6 +561,38 @@ BorderThickness="{TemplateBinding BorderThickness}">
                             FontWeight="Bold" HorizontalContentAlignment="Right"/>
                 </Grid>
             </Grid>
+
+            <!-- LOJALNOST: kupac na racunu (desna kolona pored polja za unos) -->
+            <Grid Grid.Row="0" Grid.RowSpan="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="80*" />
+                    <ColumnDefinition Width="20*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="BrdKupac" Grid.Column="1" Visibility="Collapsed" Background="#FF4F6D7A" CornerRadius="4" Margin="4,3,4,3" Padding="6,2,6,2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtKupacNaslov" Text="Loyalty kupac" Foreground="#e6a0a0" FontWeight="Bold" FontSize="14" Margin="0,0,0,1"/>
+                            <TextBlock x:Name="TxtKupacNaziv" Foreground="White" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TxtKupacNivo" Foreground="White" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TxtKupacTokeni" Foreground="White" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Button x:Name="CmdKupovineKupca" Content="Kupovine" Click="CmdKupovineKupca_Click"
+                                    Style="{StaticResource RoundedButtonStyleManji}" Background="White" Foreground="#FF405863" BorderBrush="#FF405863" BorderThickness="1"
+                                    FontSize="14" FontWeight="Bold" MinHeight="30" MinWidth="110" Padding="8,2" Margin="0,0,0,4" Cursor="Hand"
+                                    Focusable="False" ToolTip="Kupovine kupca u tekućem periodu, sa svih kasa"/>
+                            <Button x:Name="CmdUkloniKupca" Content="Ukloni kupca" Click="CmdUkloniKupca_Click"
+                                    Style="{StaticResource RoundedButtonStyleManji}" Background="White" Foreground="#FF405863" BorderBrush="#FF405863" BorderThickness="1"
+                                    FontSize="14" FontWeight="Bold" MinHeight="30" MinWidth="110" Padding="8,2" Cursor="Hand"
+                                    Focusable="False" ToolTip="Ukloni kupca sa računa (stavke vraćaju redovnu cenu)"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
 
         <!-- GrdStavke -->
@@ -609,6 +647,37 @@ BorderThickness="{TemplateBinding BorderThickness}">
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
                 </DataGrid.Columns>
+                <!-- Stavke sa akcijskim popustom (IzvorRabata = "Akcija"): svetlo narandzast red, tamnonarandzast tekst,
+                     narandzasta traka u zaglavlju reda (bez teksta, pa ne treba prevod) -->
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                        <!-- misem preko reda: vrsta rabata (stavka bez popusta nema tekst) -->
+                        <Setter Property="ToolTip" Value="{Binding VrstaRabataOpis}"/>
+                        <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IzvorRabata}" Value="Akcija">
+                                <Setter Property="Background" Value="#FFFFE7C2"/>
+                                <Setter Property="Foreground" Value="#FFB35400"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#a7b6bc"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.RowHeaderStyle>
+                    <Style TargetType="DataGridRowHeader">
+                        <Setter Property="ToolTip" Value="{Binding VrstaRabataOpis}"/>
+                        <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IzvorRabata}" Value="Akcija">
+                                <Setter Property="Background" Value="#FFF28C28"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowHeaderStyle>
                 <DataGrid.Resources>
                     <Style TargetType="DataGridCell">
                         <Style.Triggers>

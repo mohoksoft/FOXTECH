@@ -27,6 +27,7 @@ Public Class ApiBackgroundSender
             _endpointFiskalizacija = value & "/api/fiskalizacijaracuna"
             _endpointVP = value & "/api/snimivrstuplacanja"
             _endpointPFRBroj = value & "/api/snimipfrbroj"
+            _endpointLoyaltyRacun = value & "/api/snimiloyaltyracun"
         End Set
     End Property
 
@@ -40,6 +41,7 @@ Public Class ApiBackgroundSender
     Private _endpointFiskalizacija As String = Konekcija & "/api/fiskalizacijaracuna"
     Private _endpointVP As String = Konekcija & "/api/snimivrstuplacanja"
     Private _endpointPFRBroj As String = Konekcija & "/api/snimipfrbroj"
+    Private _endpointLoyaltyRacun As String = Konekcija & "/api/snimiloyaltyracun"
 
     Public Event MarkerUpdated As EventHandler(Of MarkerUpdatedEventArgs)
 
@@ -60,49 +62,78 @@ Public Class ApiBackgroundSender
     End Sub
 
     Private Async Function ProcessQueue() As Task
+        Dim greska As Boolean = False
+
         While Not _cts.Token.IsCancellationRequested
 
             Dim msg As IApiMessage = Nothing
 
-            If _queue.TryDequeue(msg) Then
-                Dim success = Await TrySendAsync(msg)
+            ' Greska u obradi jedne poruke ne sme da ugasi petlju - ranije je jedna greska (npr. pogresan tip)
+            ' zaustavljala slanje svih podataka na server sve do restarta programa.
+            Try
+                If _queue.TryDequeue(msg) Then
+                    Dim success = Await TrySendAsync(msg)
 
-                If Not success Then
-                    ' vrati nazad u red
-                    _queue.Enqueue(msg)
-                    If TypeOf msg Is FiskalniRacun Then
-                        AzurirajBekapMarkerFRacun(msg, 0)
+                    If Not success Then
+                        ' vrati nazad u red
+                        _queue.Enqueue(msg)
+                        If TypeOf msg Is FiskalniRacun Then
+                            Dim fr As FiskalniRacun = CType(msg, FiskalniRacun)
+                            AzurirajBekapMarkerFRacun(fr, 0)
 
-                        AzurirajBekapMarkerFRStavka(msg, 0)
+                            ' marker se vraca na 0 i za sve stavke racuna (ranije je ceo racun pogresno slat kao stavka)
+                            If fr.Stavke IsNot Nothing Then
+                                For Each st As FiskalniRacunStavka In fr.Stavke
+                                    AzurirajBekapMarkerFRStavka(st, False)
+                                Next
+                            End If
+                        End If
+                        If TypeOf msg Is VrstePlacanjaFR Then
+                            AzurirajBekapMarkerVPlacanja(msg, 0)
+                        End If
+                        If TypeOf msg Is Suf Then
+                            AzurirajBekapMarkerFRPFR(msg, 0)
+                        End If
+                        Await Task.Delay(3000)
+                    Else
+                        If TypeOf msg Is FiskalniRacunStavka Then
+                            Dim r As FiskalniRacunStavka = CType(msg, FiskalniRacunStavka)
+                            AzurirajBekapMarkerFRStavka(r, 1)
+                            OnMarkerUpdated(msg, 1, MarkerType.FRStavka)
+                        End If
+                        If TypeOf msg Is FiskalniRacun Then
+                            AzurirajBekapMarkerFRacun(msg, 1)
+                            OnMarkerUpdated(msg, 1, MarkerType.FRacun)
+                        End If
+                        If TypeOf msg Is VrstePlacanjaFR Then
+                            AzurirajBekapMarkerVPlacanja(msg, 1)
+                            OnMarkerUpdated(msg, 1, MarkerType.VPlacanja)
+                        End If
+                        If TypeOf msg Is Suf Then
+                            AzurirajBekapMarkerFRPFR(msg, 1)
+                            OnMarkerUpdated(msg, 1, MarkerType.PFRBroj)
+                        End If
+                        If TypeOf msg Is LoyaltyRacun Then
+                            Dim lr As LoyaltyRacun = CType(msg, LoyaltyRacun)
+                            If lr.Brisanje Then
+                                OznaciBrisanjeLoyaltyRacunaPoslato(lr.BrisanjeId)
+                            Else
+                                OznaciLoyaltyRacunPoslat(lr)
+                            End If
+                        End If
                     End If
-                    If TypeOf msg Is VrstePlacanjaFR Then
-                        AzurirajBekapMarkerVPlacanja(msg, 0)
-                    End If
-                    If TypeOf msg Is Suf Then
-                        AzurirajBekapMarkerFRPFR(msg, 0)
-                    End If
-                    Await Task.Delay(3000)
                 Else
-                    If TypeOf msg Is FiskalniRacunStavka Then
-                        Dim r As FiskalniRacunStavka = CType(msg, FiskalniRacunStavka)
-                        AzurirajBekapMarkerFRStavka(r, 1)
-                        OnMarkerUpdated(msg, 1, MarkerType.FRStavka)
-                    End If
-                    If TypeOf msg Is FiskalniRacun Then
-                        AzurirajBekapMarkerFRacun(msg, 1)
-                        OnMarkerUpdated(msg, 1, MarkerType.FRacun)
-                    End If
-                    If TypeOf msg Is VrstePlacanjaFR Then
-                        AzurirajBekapMarkerVPlacanja(msg, 1)
-                        OnMarkerUpdated(msg, 1, MarkerType.VPlacanja)
-                    End If
-                    If TypeOf msg Is Suf Then
-                        AzurirajBekapMarkerFRPFR(msg, 1)
-                        OnMarkerUpdated(msg, 1, MarkerType.PFRBroj)
-                    End If
+                    Await Task.Delay(500)
                 End If
-            Else
-                Await Task.Delay(500)
+            Catch ex As Exception
+                Log("ApiBackgroundSender: greska u obradi poruke " & If(msg IsNot Nothing, msg.GetType().Name, "") & " - " & ex.ToString())
+                greska = True
+            End Try
+
+            ' kratka pauza posle greske (Await nije dozvoljen u Catch bloku)
+            If greska Then
+                greska = False
+                Await Task.Delay(1000)
             End If
 
         End While
@@ -132,6 +163,15 @@ Public Class ApiBackgroundSender
             If TypeOf msg Is Suf Then
                 Dim pfr As Suf = CType(msg, Suf)
                 resp = Await _client.PostAsync(_endpointPFRBroj, content)
+            End If
+            If TypeOf msg Is LoyaltyRacun Then
+                ' kupac na racunu (lojalnost). Odbijen zapis (npr. nepoznat kod) server vraca sa HTTP 200 i Status Error -
+                ' to se samo upise u log i ne salje ponovo; ponavlja se samo kad server nije dostupan ili javi gresku (500)
+                resp = Await _client.PostAsync(_endpointLoyaltyRacun, content)
+                If resp.IsSuccessStatusCode Then
+                    Dim telo As String = Await resp.Content.ReadAsStringAsync()
+                    If telo.Contains("""Error""") Then Log("LoyaltyRacun odbijen: " & telo)
+                End If
             End If
 
             Return resp.IsSuccessStatusCode

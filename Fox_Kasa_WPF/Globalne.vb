@@ -132,26 +132,58 @@ Module Globalne
 
 #End Region
     Private ReadOnly lockObj As New Object()
-    Private ReadOnly logFilePath As String = AppDomain.CurrentDomain.BaseDirectory & "\log.txt"
+    ' Logovi: folder LOG pored EXE fajla, jedan fajl po danu: LOG\log_yyyyMMdd.txt (npr. log_20261208.txt).
+    ' Ako u folder programa ne moze da se pise (npr. Program Files bez prava), log ide u
+    ' %LOCALAPPDATA%\FOX Kasa\LOG, sa istim nazivima fajlova.
+    Public ReadOnly LogFolder As String = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LOG")
+    Private ReadOnly LogFolderRezervni As String =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FOX Kasa", "LOG")
 
     Public Sub Log(message As String)
         SyncLock lockObj
-            Try
-                ' Ensure the directory exists
-                Dim logDirectory As String = Path.GetDirectoryName(logFilePath)
-                If Not String.IsNullOrEmpty(logDirectory) AndAlso Not Directory.Exists(logDirectory) Then
-                    Directory.CreateDirectory(logDirectory)
-                End If
-
-                ' Append text to the log file
-                Using writer As New StreamWriter(logFilePath, True)
-                    writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}")
-                End Using
-            Catch ex As Exception
-                ' If logging fails, you might want to handle this (e.g., write to event log)
-                Debug.WriteLine($"Failed to write to log: {ex.Message}")
-            End Try
+            Dim sada As DateTime = DateTime.Now
+            Dim red As String = $"{sada:yyyy-MM-dd HH:mm:ss} - {message}"
+            Dim nazivFajla As String = $"log_{sada:yyyyMMdd}.txt"
+            For Each folder As String In {LogFolder, LogFolderRezervni}
+                Try
+                    Directory.CreateDirectory(folder)
+                    Using writer As New StreamWriter(Path.Combine(folder, nazivFajla), True)
+                        writer.WriteLine(red)
+                    End Using
+                    Exit For
+                Catch ex As Exception
+                    Debug.WriteLine($"Upis u log nije uspeo ({folder}): {ex.Message}")
+                End Try
+            Next
         End SyncLock
+    End Sub
+
+    ' Brise logove starije od zadatog broja dana (u oba foldera LOG). Datum se cita iz naziva fajla
+    ' (log_yyyyMMdd.txt); brisu se samo fajlovi tog oblika, nista drugo iz foldera.
+    ' Poziva se pri pokretanju kase; greska se samo upisuje u log.
+    Public Sub ObrisiStareLogove(Optional dana As Integer = 90)
+        Dim granica As Date = Date.Today.AddDays(-dana)
+        Dim obrisano As Integer = 0
+        For Each folder As String In {LogFolder, LogFolderRezervni}
+            Try
+                If Not Directory.Exists(folder) Then Continue For
+                For Each fajl As String In Directory.GetFiles(folder, "log_????????.txt")
+                    Dim datum As Date
+                    If Not Date.TryParseExact(Path.GetFileNameWithoutExtension(fajl).Substring(4), "yyyyMMdd",
+                                              CultureInfo.InvariantCulture, DateTimeStyles.None, datum) Then Continue For
+                    If datum >= granica Then Continue For
+                    Try
+                        File.Delete(fajl)
+                        obrisano += 1
+                    Catch ex As Exception
+                        Log($"Brisanje starog loga {Path.GetFileName(fajl)}: {ex.Message}")
+                    End Try
+                Next
+            Catch ex As Exception
+                Log($"Brisanje starih logova ({folder}): {ex.Message}")
+            End Try
+        Next
+        If obrisano > 0 Then Log($"Obrisano starih logova (starijih od {dana} dana): {obrisano}")
     End Sub
 
     Public Function AreColumnsNumericLive(grid As DataGrid, ParamArray columnNames() As String) As Boolean
