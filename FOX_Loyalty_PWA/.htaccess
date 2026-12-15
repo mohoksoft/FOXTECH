@@ -1,0 +1,8 @@
+# Za Apache. Folder aplikacije, npr. https://vas-sajt.rs/app/
+DirectoryIndex index.html
+AddType application/manifest+json .webmanifest
+
+# telefon uvek proverava da li postoji nova verzija (fajlovi su mali)
+<IfModule mod_headers.c>
+	Header set Cache-Control "no-cache"
+</IfModule>

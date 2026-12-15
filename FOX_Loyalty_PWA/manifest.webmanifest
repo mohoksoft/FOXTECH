@@ -1,0 +1,17 @@
+{
+	"name": "FOX Lojalnost",
+	"short_name": "FOX Lojalnost",
+	"description": "Program lojalnosti FOX prodavnica",
+	"lang": "sr",
+	"start_url": "./",
+	"scope": "./",
+	"display": "standalone",
+	"orientation": "portrait",
+	"background_color": "#F7F9FA",
+	"theme_color": "#4F6D7A",
+	"icons": [
+		{ "src": "ikone/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "ikone/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "ikone/ikona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

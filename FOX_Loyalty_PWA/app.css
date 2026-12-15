@@ -1,0 +1,246 @@
+/* FOX Lojalnost PWA - izgled kao Android aplikacija (tamnoplava traka gore, svetla pozadina, bele kartice) */
+:root {
+	--slate: #4F6D7A;
+	--slate-tamna: #3A5561;
+	--tekst: #1C2A30;
+	--siva: #5A6D75;
+	--linija: #DDE4E7;
+	--pozadina: #F7F9FA;
+	--kartica: #FFFFFF;
+	--greska: #B3261E;
+	--upozorenje: #9A5B00;
+	--upozorenje-poz: #FBEFD9;
+	--slika-prazno: #DCE6EA;
+	color-scheme: light;   /* kao Android aplikacija: samo svetla tema */
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Open Sans", Arial, sans-serif;
+	background: var(--pozadina);
+	color: var(--tekst);
+	font-size: 15px;
+	line-height: 1.4;
+	overscroll-behavior-y: none;
+}
+button, input { font: inherit; }
+.sakriveno { display: none !important; }
+
+/* ---------- okvir ---------- */
+#aplikacija {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	height: 100dvh;
+	max-width: 560px;
+	margin: 0 auto;
+	background: var(--pozadina);
+}
+#zaglavlje {
+	flex: none;
+	background: var(--slate);
+	color: #fff;
+	padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 56px;
+}
+#zaglavlje .tekst { flex: 1; min-width: 0; }
+#zaglavlje .naslov { font-size: 17px; font-weight: 700; }
+#zaglavlje .podnaslov { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#zaglavlje .demo { font-size: 11px; color: var(--upozorenje-poz); }
+.ikona-dugme {
+	flex: none;
+	width: 40px; height: 40px;
+	border: 0; border-radius: 20px;
+	background: transparent; color: #fff;
+	font-size: 22px; line-height: 40px; text-align: center;
+	cursor: pointer; padding: 0;
+}
+.ikona-dugme:active { background: rgba(255,255,255,.15); }
+.ikona-dugme.vrti { animation: vrti 1s linear infinite; }
+@keyframes vrti { to { transform: rotate(360deg); } }
+
+#sadrzaj {
+	flex: 1;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	padding: 14px 16px 24px;
+}
+.telo > * + * { margin-top: 12px; }
+.telo > .odeljak + .odeljak { margin-top: 14px; }
+
+#tabovi {
+	flex: none;
+	display: flex;
+	background: #fff;
+	border-top: 1px solid var(--linija);
+	padding-bottom: env(safe-area-inset-bottom);
+}
+#tabovi button {
+	flex: 1;
+	border: 0; background: transparent;
+	color: var(--siva);
+	padding: 8px 2px 9px;
+	font-size: 12px;
+	display: flex; flex-direction: column; align-items: center; gap: 2px;
+	cursor: pointer;
+}
+#tabovi button svg { width: 24px; height: 24px; }
+#tabovi button.aktivan { color: var(--slate); font-weight: 700; }
+
+/* ---------- elementi (isto sto i Ui.cs) ---------- */
+h1.naslov { font-size: 19px; font-weight: 700; margin: 0; }
+h2.podnaslov { font-size: 15px; font-weight: 700; margin: 0; }
+.sitno { font-size: 13px; color: var(--siva); margin: 0; white-space: pre-line; }
+.greska { font-size: 13px; color: var(--greska); margin: 0; }
+.greska:empty { display: none; }
+
+.kartica {
+	background: var(--kartica);
+	border: 1px solid var(--linija);
+	border-radius: 12px;
+	padding: 12px 14px;
+}
+.kartica > * + * { margin-top: 8px; }
+.kartica.bez-razmaka { padding: 0; overflow: hidden; }
+.kartica.bez-razmaka > * + * { margin-top: 0; }
+
+.dugme {
+	display: block; width: 100%;
+	min-height: 48px;
+	border: 0; border-radius: 10px;
+	background: var(--slate); color: #fff;
+	font-weight: 700; font-size: 16px;
+	padding: 12px;
+	cursor: pointer;
+	text-align: center; text-decoration: none;
+}
+.dugme:active { background: var(--slate-tamna); }
+.dugme:disabled { opacity: .6; }
+.dugme.okvir { background: #fff; color: var(--slate); border: 1px solid var(--slate); }
+.dugme.malo { display: inline-block; width: auto; min-height: 36px; padding: 4px 12px; font-size: 14px; font-weight: 400; border-radius: 8px; }
+
+.link {
+	display: block; width: 100%;
+	border: 0; background: transparent;
+	color: var(--slate); font-size: 14px;
+	padding: 8px 4px; text-align: center; cursor: pointer;
+}
+
+.polje-naziv { display: block; }
+.polje-naziv > span { display: block; font-size: 13px; color: var(--siva); margin-bottom: 3px; }
+input.polje {
+	display: block; width: 100%;
+	font-size: 16px;   /* 16px - iPhone ne zumira pri unosu */
+	color: var(--tekst);
+	background: #fff;
+	border: 1px solid var(--linija);
+	border-radius: 8px;
+	padding: 11px 12px;
+	outline: none;
+}
+input.polje:focus { border-color: var(--slate); }
+input.polje.kod { text-align: center; font-size: 22px; letter-spacing: 6px; }
+
+.saglasnost-red { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.saglasnost-red input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--slate); }
+
+.napomena {
+	background: var(--upozorenje-poz);
+	color: var(--upozorenje);
+	border-radius: 8px;
+	padding: 8px 12px;
+	font-size: 13px;
+	white-space: pre-line;
+}
+.napomena.crvena { color: var(--greska); }
+.napomena b { display: block; margin-bottom: 4px; }
+.napomena .dugme { margin-top: 8px; }
+
+.ucitavanje { display: flex; justify-content: center; padding: 8px 0; }
+.ucitavanje.veliko { padding: 40px 0; }
+.ucitavanje::after {
+	content: ""; width: 28px; height: 28px;
+	border: 3px solid var(--linija); border-top-color: var(--slate);
+	border-radius: 50%;
+	animation: vrti .8s linear infinite;
+}
+
+.red-levo-desno { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* ---------- Moj kod ---------- */
+.nivo {
+	display: inline-block;
+	border-radius: 14px;
+	padding: 4px 12px;
+	font-size: 13px; font-weight: 700; letter-spacing: .6px;
+	color: #fff;
+}
+.nivo.bez { color: var(--tekst); }
+.qr-blok { text-align: center; }
+.qr-blok .qr { width: 230px; height: 230px; margin: 0 auto; display: block; image-rendering: pixelated; }
+.qr-blok .kod { font-family: "Courier New", ui-monospace, monospace; font-size: 16px; letter-spacing: 1.5px; margin-top: 4px; }
+.tokeni { font-size: 26px; font-weight: 700; margin: 0; }
+.traka { height: 8px; border-radius: 4px; background: var(--linija); overflow: hidden; }
+.traka > div { height: 100%; background: var(--slate); }
+
+/* ---------- Kupovine ---------- */
+.lista-red { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; font-size: 15px; }
+.lista-red + .lista-red { border-top: 1px solid var(--linija); }
+.lista-red .iznos { font-weight: 700; }
+.lista-red .iznos.minus { color: var(--greska); }
+.kartica.lista { padding: 2px 14px; }
+.kartica.lista > * + * { margin-top: 0; }
+
+/* ---------- Novosti ---------- */
+.novost-slika { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; background: var(--slika-prazno); }
+.novost-tekst { padding: 10px 14px; }
+.novost-tekst h3 { font-size: 16px; margin: 0 0 2px; }
+
+/* ---------- Uputstva / saglasnost ---------- */
+.odeljak > * + * { margin-top: 4px; }
+.odeljak p { font-size: 14px; color: var(--siva); margin: 0; white-space: pre-line; }
+.tekst-uslova { font-size: 15px; white-space: pre-line; margin: 0; }
+
+/* ---------- Skener ---------- */
+.skener {
+	position: relative;
+	background: #000;
+	border-radius: 12px;
+	overflow: hidden;
+	aspect-ratio: 3 / 4;
+	max-height: 60vh;
+	margin: 0 auto;
+}
+.skener video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.skener .okvir-qr {
+	position: absolute; inset: 18%;
+	border: 3px solid rgba(255,255,255,.85);
+	border-radius: 14px;
+	box-shadow: 0 0 0 999px rgba(0,0,0,.35);
+}
+
+/* ---------- Ugradnja na pocetni ekran ---------- */
+.ugradnja { background: #fff; border: 2px solid var(--slate); border-radius: 12px; padding: 12px 14px; }
+.ugradnja ol { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+.ugradnja ol li { margin-bottom: 3px; }
+.ikona-podeli { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; }
+
+/* ---------- Dijalog (potvrda odjave, poruke) ---------- */
+#dijalog {
+	position: fixed; inset: 0;
+	background: rgba(28,42,48,.45);
+	display: flex; align-items: center; justify-content: center;
+	padding: 24px;
+	z-index: 10;
+}
+#dijalog .prozor {
+	background: #fff; border-radius: 14px;
+	padding: 18px; max-width: 360px; width: 100%;
+}
+#dijalog .prozor > * + * { margin-top: 10px; }
+#dijalog .dugmad { display: flex; gap: 8px; justify-content: flex-end; }
+#dijalog .dugmad .dugme { width: auto; min-height: 40px; padding: 8px 16px; font-size: 15px; }

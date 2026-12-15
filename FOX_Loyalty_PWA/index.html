@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FOX Lojalnost</title>
+<meta name="description" content="Program lojalnosti FOX prodavnica: QR kod za kasu, tokeni, kupovine i novosti.">
+<meta name="theme-color" content="#4F6D7A">
+
+<!-- iPhone: aplikacija sa pocetnog ekrana, preko celog ekrana -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FOX Lojalnost">
+<link rel="apple-touch-icon" href="ikone/apple-touch-icon.png">
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="ikone/ikona-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+	<div id="aplikacija">
+		<header id="zaglavlje"></header>
+		<main id="sadrzaj"></main>
+		<nav id="tabovi" class="sakriveno"></nav>
+	</div>
+	<div id="dijalog" class="sakriveno"></div>
+
+	<noscript>Za rad aplikacije potreban je JavaScript.</noscript>
+
+	<script src="lib/qrcode.min.js"></script>
+	<script src="lib/jsQR.js"></script>
+	<script src="app.js"></script>
+</body>
+</html>
