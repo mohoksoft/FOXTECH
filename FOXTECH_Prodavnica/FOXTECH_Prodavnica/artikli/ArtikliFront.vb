@@ -1195,6 +1195,7 @@ Public Class ArtikliFront
                     If reader.HasRows Then
                         While reader.Read()
                             Dim art As New Artikal
+                            art.Prodavnica = PrijavljenaProdavnica
                             If IsNumeric(reader("sifra_art").ToString.Trim) Then
                                 art.Sifra = Convert.ToInt32(reader("sifra_art").ToString.Trim)
                             Else

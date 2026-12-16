@@ -118,6 +118,7 @@ Public Class winImport
 
                         While reader.Read()
                             Dim art As New Artikal
+                            art.Prodavnica = PrijavljenaProdavnica
                             If IsNumeric(reader("sifra_art").ToString.Trim) Then
                                 Dim sifra = reader("sifra_art").ToString.Trim
                                 sifra = sifra.Replace(".", " ")
