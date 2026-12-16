@@ -135,11 +135,14 @@ Public Class winImport
                             art.JedinicaMere = reader("jm").ToString().Trim
                             art.Zaliha = Convert.ToDouble(reader("stanje"))
                             art.Opis = ""
-                            Select Case reader("tarifa").ToString.Trim
-                                Case "0"
+                            ' DBF tarifa -> poreska stopa (import namerno bez PIN provere)
+                            Select Case reader("tarifa").ToString.Trim.ToUpper
+                                Case "0", "A"
                                     art.TipPoreskeStope = 0
                                 Case "D"
-                                    art.TipPoreskeStope = 2
+                                    art.TipPoreskeStope = OsnovnaPoreskaStopa
+                                Case "E"
+                                    art.TipPoreskeStope = 3
                             End Select
                             resp.Add(art)
                             pgb.Value += x
