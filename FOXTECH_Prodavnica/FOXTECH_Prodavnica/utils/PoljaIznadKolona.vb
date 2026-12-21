@@ -42,6 +42,44 @@ Public Class PoljaIznadKolona
             End Sub))
     End Sub
 
+    ' ---- Uzi ekran (npr. 1366x768) ----
+    ' Kad kolone grida + tasteri desno od poslednje kolone (rezervaDesno) ne staju u sirinu grida,
+    ' zadate kolone (obicno nazivi) se srazmerno suzavaju, ne ispod MinSirinaKolone. Polja iznad njih
+    ' prate kolone, pa se i traka sabija. Na sirokom ekranu kolone ostaju pocetne sirine.
+    ' Poziva se kad su kolone vec dodate u grid (posle PratiGrid).
+    Public Const MinSirinaKolone As Double = 90
+    Private suzive As Integer() = {}
+    Private pocetneSirine As Double()
+    Private rezervaDesno As Double
+
+    Public Sub SuzavajKolone(rezerva As Double, ParamArray kolone As Integer())
+        If grd Is Nothing OrElse kolone Is Nothing OrElse kolone.Length = 0 Then Exit Sub
+        rezervaDesno = rezerva
+        suzive = kolone
+        pocetneSirine = kolone.Select(Function(i) grd.Columns(i).Width.Value).ToArray()
+        Dim g As DataGrid = grd
+        AddHandler g.SizeChanged, Sub(s, e) If e.WidthChanged AndAlso g Is grd Then PrilagodiKolone()
+    End Sub
+
+    Private Sub PrilagodiKolone()
+        If grd Is Nothing OrElse grd.ActualWidth <= 0 Then Exit Sub
+        Dim kolone = grd.Columns
+        ' zauzece ostalih (vidljivih) kolona, kako su trenutno
+        Dim ostale As Double = 0
+        For i As Integer = 0 To kolone.Count - 1
+            If Not suzive.Contains(i) AndAlso kolone(i).Visibility = Visibility.Visible Then ostale += kolone(i).ActualWidth
+        Next
+        Dim zaglavlje As Double = If(Double.IsNaN(grd.RowHeaderActualWidth), 0, grd.RowHeaderActualWidth)
+        Dim dostupno As Double = grd.ActualWidth - grd.BorderThickness.Left - grd.BorderThickness.Right - zaglavlje - rezervaDesno - ostale - 4
+        Dim ukupno As Double = pocetneSirine.Sum()
+        Dim visak As Double = Math.Max(0, ukupno - dostupno)
+        For j As Integer = 0 To suzive.Length - 1
+            Dim nova As Double = Math.Max(MinSirinaKolone, pocetneSirine(j) - visak * pocetneSirine(j) / ukupno)
+            nova = Math.Min(nova, pocetneSirine(j))
+            If Math.Abs(kolone(suzive(j)).ActualWidth - nova) > 0.5 Then kolone(suzive(j)).Width = New DataGridLength(nova)
+        Next
+    End Sub
+
     ' Polje preko cele kolone (sirina kolone - razmak)
     Public Sub Polje(kolona As Integer, el As FrameworkElement)
         Poravnaj(kolona, el, Nothing, Function(w) w - Razmak)

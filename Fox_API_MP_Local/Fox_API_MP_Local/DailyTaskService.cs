@@ -169,8 +169,10 @@ namespace Fox_API_MP_Local
 				{
 					string datumVreme = item.Datum!;
 					datumVreme = Convert.ToDateTime(datumVreme).ToString("yyyy-MM-dd");
-					Response resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze + "/" + item.Prodavnica + "/" + item.Kasa
-							+ "/" + item.Broj + "/" + item.VrstaPlacanja + "/" + item.Iznos + "/" + datumVreme).Result;
+					item.Datum = datumVreme;
+					// POST + JSON: iznos ide kao broj sa tackom, nezavisno od regionalnih podesavanja racunara
+					// (GET sa iznosom u URL-u je na sr kulturi slao "6,5" sto centralni API cita kao 65)
+					Response resp = _apiFun.PostAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze, JsonConvert.SerializeObject(item)).Result;
 					if (resp.Status == "OK")
 					{
 						_logger.LogInformation("Vrsta placanja za racun snimljena: {Id}", item.Broj);

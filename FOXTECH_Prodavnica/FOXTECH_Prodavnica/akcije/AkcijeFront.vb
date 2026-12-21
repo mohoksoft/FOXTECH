@@ -348,6 +348,9 @@ Public Class AkcijeFront
         GrdPopusti.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Aktivno od", Kineski), .Binding = New Binding("Aktivacija") With {.StringFormat = "dd.MM.yyyy HH:mm"}, .Width = New DataGridLength(215)})
         GrdPopusti.Columns.Add(New DataGridTextColumn With {.Header = Recnik.DajRec("Status", Kineski), .Binding = New Binding("StatusPrikaz"), .Width = New DataGridLength(110)})
 
+        ' na uzem ekranu (npr. 1366x768) suzavaju se nazivi, da tasteri desno od kolone Status (do 160 px) ostanu vidljivi
+        Pk.SuzavajKolone(160, KolNazivSrpski, KolNazivKineski)
+
         ' Boja reda po statusu
         Dim rowStyle As New Style(GetType(DataGridRow))
         Dim zakazan As New DataTrigger With {.Binding = New Binding("Status"), .Value = "ZAKAZAN"}

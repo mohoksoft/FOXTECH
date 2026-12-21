@@ -103,12 +103,7 @@ Public Class StampaUlazFront
 
         GrdStavke.Visibility = Visibility.Visible
         Grid.SetRowSpan(GrdStavke, 3)
-        Dim gf As Integer
-        If GetWindowsScaling() = 125 Then
-            gf = 500
-        Else
-            gf = 870
-        End If
+        ' sirina po kolonama (ne fiksna desna margina, koja je na uzem ekranu tabelu skoro gasila)
         GrdFind = New DataGrid With {
             .Name = "GrdFind",
             .AutoGenerateColumns = False,
@@ -116,7 +111,8 @@ Public Class StampaUlazFront
             .CanUserDeleteRows = False,
             .SelectionMode = DataGridSelectionMode.Extended,
             .SelectionUnit = DataGridSelectionUnit.FullRow,
-            .Margin = New Thickness(50, 10, gf, 10),
+            .Margin = New Thickness(50, 10, 10, 10),
+            .HorizontalAlignment = HorizontalAlignment.Left,
             .Background = Brushes.AliceBlue,
             .Visibility = Visibility.Hidden
         }
@@ -553,6 +549,9 @@ Public Class StampaUlazFront
         DodajLiniju(1186)
         DodajTaster("cmdPrint", "Štampaj nalepnice svih stavki", "STAMPA.png", AddressOf cmdPrint_Click, True, 1198)
         DodajTaster("cmdPrintQ", "Štampaj Q nalepnice (izbor štampača)", "StampaQ.png", AddressOf cmdPrintQ_Click, False, 1198)
+
+        ' na uzem ekranu (npr. 1366x768) nazivi se suzavaju, a ostalo pomera ulevo da se vide svi tasteri
+        SabijanjeTrake.Primeni(sPanel, 1198 + 32, TxtNazivSrpski, TxtNazivKineski)
     End Sub
 
     ' Traka bez aktivnog unosa: polja prazna, u Broj / Datum je prikazani dokument (ako postoji)

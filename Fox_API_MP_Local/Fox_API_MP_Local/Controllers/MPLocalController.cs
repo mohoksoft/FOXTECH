@@ -544,7 +544,7 @@ namespace Fox_API_MP_Local.Controllers
 				APIFun _apiFun = new APIFun();
 
 				resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimivrstuplacanja/" + Globals.setZaProdavnicu.NazivBaze + "/" + sifraprodavnice + "/" + kasa
-							+ "/" + broj + "/" + vrstaplacanja + "/" + iznos + "/" + datum).Result;
+							+ "/" + broj + "/" + vrstaplacanja + "/" + iznos.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/" + datum).Result;
 				if (resp.Status == "OK")
 				{
 					dbtool.SetujBekapVrstaPlacanja(sifraprodavnice, broj, kasa, vrstaplacanja);
