@@ -1307,6 +1307,30 @@ Module APIFunkcije
         Return resp
     End Function
 
+    ' Pri prijavi: lozinka kasira nije nadjena u lokalnoj bazi - mozda je kasir upravo unet u Prodavnici,
+    ' a kasa ga jos nije preuzela (kase ga preuzimaju tek posle prijave). Preuzima nove kasire bez prikaza
+    ' na ekranu; kratko cekanje, da prijava ne visi ako API nije dostupan. Vraca broj upisanih kasira.
+    Public Async Function PreuzmiNoveKasireZaPrijavu() As Task(Of Integer)
+        Dim upisano As Integer = 0
+        Try
+            Dim lista As New List(Of Kasir)
+            Using klijent As New HttpClient With {.Timeout = TimeSpan.FromSeconds(4)}
+                Dim url As String = KonekcijaAPI & "/api/dajnovekasirezakasu/" & PrijavljenaProdavnica & "/" & PrijavljenaKasaSifra
+                Dim content As String = Await klijent.GetStringAsync(url)
+                JsonConvert.PopulateObject(content, lista)
+            End Using
+            For Each k As Kasir In lista
+                If SnimiKasira(k).Status = "OK" Then
+                    upisano += 1
+                    Await PotvrdaKasiraZaKasu(PrijavljenaProdavnica, PrijavljenaKasaSifra, k.Sifra)
+                End If
+            Next
+        Catch ex As Exception
+            Console.WriteLine("PreuzmiNoveKasireZaPrijavu: " & ex.Message)
+        End Try
+        Return upisano
+    End Function
+
     Public Async Function PotvrdaKasiraZaKasu(nprodavnica As Long, kasa As Integer, kasir As Integer) As Task(Of Response)
         Dim url As String = KonekcijaAPI & "/api/potvrdakasirazakasu/" & nprodavnica & "/" & kasa & "/" & kasir
         Dim resp As New Response

@@ -1681,23 +1681,79 @@ namespace Fox_API_MP_Local.Controllers
 		{
 			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
+			ime = (ime ?? "").Trim();
+			lozinka = (lozinka ?? "").Trim();
 			Response resp = dbtool.SnimiKasira(prodavnica, ime, lozinka);
+			if (resp.Status != "OK") return resp;
 
-			if(resp.Status == "OK")
+			string sifra = resp.Message!;
+
+			// kase odmah preuzimaju novog kasira (ranije tek pri ponovnom pokretanju kase)
+			ObavestiKaseOKasirima(prodavnica);
+
+			// bekap na server; ako ne uspe, kasir ostaje sa Bekap = 0 i salje se ponovo u DailyTaskService
+			Response bekap = BekapKasira(dbtool, prodavnica, sifra, ime, lozinka);
+
+			return new Response
 			{
-				APIFun _apiFun = new APIFun();
-				resp.Status = "";
+				Status = "OK",
+				Message = bekap.Status == "OK" ? "Kasir uspesno snimljen" : "Kasir snimljen. Bekap na server nije uspeo, biće ponovljen automatski."
+			};
+		}
 
-				resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimikasira/" + Globals.setZaProdavnicu.NazivBaze + "/" 
-					+ prodavnica + "/" + resp.Message + "/" + ime + "/" + lozinka).Result;
+		[HttpGet]
+		[Route("izmenilozinkukasira/{prodavnica}/{sifra}/{lozinka}")]
+		public Response IzmeniLozinkuKasira(int prodavnica, int sifra, string lozinka)
+		{
+			DBTool dbtool = new DBTool(Globals.DajKonekcijuZaGlavnuBazu());
 
-				if(resp.Status == "OK")
-				{
-					resp = dbtool.SetujBekapKasir(prodavnica , ime, lozinka);
-				}
-			}	
+			lozinka = (lozinka ?? "").Trim();
+			Response resp = dbtool.IzmeniLozinkuKasira(prodavnica, sifra, lozinka);
+			if (resp.Status != "OK") return resp;
 
-			return resp;
+			string ime = resp.Message!;
+
+			// kase odmah preuzimaju novu lozinku
+			ObavestiKaseOKasirima(prodavnica);
+
+			// server u Cacku azurira kasira po sifri; ako ne uspe, ponavlja se u DailyTaskService
+			BekapKasira(dbtool, prodavnica, sifra.ToString(), ime, lozinka);
+
+			return new Response { Status = "OK", Message = "Lozinka kasira je izmenjena." };
+		}
+
+		// Kasir na server (Cacak). Ime i lozinka se kodiraju za URL (razmak, /, ?, # i sl. ne kvare adresu).
+		private static Response BekapKasira(DBTool dbtool, int prodavnica, string sifra, string ime, string lozinka)
+		{
+			APIFun _apiFun = new APIFun();
+			Response resp = _apiFun.GetAPI(Globals.KonekcijaAPI + "/snimikasira/" + Globals.setZaProdavnicu.NazivBaze + "/"
+				+ prodavnica + "/" + sifra + "/" + Uri.EscapeDataString(ime) + "/" + Uri.EscapeDataString(lozinka)).Result;
+
+			if (resp != null && resp.Status == "OK")
+				return dbtool.SetujBekapKasir(prodavnica, ime, lozinka);
+
+			LoggerFile.Log("Bekap kasira " + sifra + " nije uspeo: " + resp?.Message);
+			return resp ?? new Response { Status = "Error", Message = "Nema odgovora servera" };
+		}
+
+		// Websocket poruka kasama: "preuzmite nove kasire". Kasa sama povlaci kasire preko dajnovekasirezakasu
+		// (kasa koja nije povezana preuzima ih pri pokretanju / ponovnom povezivanju).
+		private void ObavestiKaseOKasirima(int prodavnica)
+		{
+			MessageWS mw = new MessageWS
+			{
+				Prodavnica = (short)prodavnica,
+				MsgCode = "NoviKasiri",
+				Message = "Unet novi kasir."
+			};
+			_ = _webSocketManager.BroadcastAsync(mw);
+		}
+
+		// za DailyTaskService: kasiri koji jos nisu na serveru
+		public static void BekapZaostalihKasira(DBTool dbtool, int prodavnica)
+		{
+			foreach (Kasir k in dbtool.DajBekapKasire(prodavnica))
+				BekapKasira(dbtool, k.Prodavnica, k.Sifra.ToString(), k.Ime ?? "", k.Lozinka ?? "");
 		}
 
 		[HttpGet]

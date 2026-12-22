@@ -56,6 +56,9 @@ Class MainWindow
         cmdAkcije.ToolTip = Recnik.DajRec("Akcije artikala: fiksni popust", Kineski)
         lblCurrentFunc.Content = Recnik.DajRec("FOXTECH Prodavnica", Kineski)
 
+        ' strelice levo / desno prelaze sa polja na polje gornje trake (svi moduli)
+        StreliceUTraci.Povezi(tbPanel)
+
         StampaNalepnicaPriUnosu = GetSetting(My.Application.Info.Title, "Settings", "StampaNalepnicaPriUnosu", False)
         LokacijaProdajaDBF = GetSetting(My.Application.Info.Title, "Settings", "LokacijaProdajaDBF", My.Computer.FileSystem.SpecialDirectories.MyDocuments & "\")
         OsnovnaPoreskaStopa = GetSetting(My.Application.Info.Title, "Settings", "OsnovnaPoreskaStopa", 2)

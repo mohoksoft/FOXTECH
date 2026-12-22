@@ -120,7 +120,10 @@ Public Class winLogIn
         End If
     End Sub
 
-    Private Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
+    Private proveraUToku As Boolean = False
+
+    Private Async Sub cmdOK_Click(sender As Object, e As RoutedEventArgs)
+        If proveraUToku Then Return
         If txtLozinka.Text = "admin" Then
             Dim winP As New winPodesavanja
             Dim result As Boolean? = winP.ShowDialog()
@@ -133,6 +136,17 @@ Public Class winLogIn
                 If LogovanjeKasira Then
                     Dim visestruka As Boolean = False
                     Dim kasir As Kasir = DajKasira(PrijavljenaProdavnica, txtLozinkaKasira.Password, visestruka)
+                    If Not visestruka AndAlso kasir.Ime Is Nothing Then
+                        ' mozda je kasir upravo unet u Prodavnici, a kasa ga jos nije preuzela
+                        proveraUToku = True
+                        Try
+                            If Await PreuzmiNoveKasireZaPrijavu() > 0 Then
+                                kasir = DajKasira(PrijavljenaProdavnica, txtLozinkaKasira.Password, visestruka)
+                            End If
+                        Finally
+                            proveraUToku = False
+                        End Try
+                    End If
                     If visestruka Then
                         MessageBox.Show(Recnik.DajRec("Više kasira ima istu lozinku. Obratite se administratoru.", Kineski), "LogIn", MessageBoxButton.OK, MessageBoxImage.Error)
                         txtLozinkaKasira.Focus()

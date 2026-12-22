@@ -1291,7 +1291,10 @@ Class MainWindow
         Try
             Using conn As New SqlConnection(Veza.ConnectionString)
                 Using cmd As New SqlCommand(sql, conn)
-                    cmd.Parameters.AddWithValue("@filter", deoNaziva & "%")
+                    ' bilo koji deo naziva (ne samo pocetak), kao u Prodavnici: "sport" nalazi i "Oprema za sport".
+                    ' Znakovi [ % _ iz unetog teksta traze se doslovno (u LIKE su inace dzokeri).
+                    Dim deo As String = If(deoNaziva, "").Trim().Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]")
+                    cmd.Parameters.Add("@filter", SqlDbType.NVarChar, 200).Value = "%" & deo & "%"
                     Await conn.OpenAsync()
 
                     Using reader As SqlDataReader = Await cmd.ExecuteReaderAsync()
@@ -2810,11 +2813,27 @@ Class MainWindow
     '    Veza.Close()
     'End Sub
 
-    Async Sub SnimiNoveKasire()
+    ' Preuzimanje novih kasira sa lokalnog API-ja. Poziva se pri pokretanju, kad se websocket (ponovo) poveze
+    ' i kad API javi "NoviKasiri" (unet kasir u Prodavnici). Uvek na UI niti.
+    ' tiho = True: poruka "Nema novih kasira" se ne prikazuje (da ne prepisuje druge poruke pri svakom povezivanju)
+    Private preuzimanjeKasira As Boolean = False
+
+    Async Sub SnimiNoveKasire(Optional tiho As Boolean = False)
+        If preuzimanjeKasira Then Return
+        preuzimanjeKasira = True
+        Try
+            Await PreuzmiNoveKasire(tiho)
+        Finally
+            preuzimanjeKasira = False
+        End Try
+    End Sub
+
+    Private Async Function PreuzmiNoveKasire(tiho As Boolean) As Task
         Dim nKasiri As List(Of Kasir)
         Dim Greska As String = ""
 
         nKasiri = Await DajNoveKasire()
+        If tiho AndAlso nKasiri.Count = 0 Then Return
 
         If nKasiri.Count > 10 Then
             TxtMsg.Text = Recnik.DajRec("Novi kasiri se unose...", Kineski)
@@ -2849,7 +2868,7 @@ Class MainWindow
         End If
 
         PgbMain1.Visibility = Visibility.Hidden
-    End Sub
+    End Function
 
 #End Region
 
@@ -3631,6 +3650,7 @@ Class MainWindow
         If state = WebSocketManager.WsState.Connected Then
             Dispatcher.InvokeAsync(AddressOf SinhronizujPopuste)
             Dispatcher.InvokeAsync(AddressOf SinhronizujLoyalty)
+            Dispatcher.InvokeAsync(Sub() SnimiNoveKasire(True))
         End If
 
     End Sub
@@ -3668,6 +3688,10 @@ Class MainWindow
             Case "NoviLoyalty"
                 If e.Prodavnica = 0 OrElse e.Prodavnica = PrijavljenaProdavnica Then
                     Dispatcher.InvokeAsync(AddressOf SinhronizujLoyalty)
+                End If
+            Case "NoviKasiri"
+                If e.Prodavnica = 0 OrElse e.Prodavnica = PrijavljenaProdavnica Then
+                    Dispatcher.InvokeAsync(Sub() SnimiNoveKasire())
                 End If
             Case "NovaRobnaGrupa"
             Case "NoviPrevodi"

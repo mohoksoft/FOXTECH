@@ -109,31 +109,36 @@ Public Class StampaUlazFront
             .AutoGenerateColumns = False,
             .CanUserAddRows = False,
             .CanUserDeleteRows = False,
-            .SelectionMode = DataGridSelectionMode.Extended,
+            .SelectionMode = DataGridSelectionMode.Single,
             .SelectionUnit = DataGridSelectionUnit.FullRow,
+            .IsReadOnly = True,
             .Margin = New Thickness(50, 10, 10, 10),
             .HorizontalAlignment = HorizontalAlignment.Left,
             .Background = Brushes.AliceBlue,
             .Visibility = Visibility.Hidden
         }
-        AddHandler GrdFind.SelectionChanged, Sub(s, e)
-                                                 If GrdFind.SelectedItem IsNot Nothing Then
-                                                     If GrdFind.SelectedItems.Count = 1 Then
-                                                         'sPanel.Children.Clear()
-                                                         'SetTextBoxes()
-                                                         'Action = "Edit"
-                                                         Dim selectedCategory As Artikal = CType(GrdFind.SelectedItem, Artikal)
-                                                         TxtSifra.Text = selectedCategory.Sifra.ToString()
-                                                         TxtNazivKineski.Text = selectedCategory.NazivKineski
-                                                         TxtNazivSrpski.Text = selectedCategory.NazivSrpski
-                                                         TxtCena.Text = selectedCategory.Cena.ToString("F2", CultureInfo.InvariantCulture)
-                                                         TxtCena.Focus()
-                                                         GrdFind.Visibility = Visibility.Collapsed
-                                                     End If
-
-                                                 End If
-
-                                             End Sub
+        ' Izbor artikla iz liste nadjenih (kao na Kasi): strelica dole iz polja pretrage ulazi u listu,
+        ' gore/dole kretanje, Enter ili klik misem bira artikal, Esc (ili gore na prvom redu) vraca u polje.
+        ' Ranije se birao vec pri promeni izbora, pa se kroz listu nije moglo kretati strelicama.
+        AddHandler GrdFind.PreviewKeyDown, Sub(s, e)
+                                               Select Case e.Key
+                                                   Case Key.Enter
+                                                       e.Handled = True
+                                                       IzaberiIzListe(TryCast(If(GrdFind.SelectedItem, GrdFind.CurrentItem), Artikal))
+                                                   Case Key.Escape
+                                                       e.Handled = True
+                                                       NazadUPoljePretrage(True)
+                                                   Case Key.Up
+                                                       If GrdFind.SelectedIndex <= 0 Then
+                                                           e.Handled = True
+                                                           NazadUPoljePretrage(False)
+                                                       End If
+                                               End Select
+                                           End Sub
+        AddHandler GrdFind.PreviewMouseLeftButtonUp, Sub(s, e)
+                                                         Dim red = TryCast(ItemsControl.ContainerFromElement(GrdFind, TryCast(e.OriginalSource, DependencyObject)), DataGridRow)
+                                                         If red IsNot Nothing Then IzaberiIzListe(TryCast(red.Item, Artikal))
+                                                     End Sub
         mainPanel.Children.Add(GrdFind)
 
         GrdStavke.Visibility = Visibility.Visible
@@ -363,6 +368,53 @@ Public Class StampaUlazFront
         sPanel.Children.Add(t)
     End Sub
 
+    ' ---- Lista nadjenih artikala (GrdFind) ----
+    Private poljePretrage As TextBox   ' polje iz kog se uslo u listu (Esc vraca u njega)
+
+    ' strelica dole u polju pretrage ulazi u listu nadjenih (ako je otvorena)
+    Private Sub PoveziSaListom(polje As TextBox)
+        AddHandler polje.PreviewKeyDown, Sub(s, e)
+                                             If e.Key = Key.Down AndAlso GrdFind.Visibility = Visibility.Visible AndAlso GrdFind.Items.Count > 0 Then
+                                                 e.Handled = True
+                                                 poljePretrage = polje
+                                                 UdjiUListu()
+                                             End If
+                                         End Sub
+    End Sub
+
+    ' prvi red izabran i sa fokusom, da strelice gore/dole odmah rade (isto kao na Kasi)
+    Private Sub UdjiUListu()
+        GrdFind.SelectedIndex = 0
+        GrdFind.ScrollIntoView(GrdFind.SelectedItem)
+        GrdFind.UpdateLayout()
+        GrdFind.Focus()
+        Dim red = TryCast(GrdFind.ItemContainerGenerator.ContainerFromIndex(0), DataGridRow)
+        If red IsNot Nothing Then
+            GrdFind.CurrentCell = New DataGridCellInfo(GrdFind.SelectedItem, GrdFind.Columns(0))
+            red.MoveFocus(New TraversalRequest(FocusNavigationDirection.Next))
+        End If
+    End Sub
+
+    ' Esc: lista se zatvara; gore na prvom redu: lista ostaje otvorena. U oba slucaja nazad u polje pretrage.
+    Private Sub NazadUPoljePretrage(zatvoriListu As Boolean)
+        If zatvoriListu Then GrdFind.Visibility = Visibility.Hidden
+        GrdFind.UnselectAll()
+        Dim polje As TextBox = If(poljePretrage IsNot Nothing AndAlso poljePretrage.Parent Is sPanel, poljePretrage, TxtSifra)
+        polje.Focus()
+        polje.CaretIndex = polje.Text.Length
+    End Sub
+
+    Private Sub IzaberiIzListe(art As Artikal)
+        If art Is Nothing Then Return
+        TxtSifra.Text = art.Sifra.ToString()
+        TxtNazivKineski.Text = art.NazivKineski
+        TxtNazivSrpski.Text = art.NazivSrpski
+        TxtCena.Text = art.Cena.ToString("F2", CultureInfo.InvariantCulture)
+        GrdFind.Visibility = Visibility.Collapsed
+        TxtCena.Focus()
+        TxtCena.SelectAll()
+    End Sub
+
     Sub SetTextBoxes()
         sPanel.Children.Clear()
         sPanel.Background = New SolidColorBrush(ColorConverter.ConvertFromString("#D6E5EA"))
@@ -386,6 +438,7 @@ Public Class StampaUlazFront
         ' Sifra
         DodajNaslov("Šifra", 255)
         TxtSifra = NovoPolje("TxtSifra", 255, 70)
+        PoveziSaListom(TxtSifra)
         AddHandler TxtSifra.KeyDown, Async Sub(s, e)
                                          If e.Key = Key.Enter Then
                                              ' bez Novi / Izmeni nema unosa stavki (inace bi se stavke dodale u prikazani dokument)
@@ -393,7 +446,7 @@ Public Class StampaUlazFront
                                                  PorukaNemaUnosa()
                                                  Return
                                              End If
-                                             GrdFind.SelectedItems.Clear()
+                                             GrdFind.UnselectAll()
                                              If IsNumeric(TxtSifra.Text) Then
                                                  If Await PostojiLiArtikal(TxtSifra.Text) Then
                                                      TxtCena.Focus()
@@ -443,9 +496,10 @@ Public Class StampaUlazFront
         ' Naziv srpski
         DodajNaslov("Naziv srpski", 330)
         TxtNazivSrpski = NovoPolje("TxtNazivSrpski", 330, 190)
+        PoveziSaListom(TxtNazivSrpski)
         AddHandler TxtNazivSrpski.KeyDown, Sub(s, e)
                                                If e.Key = Key.Enter Then
-                                                   GrdFind.SelectedItems.Clear()
+                                                   GrdFind.UnselectAll()
                                                    If Action = "New" OrElse Action = "Edit" Then
                                                        Dim ta As List(Of Artikal) = Artikli.Where(Function(x) SadrziDeo(x.NazivSrpski, TxtNazivSrpski.Text)).ToList
                                                        ta = ta.OrderBy(Function(x) x.NazivSrpski).ThenBy(Function(y) y.Cena).ToList()
@@ -471,6 +525,7 @@ Public Class StampaUlazFront
         ' Naziv kineski
         DodajNaslov("Naziv kineski", 525)
         TxtNazivKineski = NovoPolje("TxtNazivKineski", 525, 195)
+        PoveziSaListom(TxtNazivKineski)
         AddHandler TxtNazivKineski.KeyDown, Sub(s, e)
                                                 If e.Key = Key.Enter Then
                                                     If Action = "New" OrElse Action = "Edit" Then

@@ -1931,16 +1931,46 @@ Module APIFunkcije
         Dim lp As New Response
 
         httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+        httpClient.Timeout = TimeSpan.FromSeconds(15)
         Try
-            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/snimikasira/" & nProdavnica & "/" & ime & "/" & lozinka)
+            ' ime i lozinka kodirani za URL (razmak, ?, #, / i sl. inace kvare adresu)
+            response = Await httpClient.GetAsync(KonekcijaAPI & "/api/snimikasira/" & nProdavnica & "/" &
+                                                 Uri.EscapeDataString(ime.Trim()) & "/" & Uri.EscapeDataString(lozinka.Trim()))
             Dim content As String = Await response.Content.ReadAsStringAsync()
             JsonConvert.PopulateObject(content, lp)
+            If String.IsNullOrEmpty(lp.Status) Then
+                lp.Status = "Error"
+                lp.Message = Recnik.DajRec("Server nije potvrdio snimanje kasira.", Kineski) & " (" & CInt(response.StatusCode) & ")"
+            End If
         Catch ex As Exception
-            Console.WriteLine(ex.Message)
+            lp.Status = "Error"
+            lp.Message = ex.Message & " " & Recnik.DajRec("Veza sa serverom nije uspostavljena. Proverite podešavanja.", Kineski)
         End Try
 
         Return lp
     End Function
+    ' Izmena lozinke postojeceg kasira (ime ostaje isto); kase preuzimaju novu lozinku odmah
+    Public Async Function IzmeniLozinkuKasira(nProdavnica As Integer, sifra As Integer, lozinka As String) As Task(Of Response)
+        Dim lp As New Response
+        Using httpClient As New HttpClient With {.Timeout = TimeSpan.FromSeconds(15)}
+            httpClient.DefaultRequestHeaders.Accept.Add(New MediaTypeWithQualityHeaderValue("application/json"))
+            Try
+                Dim response As HttpResponseMessage = Await httpClient.GetAsync(KonekcijaAPI & "/api/izmenilozinkukasira/" & nProdavnica & "/" & sifra & "/" &
+                                                                                Uri.EscapeDataString(lozinka.Trim()))
+                Dim content As String = Await response.Content.ReadAsStringAsync()
+                JsonConvert.PopulateObject(content, lp)
+                If String.IsNullOrEmpty(lp.Status) Then
+                    lp.Status = "Error"
+                    lp.Message = Recnik.DajRec("Server nije potvrdio snimanje kasira.", Kineski) & " (" & CInt(response.StatusCode) & ")"
+                End If
+            Catch ex As Exception
+                lp.Status = "Error"
+                lp.Message = ex.Message & " " & Recnik.DajRec("Veza sa serverom nije uspostavljena. Proverite podešavanja.", Kineski)
+            End Try
+        End Using
+        Return lp
+    End Function
+
     Public Async Function DajOsnovnePodatke(prodavnica As Integer, Optional api As Boolean = False) As Task(Of OsnovniPodaci)
         Dim lp As OsnovniPodaci = New OsnovniPodaci
 

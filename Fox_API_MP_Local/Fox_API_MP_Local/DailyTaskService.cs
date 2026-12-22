@@ -186,6 +186,9 @@ namespace Fox_API_MP_Local
 					}
 				}
 
+				// kasiri ciji bekap na server nije uspeo pri unosu
+				Controllers.MPLocalController.BekapZaostalihKasira(dbtool, Globals.setZaProdavnicu.Prodavnica);
+
 				List<NalepnicaBekap> nps = dbtool.DajBekapNalepnice(Globals.setZaProdavnicu.Prodavnica);
 
 				foreach (var item in nps)

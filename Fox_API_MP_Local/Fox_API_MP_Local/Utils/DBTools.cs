@@ -6947,60 +6947,7 @@ WHEN NOT MATCHED THEN
 					p.Lozinka = Convert.ToString(reader["Lozinka"]);
 					resp.Add(p);
 				}
-			}
-			catch (Exception e)
-			{
-				Console.WriteLine(e.Message);
-			}
-
-			return resp;
-		}
-
-		public Response SnimiKasira(int prodavnica,string ime, string lozinka)
-		{
-			Response resp = new Response();
-			SqlCommand cmd;
-			SqlDataReader reader;
-
-			resp.Status = "OK";
-			resp.Message = "Kasir uspesno snimljen";
-
-			try
-			{
-				connection.Open();
-
-				cmd = new SqlCommand("SELECT * FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection);
-				cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
-				cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
-				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-				reader = cmd.ExecuteReader();
-
-				if(reader.HasRows == false)
-				{
-					cmd = new SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Ime, Lozinka,Bekap) VALUES(@Prodavnica, @Ime, @Lozinka,0)", connection);
-					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
-					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
-					cmd.ExecuteNonQueryAsync();
-
-					
-
-					cmd = new SqlCommand("SELECT * FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection);
-					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
-					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
-					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-					reader = cmd.ExecuteReader();
-					if(reader.HasRows)
-					{
-						reader.Read();
-						resp.Message = reader["Sifra"].ToString()!;
-					}
-				}
-				else
-				{
-					resp.Status = "Error";
-					resp.Message = "Kasir sa ovim imenom vec postoji.";
-				}
+				reader.Close();
 			}
 			catch (Exception e)
 			{
@@ -7011,6 +6958,161 @@ WHEN NOT MATCHED THEN
 				connection.Close();
 			}
 
+			return resp;
+		}
+
+		// Novi kasir. Uspeh: Status OK, Message = sifra novog kasira (koristi je kontroler za bekap na server).
+		// - upis se zavrsava pre citanja sifre (ranije ExecuteNonQueryAsync bez await-a: sifra se nekad
+		//   nije nalazila, a zatvaranje veze je moglo da prekine sam upis)
+		// - greska vraca Status Error (ranije je i posle greske vracan OK)
+		// - lozinka mora biti jedinstvena u prodavnici: na kasi se kasir prijavljuje samo lozinkom
+		public Response SnimiKasira(int prodavnica,string ime, string lozinka)
+		{
+			Response resp = new Response { Status = "OK", Message = "" };
+
+			ime = (ime ?? "").Trim();
+			lozinka = (lozinka ?? "").Trim();
+			if (ime == "" || lozinka == "")
+				return new Response { Status = "Error", Message = "Ime i lozinka kasira su obavezni." };
+			if (ime.Length > 100)
+				return new Response { Status = "Error", Message = "Ime kasira može imati najviše 100 znakova." };
+			if (lozinka.Length > 20)
+				return new Response { Status = "Error", Message = "Lozinka kasira može imati najviše 20 znakova." };
+
+			try
+			{
+				connection.Open();
+
+				using (var cmd = new SqlCommand("SELECT COUNT(*) FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection))
+				{
+					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar, 100).Value = ime;
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					if (Convert.ToInt32(cmd.ExecuteScalar()) > 0)
+						return new Response { Status = "Error", Message = "Kasir sa ovim imenom vec postoji." };
+				}
+
+				using (var cmd = new SqlCommand("SELECT COUNT(*) FROM SifarnikKasira WHERE Lozinka = @Lozinka AND Prodavnica = @Prodavnica", connection))
+				{
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = lozinka;
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					if (Convert.ToInt32(cmd.ExecuteScalar()) > 0)
+						return new Response { Status = "Error", Message = "Kasir sa ovom lozinkom vec postoji. Lozinka mora biti razlicita za svakog kasira." };
+				}
+
+				using (var cmd = new SqlCommand("INSERT INTO SifarnikKasira (Prodavnica, Ime, Lozinka, Bekap) VALUES(@Prodavnica, @Ime, @Lozinka, 0); " +
+					"SELECT CAST(SCOPE_IDENTITY() AS int);", connection))
+				{
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar, 100).Value = ime;
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = lozinka;
+					resp.Message = Convert.ToInt32(cmd.ExecuteScalar()).ToString();
+				}
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine(e.Message);
+				LoggerFile.Log("Snimanje kasira greska: " + e.Message);
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+
+			return resp;
+		}
+
+		// Izmena lozinke postojeceg kasira (ime se ne menja). Uspeh: Status OK, Message = ime kasira (za bekap).
+		// - lozinka mora ostati jedinstvena u prodavnici (osim samog kasira)
+		// - Bekap = 0: nova lozinka ide i na server
+		// - kasir se brise iz PreuzetiNoviKasiri, pa ga sve kase ponovo preuzimaju (kasa ga upisuje preko starog)
+		public Response IzmeniLozinkuKasira(int prodavnica, int sifra, string lozinka)
+		{
+			lozinka = (lozinka ?? "").Trim();
+			if (lozinka == "")
+				return new Response { Status = "Error", Message = "Ime i lozinka kasira su obavezni." };
+			if (lozinka.Length > 20)
+				return new Response { Status = "Error", Message = "Lozinka kasira može imati najviše 20 znakova." };
+
+			Response resp = new Response { Status = "OK", Message = "" };
+			try
+			{
+				connection.Open();
+				using var tran = connection.BeginTransaction();
+
+				using (var cmd = new SqlCommand("SELECT Ime FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Sifra = @Sifra", connection, tran))
+				{
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+					object? ime = cmd.ExecuteScalar();
+					if (ime == null || ime == DBNull.Value)
+						return new Response { Status = "Error", Message = "Kasir nije pronađen." };
+					resp.Message = ime.ToString()!;
+				}
+
+				using (var cmd = new SqlCommand("SELECT COUNT(*) FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Lozinka = @Lozinka AND Sifra <> @Sifra", connection, tran))
+				{
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = lozinka;
+					cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+					if (Convert.ToInt32(cmd.ExecuteScalar()) > 0)
+						return new Response { Status = "Error", Message = "Kasir sa ovom lozinkom vec postoji. Lozinka mora biti razlicita za svakog kasira." };
+				}
+
+				using (var cmd = new SqlCommand("UPDATE SifarnikKasira SET Lozinka = @Lozinka, Bekap = 0 WHERE Prodavnica = @Prodavnica AND Sifra = @Sifra; " +
+					"DELETE FROM PreuzetiNoviKasiri WHERE SifraKasira = @Sifra;", connection, tran))
+				{
+					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = lozinka;
+					cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+					cmd.ExecuteNonQuery();
+				}
+
+				tran.Commit();
+			}
+			catch (Exception e)
+			{
+				LoggerFile.Log("Izmena lozinke kasira greska: " + e.Message);
+				resp.Status = "Error";
+				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
+			}
+			return resp;
+		}
+
+		// Kasiri koji jos nisu bekapovani na server (Bekap = 0), za ponovni pokusaj u DailyTaskService
+		public List<Kasir> DajBekapKasire(int prodavnica)
+		{
+			List<Kasir> resp = new List<Kasir>();
+			try
+			{
+				connection.Open();
+				using var cmd = new SqlCommand("SELECT Prodavnica, Sifra, Ime, Lozinka FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND ISNULL(Bekap, 0) = 0", connection);
+				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
+				using var reader = cmd.ExecuteReader();
+				while (reader.Read())
+				{
+					resp.Add(new Kasir
+					{
+						Prodavnica = Convert.ToInt32(reader["Prodavnica"]),
+						Sifra = Convert.ToInt32(reader["Sifra"]),
+						Ime = reader["Ime"].ToString(),
+						Lozinka = reader["Lozinka"].ToString()
+					});
+				}
+			}
+			catch (Exception e)
+			{
+				LoggerFile.Log("DajBekapKasire greska: " + e.Message);
+			}
+			finally
+			{
+				connection.Close();
+			}
 			return resp;
 		}
 

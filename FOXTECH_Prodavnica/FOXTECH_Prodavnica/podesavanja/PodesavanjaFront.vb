@@ -731,9 +731,24 @@ Public Class PodesavanjaFront
         AddHandler TxtKasirIme.KeyDown, Sub(s, e)
                                             If e.Key = Key.Enter Then
                                                 TxtKasirLozinka.Focus()
+                                            ElseIf e.Key = Key.Escape Then
+                                                KasirNoviUnos()
                                             End If
                                         End Sub
         mainPanel.Children.Add(TxtKasirIme)
+
+        ' rezim unosa: "Novi kasir" ili "Izmena lozinke: <ime>" (izbor kasira u tabeli)
+        LblKasirRezim = New Label With {
+            .FontSize = 12,
+            .FontWeight = FontWeights.Bold,
+            .Foreground = Brushes.White,
+            .Padding = New Thickness(0),
+            .Width = 260,
+            .Margin = New Thickness(0, 44, UKasirima(20, 260), 0),
+            .HorizontalAlignment = HorizontalAlignment.Right,
+            .VerticalAlignment = VerticalAlignment.Top
+        }
+        mainPanel.Children.Add(LblKasirRezim)
 
 
         TxtKasirLozinka = New TextBox With {
@@ -749,20 +764,29 @@ Public Class PodesavanjaFront
             .TabIndex = 2
         }
         AddHandler TxtKasirLozinka.KeyDown, Async Sub(s, e)
-                                                If e.Key = Key.Enter Then
-                                                    If TxtKasirIme.Text <> "" AndAlso TxtKasirLozinka.Text <> "" Then
-                                                        Dim r = Await SnimiKasira(PrijavljenaProdavnica, TxtKasirIme.Text, TxtKasirLozinka.Text)
-                                                        If r.Status = "OK" Then
-                                                            ListaKasira = Await DajKasire()
-                                                            GrdKasiri.ItemsSource = Nothing
-                                                            GrdKasiri.Items.Clear()
-                                                            ConfigureDataGridKasiriColumns()
-                                                            TxtKasirIme.Text = ""
-                                                            TxtKasirLozinka.Text = ""
-                                                            MsgBox(Recnik.DajRec("Snimljeno", True))
-                                                        Else
-                                                            MsgBox(r.Message)
-                                                        End If
+                                                If e.Key = Key.Escape Then
+                                                    KasirNoviUnos()
+                                                ElseIf e.Key = Key.Enter AndAlso Not snimanjeKasira Then
+                                                    If TxtKasirIme.Text.Trim() <> "" AndAlso TxtKasirLozinka.Text.Trim() <> "" Then
+                                                        snimanjeKasira = True
+                                                        Try
+                                                            Dim r As Response
+                                                            Dim izmena As Boolean = izabraniKasir IsNot Nothing
+                                                            If izmena Then
+                                                                r = Await IzmeniLozinkuKasira(PrijavljenaProdavnica, izabraniKasir.Sifra, TxtKasirLozinka.Text)
+                                                            Else
+                                                                r = Await SnimiKasira(PrijavljenaProdavnica, TxtKasirIme.Text, TxtKasirLozinka.Text)
+                                                            End If
+                                                            If r.Status = "OK" Then
+                                                                Await OsveziKasire()
+                                                                KasirNoviUnos()
+                                                                MsgBox(Recnik.DajRec(If(izmena, "Lozinka kasira je izmenjena.", "Kasir je snimljen."), Kineski))
+                                                            Else
+                                                                MsgBox(Recnik.DajRec(r.Message, Kineski), MsgBoxStyle.Critical)
+                                                            End If
+                                                        Finally
+                                                            snimanjeKasira = False
+                                                        End Try
                                                     End If
                                                 End If
                                             End Sub
@@ -781,15 +805,52 @@ Public Class PodesavanjaFront
             .SelectionUnit = DataGridSelectionUnit.FullRow
         }
         AddHandler GrdKasiri.SelectionChanged, Sub(s, e)
-                                                   If GrdKasiri.SelectedItem IsNot Nothing Then
-                                                       Dim selectedRow As Kasir = CType(GrdKasiri.SelectedItem, Kasir)
-                                                       TxtKasirIme.Text = selectedRow.Ime
-                                                       TxtKasirLozinka.Text = selectedRow.Lozinka
-                                                   End If
+                                                   Dim selectedRow As Kasir = TryCast(GrdKasiri.SelectedItem, Kasir)
+                                                   If selectedRow IsNot Nothing Then KasirIzmenaLozinke(selectedRow)
                                                End Sub
 
         mainPanel.Children.Add(GrdKasiri)
+        KasirNoviUnos()
     End Sub
+
+    ' ---- Kasiri: unos novog kasira ili izmena lozinke izabranog (brisanja nema) ----
+    Private LblKasirRezim As New Label()
+    Private izabraniKasir As Kasir = Nothing
+    Private snimanjeKasira As Boolean = False
+
+    ' Esc, posle snimanja i na otvaranju: prazna polja, unos novog kasira
+    Private Sub KasirNoviUnos()
+        izabraniKasir = Nothing
+        If GrdKasiri IsNot Nothing Then GrdKasiri.UnselectAll()
+        TxtKasirIme.IsReadOnly = False
+        TxtKasirIme.IsTabStop = True
+        TxtKasirIme.ClearValue(Control.BackgroundProperty)
+        TxtKasirIme.Text = ""
+        TxtKasirLozinka.Text = ""
+        LblKasirRezim.Content = Recnik.DajRec("Novi kasir", Kineski)
+        LblKasirRezim.ToolTip = Nothing
+    End Sub
+
+    ' Izbor kasira u tabeli: ime se ne menja, unosi se nova lozinka (Enter snima, Esc odustaje)
+    Private Sub KasirIzmenaLozinke(k As Kasir)
+        izabraniKasir = k
+        TxtKasirIme.Text = k.Ime
+        TxtKasirIme.IsReadOnly = True
+        TxtKasirIme.IsTabStop = False
+        TxtKasirIme.Background = Brushes.WhiteSmoke
+        TxtKasirLozinka.Text = k.Lozinka
+        LblKasirRezim.Content = Recnik.DajRec("Izmena lozinke", Kineski) & ": " & k.Ime
+        LblKasirRezim.ToolTip = Recnik.DajRec("Enter - snimi novu lozinku, Esc - odustani", Kineski)
+        TxtKasirLozinka.Focus()
+        TxtKasirLozinka.SelectAll()
+    End Sub
+
+    Private Async Function OsveziKasire() As Task
+        ListaKasira = Await DajKasire()
+        GrdKasiri.ItemsSource = Nothing
+        GrdKasiri.Items.Clear()
+        ConfigureDataGridKasiriColumns()
+    End Function
 
     Public Function GetWindowsScaling() As Integer
         Return 100 * Forms.Screen.PrimaryScreen.Bounds.Width / SystemParameters.PrimaryScreenWidth

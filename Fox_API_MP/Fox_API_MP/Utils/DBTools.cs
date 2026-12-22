@@ -3149,10 +3149,10 @@ WHEN NOT MATCHED THEN
 
 		public Response SnimiKasira(int prodavnica,int sifra, string ime, string lozinka)
 		{
+			// Kasir se identifikuje po (Prodavnica, Sifra) iz lokalne baze prodavnice: postojeci se azurira, novi upisuje.
+			// Tako ponovljeno slanje (bekap koji ranije nije uspeo) ne vraca gresku.
+			// Upis se zavrsava pre odgovora (ranije ExecuteNonQueryAsync bez await-a) i veza se zatvara.
 			Response resp = new Response();
-			SqlCommand cmd;
-			SqlDataReader reader;
-
 			resp.Status = "OK";
 			resp.Message = "Kasir uspesno snimljen";
 
@@ -3160,32 +3160,26 @@ WHEN NOT MATCHED THEN
 			{
 				connection.Open();
 
-				cmd = new SqlCommand("SELECT * FROM SifarnikKasira WHERE Ime = @Ime AND Prodavnica = @Prodavnica", connection);
-				cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
-				cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
+				using var cmd = new SqlCommand(@"
+IF EXISTS (SELECT 1 FROM SifarnikKasira WHERE Prodavnica = @Prodavnica AND Sifra = @Sifra)
+    UPDATE SifarnikKasira SET Ime = @Ime, Lozinka = @Lozinka WHERE Prodavnica = @Prodavnica AND Sifra = @Sifra
+ELSE
+    INSERT INTO SifarnikKasira (Prodavnica, Sifra, Ime, Lozinka) VALUES (@Prodavnica, @Sifra, @Ime, @Lozinka)", connection);
 				cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-				reader = cmd.ExecuteReader();
-
-				if (reader.HasRows == false)
-				{
-					cmd = new SqlCommand("INSERT INTO SifarnikKasira (Prodavnica,Sifra, Ime, Lozinka) VALUES(@Prodavnica, @Sifra, @Ime, @Lozinka)", connection);
-					cmd.Parameters.Add("@Prodavnica", SqlDbType.Int).Value = prodavnica;
-					cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
-					cmd.Parameters.Add("@Ime", SqlDbType.NVarChar).Value = ime;
-					cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar).Value = lozinka;
-					cmd.ExecuteNonQueryAsync();
-				}
-				else
-				{
-					resp.Status = "Error";
-					resp.Message = "Kasir sa ovim imenom vec postoji.";
-				}
+				cmd.Parameters.Add("@Sifra", SqlDbType.Int).Value = sifra;
+				cmd.Parameters.Add("@Ime", SqlDbType.NVarChar, 100).Value = ime ?? "";
+				cmd.Parameters.Add("@Lozinka", SqlDbType.NVarChar, 20).Value = lozinka ?? "";
+				cmd.ExecuteNonQuery();
 			}
 			catch (Exception e)
 			{
 				Console.WriteLine(e.Message);
 				resp.Status = "Error";
 				resp.Message = e.Message;
+			}
+			finally
+			{
+				connection.Close();
 			}
 
 			return resp;

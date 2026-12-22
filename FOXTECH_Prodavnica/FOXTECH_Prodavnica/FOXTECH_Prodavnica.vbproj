@@ -190,6 +190,7 @@
     <Compile Include="utils\PodmeniPanel.vb" />
     <Compile Include="utils\PoljaIznadKolona.vb" />
     <Compile Include="utils\SabijanjeTrake.vb" />
+    <Compile Include="utils\StreliceUTraci.vb" />
     <Compile Include="utils\TranslatedWords.vb" />
     <Compile Include="vauceri\KarticaPopust.vb" />
     <Compile Include="vauceri\VauceriFront.vb" />

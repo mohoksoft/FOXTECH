@@ -905,7 +905,22 @@ INSERT INTO @p (Srpski, Prevod) VALUES
 
 -- Artikli: stampa QR koda sa sifrom artikla (15.12.)
 (N'Štampa QR koda sa šifrom za izabrane artikle', N'为所选商品打印含编码的二维码'),
-(N'Izaberite artikal za QR kod.', N'请选择要打印二维码的商品。');
+(N'Izaberite artikal za QR kod.', N'请选择要打印二维码的商品。'),
+
+-- Podesavanja: unos kasira (22.12.)
+(N'Kasir je snimljen.', N'收银员已保存。'),
+(N'Server nije potvrdio snimanje kasira.', N'服务器未确认收银员已保存。'),
+(N'Kasir sa ovom lozinkom vec postoji. Lozinka mora biti razlicita za svakog kasira.', N'已存在使用此密码的收银员。每位收银员的密码必须不同。'),
+(N'Ime i lozinka kasira su obavezni.', N'收银员姓名和密码为必填项。'),
+(N'Ime kasira može imati najviše 100 znakova.', N'收银员姓名最多100个字符。'),
+(N'Lozinka kasira može imati najviše 20 znakova.', N'收银员密码最多20个字符。'),
+
+-- Podesavanja: izmena lozinke kasira (22.12.)
+(N'Novi kasir', N'新收银员'),
+(N'Izmena lozinke', N'修改密码'),
+(N'Enter - snimi novu lozinku, Esc - odustani', N'Enter - 保存新密码，Esc - 取消'),
+(N'Lozinka kasira je izmenjena.', N'收银员密码已修改。'),
+(N'Kasir nije pronađen.', N'未找到该收银员。');
 
 -- upis samo onih kojih jos nema (poredjenje kao u programu: isti tekst, velika/mala slova i razmaci)
 INSERT INTO dbo.Prevodi (Srpski, Prevod, Engleski)
