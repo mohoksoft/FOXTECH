@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fox_API_MP", "Fox_API_MP\Fo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fox_API_MP_Local", "Fox_API_MP_Local\Fox_API_MP_Local\Fox_API_MP_Local.csproj", "{3E2A95C6-1289-4955-9600-AD7D6CF90772}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fox_Web_Shop_App_Blazor", "Fox_Web_Shop_App_Blazor\Fox_Web_Shop_App_Blazor\Fox_Web_Shop_App_Blazor.csproj", "{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}"
+EndProject
 Project("{E24C65DC-7377-472B-9ABA-BC803B73C61A}") = "FOX_Loyalty_PWA", "FOX_Loyalty_PWA\", "{7C1F4E2A-5B3D-4A8E-9F61-2D0C8B7A4E15}"
 	ProjectSection(WebsiteProperties) = preProject
 		TargetFrameworkMoniker = ".NETFramework,Version%3Dv4.8"
@@ -89,6 +91,18 @@ Global
 		{3E2A95C6-1289-4955-9600-AD7D6CF90772}.Release|x64.Build.0 = Release|Any CPU
 		{3E2A95C6-1289-4955-9600-AD7D6CF90772}.Release|x86.ActiveCfg = Release|Any CPU
 		{3E2A95C6-1289-4955-9600-AD7D6CF90772}.Release|x86.Build.0 = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|x64.Build.0 = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Debug|x86.Build.0 = Debug|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|x64.ActiveCfg = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|x64.Build.0 = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|x86.ActiveCfg = Release|Any CPU
+		{EA1EDFEC-01B8-4651-95A1-779DE65C38D5}.Release|x86.Build.0 = Release|Any CPU
 		{7C1F4E2A-5B3D-4A8E-9F61-2D0C8B7A4E15}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{7C1F4E2A-5B3D-4A8E-9F61-2D0C8B7A4E15}.Debug|x64.ActiveCfg = Debug|Any CPU
 		{7C1F4E2A-5B3D-4A8E-9F61-2D0C8B7A4E15}.Debug|x86.ActiveCfg = Debug|Any CPU
