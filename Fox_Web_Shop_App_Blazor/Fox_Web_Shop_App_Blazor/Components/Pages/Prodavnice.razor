@@ -1,0 +1,56 @@
+@page "/"
+@attribute [Authorize]
+@inject ProdajaService Prodaja
+@inject NavigationManager Navigation
+
+<PageTitle>@T("Pregled prodavnica")</PageTitle>
+
+<div class="card shadow-lg rounded-4 p-3">
+    <div class="card-body">
+        <h4 class="text-center mb-4 text-primary">@T("Pregled prodavnica")</h4>
+
+        @if (prodavnice is null)
+        {
+            <p class="text-muted">@T("Učitavanje...")</p>
+        }
+        else if (prodavnice.Count == 0)
+        {
+            <p class="text-danger">@T("Nemate nijednu prodavnicu.")</p>
+        }
+        else
+        {
+            <div class="mb-3">
+                <label for="cmbProdavnica" class="form-label fw-bold">@T("Izaberi prodavnicu:")</label>
+                <select id="cmbProdavnica" class="form-select" @onchange="IzaberiProdavnicu">
+                    <option value="">@T("-- Izaberi prodavnicu --")</option>
+                    @foreach (var p in prodavnice)
+                    {
+                        <option value="@p.Sifra">@(administrator ? $"{p.Naziv} ({p.NazivVlasnika})" : p.Naziv)</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private List<Prodavnica>? prodavnice;
+    private bool administrator;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        administrator = user.JeAdministrator();
+        var korisnikId = user.KorisnikId();
+        prodavnice = korisnikId is null ? new() : await Prodaja.ProdavniceVlasnikaAsync(korisnikId.Value);
+    }
+
+    private void IzaberiProdavnicu(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var sifra))
+            Navigation.NavigateTo($"izvestaj/{sifra}");
+    }
+}

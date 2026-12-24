@@ -1,0 +1,14 @@
+@* Poruka o grešci ili uspehu iznad forme *@
+@if (!string.IsNullOrEmpty(Greska))
+{
+    <div class="alert alert-danger py-2">@Greska</div>
+}
+else if (!string.IsNullOrEmpty(Uspeh))
+{
+    <div class="alert alert-success py-2">@Uspeh</div>
+}
+
+@code {
+    [Parameter] public string? Greska { get; set; }
+    [Parameter] public string? Uspeh { get; set; }
+}

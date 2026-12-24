@@ -1,0 +1,107 @@
+html, body {
+    font-size: 15px;
+    background-color: #f5f7fa;
+}
+
+.box-shadow {
+    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
+}
+
+.okvir-tabela {
+    max-height: 60vh;
+    overflow: auto; /* vertikalno i horizontalno skrolovanje tabele */
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 1rem;
+}
+
+/* Ćelije se ne prelamaju, pa tabela zadržava sve kolone i na uskom ekranu se skroluje vodoravno */
+.okvir-tabela th,
+.okvir-tabela td {
+    white-space: nowrap;
+}
+
+.okvir-tabela thead th {
+    position: sticky;
+    top: 0;
+    background-color: #fff;
+}
+
+.validation-message {
+    color: #dc3545;
+    font-size: .875rem;
+}
+
+#blazor-error-ui {
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
+
+/* Stornirane stavke (F2-F3) u izveštaju "Trenutni promet" */
+.stornirano td {
+    color: #dc3545;
+    text-decoration: line-through;
+}
+
+/* AI pitanja: polje za naziv sačuvanog izveštaja (čuvanje i promena naziva) */
+.sacuvan-izvestaj-izmena {
+    max-width: 28rem;
+}
+
+/* Dugmad izveštaja u gornjoj traci: bez okvira, samo crni naziv */
+.meni-dugme {
+    background: none;
+    border: none;
+    padding: .25rem .5rem;
+    color: #000;
+}
+
+.meni-dugme.aktivno {
+    font-weight: 700;
+}
+
+.meni-dugme:disabled {
+    color: #6c757d;
+}
+
+/* Dok se izveštaj učitava: kursor "čekaj" preko cele stranice (uključujući gornju traku) */
+.ucitavanje-sloj {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    cursor: wait;
+    background: transparent;
+}
+
+/* Telefon: manje margine sa strane i gušće tabele */
+@media (max-width: 575.98px) {
+    .container {
+        padding-left: .25rem;
+        padding-right: .25rem;
+    }
+
+    .card.p-3 {
+        padding: 0 !important;
+    }
+
+    .card-body {
+        padding: .5rem;
+    }
+
+    .okvir-tabela .table > :not(caption) > * > * {
+        padding: .3rem .4rem;
+    }
+}

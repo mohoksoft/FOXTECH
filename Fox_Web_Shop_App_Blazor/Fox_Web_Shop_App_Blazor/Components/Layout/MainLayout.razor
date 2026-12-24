@@ -1,0 +1,44 @@
+@using Microsoft.AspNetCore.Components.Sections
+@inherits LayoutComponentBase
+
+<header>
+    <nav class="navbar navbar-light bg-white border-bottom box-shadow mb-3">
+        <div class="container-fluid flex-wrap gap-2">
+            <a class="navbar-brand fw-bold text-primary" href="">Fox Shop</a>
+
+            <!-- Dugmad koja stranica postavlja preko <SectionContent SectionName="meni"> (npr. Izveštaj) -->
+            <div class="d-flex gap-2 flex-wrap me-auto">
+                <SectionOutlet SectionName="meni" />
+            </div>
+
+            <AuthorizeView>
+                <Authorized>
+                    <div class="d-flex align-items-center gap-3">
+                        @* Dashboard (lozinka, nova prodavnica) je za vlasnike; administrator nema svoj zapis u bazi. *@
+                        @if (!context.User.JeAdministrator())
+                        {
+                            <NavLink href="dashboard" class="meni-dugme text-decoration-none" ActiveClass="aktivno">@T("Dashboard")</NavLink>
+                        }
+                        <span class="text-secondary">@context.User.Identity?.Name</span>
+                        <form method="post" action="logout" class="m-0">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">@T("Odjava")</button>
+                        </form>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </nav>
+</header>
+
+<div class="container">
+    <main role="main" class="pb-3">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    @T("Došlo je do greške.")
+    <a href="" class="reload">@T("Osveži stranicu")</a>
+    <a class="dismiss">🗙</a>
+</div>
