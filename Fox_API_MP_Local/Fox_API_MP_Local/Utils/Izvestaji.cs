@@ -421,7 +421,7 @@ SELECT CAST(L.Vreme AS date) AS [Datum], CONVERT(varchar(8), L.Vreme, 108) AS [V
 	CAST(L.Cena AS decimal(18,2)) AS [Cena], CAST(L.ProdajnaCena AS decimal(18,2)) AS [Prodajna cena],
 	CAST(L.Kolicina AS decimal(18,2)) AS [Količina], CAST(L.Rabat AS decimal(18,2)) AS [Rabat],
 	CAST(L.Iznos AS decimal(18,2)) AS [Iznos], L.BrojPonavljanja AS [Broj ponavljanja],
-	CASE st.Brisanje WHEN 1 THEN N'T' WHEN 0 THEN N'F' ELSE N'' END AS [Brisanje]
+	CAST(st.Brisanje AS bit) AS [Brisanje]
 FROM L
 " + BrisanjeStavki + @" st ON st.Kasa = L.Kasa AND st.Broj = L.Broj AND st.Rbr = L.Rbr AND st.SifraArtikla = L.SifraArtikla
 WHERE L.BrojPonavljanja > 1
@@ -645,6 +645,7 @@ ORDER BY Kasa, Broj, Rbr, SifraArtikla, Vreme, Id";
 		{
 			Type tip = c.DataType;
 			if (tip == typeof(DateTime)) return "datum";
+			if (tip == typeof(bool)) return "logicki"; // Prodavnica prikazuje kao checkbox
 			if (tip == typeof(int) || tip == typeof(long) || tip == typeof(short) || tip == typeof(byte)) return "broj";
 			if (tip == typeof(decimal) || tip == typeof(double) || tip == typeof(float))
 				return c.ColumnName.TrimEnd().EndsWith("%") ? "procenat" : "iznos";

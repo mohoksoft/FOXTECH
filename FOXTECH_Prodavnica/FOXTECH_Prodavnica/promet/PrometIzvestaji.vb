@@ -498,6 +498,7 @@ Partial Public Class PrometFront
                 Case "broj" : tip = GetType(Long)
                 Case "iznos", "procenat" : tip = GetType(Decimal)
                 Case "datum" : tip = GetType(Date)
+                Case "logicki" : tip = GetType(Boolean)
                 Case Else : tip = GetType(String)
             End Select
             t.Columns.Add("c" & i, tip)
@@ -530,6 +531,7 @@ Partial Public Class PrometFront
             Select Case tip
                 Case "broj" : Return Convert.ToInt64(v, CultureInfo.InvariantCulture)
                 Case "iznos", "procenat" : Return Convert.ToDecimal(v, CultureInfo.InvariantCulture)
+                Case "logicki" : Return Convert.ToBoolean(v, CultureInfo.InvariantCulture)
                 Case "datum"
                     If TypeOf v Is Date Then Return CDate(v)
                     Return Date.Parse(Convert.ToString(v, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
@@ -555,6 +557,19 @@ Partial Public Class PrometFront
             Dim naziv As String = opstiKolone(i)
             Dim tip As String = TipKolone(i)
             Dim b As New Binding("c" & i)
+
+            ' da/ne kolona (npr. Brisanje) - checkbox, samo za pregled
+            If tip = "logicki" Then
+                GrdStavke.Columns.Add(New DataGridCheckBoxColumn With {
+                    .Header = Recnik.DajRec(naziv, Kineski),
+                    .Binding = b,
+                    .SortMemberPath = "c" & i,
+                    .MinWidth = 60,
+                    .Width = DataGridLength.Auto
+                })
+                Continue For
+            End If
+
             Select Case tip
                 Case "broj"
                     If Not KoloneBezRazdvajanja.Contains(naziv) Then b.StringFormat = "N0"
@@ -693,6 +708,7 @@ Partial Public Class PrometFront
                 v = If(pi Is Nothing, Nothing, pi.GetValue(item))
             End If
             If v Is DBNull.Value Then Return Nothing
+            If TypeOf v Is Boolean Then Return If(CBool(v), "T", "F") ' Excel i stampa nemaju checkbox
             Return v
         Catch
             Return Nothing
