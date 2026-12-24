@@ -97,6 +97,8 @@ Partial Public Class PrometFront
           {"Vrednost razlike"}, Nothing, Nothing, {"Proknjiženo"})
         Dodaj("KONTROLNI", "pracenje_ispravki", "Praćenje ispravki", "Stavke računa koje su više puta poslate na server (ista šifra, kasa, redni broj i broj računa)",
           {"Iznos"})
+        Dodaj("KONTROLNI", "pracenje_ispravki2", "Praćenje ispravki 2", "Naknadne izmene: kasir se vratio na raniji račun i izmenio, obrisao ili dodao stavku",
+          {"Iznos pre", "Iznos", "Razlika"}, Nothing, Nothing, {"Izmena"})
         Return l
     End Function
 
@@ -388,7 +390,7 @@ Partial Public Class PrometFront
         lblOpis.Text = Recnik.DajRec(tekuci.Opis, Kineski)
         DatDatumDo.IsEnabled = Not tekuci.SamoJedanDatum
         ' postojeci izvestaji i pracenje ispravki ne razlikuju fiskalizovane racune
-        chkFisk.IsEnabled = Not JePostojeciIzvestaj(tekuci.Kod) AndAlso tekuci.Kod <> "pracenje_ispravki"
+        chkFisk.IsEnabled = Not JePostojeciIzvestaj(tekuci.Kod) AndAlso Not tekuci.Kod.StartsWith("pracenje_ispravki")
     End Sub
 
     Private Shared Function JePostojeciIzvestaj(kod As String) As Boolean

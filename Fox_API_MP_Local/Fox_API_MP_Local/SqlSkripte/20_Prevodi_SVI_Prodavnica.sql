@@ -920,7 +920,27 @@ INSERT INTO @p (Srpski, Prevod) VALUES
 (N'Izmena lozinke', N'修改密码'),
 (N'Enter - snimi novu lozinku, Esc - odustani', N'Enter - 保存新密码，Esc - 取消'),
 (N'Lozinka kasira je izmenjena.', N'收银员密码已修改。'),
-(N'Kasir nije pronađen.', N'未找到该收银员。');
+(N'Kasir nije pronađen.', N'未找到该收银员。'),
+
+-- Promet -> Kontrolni: Pracenje ispravki i Pracenje ispravki 2 (24.12.)
+(N'* računi, storna, refundacije, razlike popisa i praćenje ispravki', N'* 收据、撤销、退款、盘点差异和更正跟踪'),
+(N'Praćenje ispravki', N'更正跟踪'),
+(N'Stavke računa koje su više puta poslate na server (ista šifra, kasa, redni broj i broj računa)', N'多次发送到服务器的收据项目（相同代码、收银台、序号和收据编号）'),
+(N'Praćenje ispravki 2', N'更正跟踪 2'),
+(N'Naknadne izmene: kasir se vratio na raniji račun i izmenio, obrisao ili dodao stavku', N'事后更改：收银员返回较早的收据并修改、删除或添加了项目'),
+(N'Prodajna cena', N'销售价格'),
+(N'Rabat', N'折扣'),
+(N'Broj ponavljanja', N'重复次数'),
+(N'Datum računa', N'收据日期'),
+(N'Kasir na računu', N'收据上的收银员'),
+(N'Izmena', N'更改'),
+(N'Količina pre', N'原数量'),
+(N'Rabat pre', N'原折扣'),
+(N'Prodajna cena pre', N'原销售价格'),
+(N'Iznos pre', N'原金额'),
+(N'Dodata', N'已添加'),
+(N'Izmenjena', N'已修改'),
+(N'Obrisana', N'已删除');
 
 -- upis samo onih kojih jos nema (poredjenje kao u programu: isti tekst, velika/mala slova i razmaci)
 INSERT INTO dbo.Prevodi (Srpski, Prevod, Engleski)

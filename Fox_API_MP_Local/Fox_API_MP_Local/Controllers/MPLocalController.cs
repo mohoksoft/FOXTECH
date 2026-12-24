@@ -404,7 +404,9 @@ namespace Fox_API_MP_Local.Controllers
                 }
                 else
                 {
-                    await _filelogger.LogAsync("Greska 88 pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
+                    // stavka je snimljena u prodavnici, samo nije stigla na udaljeni server - izmena mora da ostane u logu (Pracenje ispravki 2)
+                    dbtool.UpisiFRStavkuBekapLog(model, resp.Status, resp.Message, url);
+                    await _filelogger.LogAsync("Greska 88pri slanju stavke na API: " + resp.Message + " Broj: " + model.Broj!.ToString() + " url:" + url + " Kasa: " + model.Kasa + " RBR: " + model.RBR + " Sifra: " + model.SifraArtikla + " Naziv: " + model.NazivArtikla + " Cena: " + model.Cena + " Prodajna cena: " + model.ProdajnaCena + " Kolicina: " + model.Kolicina + " Rabat: " + model.Rabat + " Iznos: " + model.Iznos);
                 }
             }
             else

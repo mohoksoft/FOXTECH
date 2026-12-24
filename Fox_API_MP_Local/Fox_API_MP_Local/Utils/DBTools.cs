@@ -4328,8 +4328,11 @@ WHEN NOT MATCHED THEN
 	                        [ProdajnaCena] [decimal](18, 4) NULL,
 	                        [Kolicina] [decimal](18, 4) NULL,
 	                        [Rabat] [decimal](18, 4) NULL,
-	                        [Iznos] [decimal](18, 4) NULL)
-				END";
+	                        [Iznos] [decimal](18, 4) NULL,
+	                        [Brisanje] [bit] NULL)
+				END
+				ELSE IF COL_LENGTH('dbo.FRStavkeBekapLog', 'Brisanje') IS NULL
+					ALTER TABLE [dbo].[FRStavkeBekapLog] ADD [Brisanje] [bit] NULL; -- NULL = upisano pre uvodjenja kolone";
 
 				using (SqlCommand cmd = new SqlCommand(sql, connection))
 				{
@@ -4355,9 +4358,9 @@ WHEN NOT MATCHED THEN
 				connection.Open();
 
 				string sql = @"INSERT INTO [dbo].[FRStavkeBekapLog]
-					(Status, Poruka, Url, Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, Cena, ProdajnaCena, Kolicina, Rabat, Iznos)
+					(Status, Poruka, Url, Prodavnica, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, Cena, ProdajnaCena, Kolicina, Rabat, Iznos, Brisanje)
 					VALUES
-					(@Status, @Poruka, @Url, @Prodavnica, @Kasa, @Broj, @Rbr, @SifraArtikla, @NazivArtikla, @Cena, @ProdajnaCena, @Kolicina, @Rabat, @Iznos)";
+					(@Status, @Poruka, @Url, @Prodavnica, @Kasa, @Broj, @Rbr, @SifraArtikla, @NazivArtikla, @Cena, @ProdajnaCena, @Kolicina, @Rabat, @Iznos, @Brisanje)";
 
 				using (SqlCommand cmd = new SqlCommand(sql, connection))
 				{
@@ -4375,6 +4378,7 @@ WHEN NOT MATCHED THEN
 					cmd.Parameters.AddWithValue("@Kolicina", (decimal)item.Kolicina);
 					cmd.Parameters.AddWithValue("@Rabat", (decimal)item.Rabat);
 					cmd.Parameters.AddWithValue("@Iznos", (decimal)item.Iznos);
+					cmd.Parameters.AddWithValue("@Brisanje", item.Brisanje);
 					cmd.ExecuteNonQuery();
 				}
 			}

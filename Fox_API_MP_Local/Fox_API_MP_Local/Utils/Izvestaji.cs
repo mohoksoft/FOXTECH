@@ -65,6 +65,12 @@ WITH R AS (
 		private const string ImeKupca = @"CASE WHEN k.Anonimizovan = 1 THEN N'(anonimizovan)'
 	ELSE LTRIM(RTRIM(ISNULL(k.Ime, N'') + N' ' + ISNULL(k.Prezime, N''))) END";
 
+		// Trenutno stanje kolone Brisanje (i vreme unosa) iz stavki racuna, jedan red po stavci - za izvestaje iz loga bekapa
+		private const string BrisanjeStavki = @"LEFT JOIN (
+		SELECT Kasa, Broj, Rbr, SifraArtikla, MAX(CAST(Brisanje AS int)) AS Brisanje, MIN(VremeUnosa) AS VremeUnosa
+		FROM FiskalniRacunStavke WHERE Prodavnica = @P GROUP BY Kasa, Broj, Rbr, SifraArtikla
+	)";
+
 		private static readonly Dictionary<string, string> Upiti = new()
 		{
 			// ---------------- Prodaja i promet ----------------
@@ -410,14 +416,67 @@ WITH L AS (
 	FROM FRStavkeBekapLog
 	WHERE Prodavnica = @P AND Status = 'OK' AND Vreme >= @Od AND Vreme < DATEADD(DAY, 1, @Do)
 )
-SELECT CAST(Vreme AS date) AS [Datum], CONVERT(varchar(8), Vreme, 108) AS [Vreme],
-	Kasa AS [Kasa], Broj AS [Broj], Rbr AS [Rb], SifraArtikla AS [Šifra], NazivArtikla AS [Artikal],
-	CAST(Cena AS decimal(18,2)) AS [Cena], CAST(ProdajnaCena AS decimal(18,2)) AS [Prodajna cena],
-	CAST(Kolicina AS decimal(18,2)) AS [Količina], CAST(Rabat AS decimal(18,2)) AS [Rabat],
-	CAST(Iznos AS decimal(18,2)) AS [Iznos], BrojPonavljanja AS [Broj ponavljanja]
+SELECT CAST(L.Vreme AS date) AS [Datum], CONVERT(varchar(8), L.Vreme, 108) AS [Vreme],
+	L.Kasa AS [Kasa], L.Broj AS [Broj], L.Rbr AS [Rb], L.SifraArtikla AS [Šifra], L.NazivArtikla AS [Artikal],
+	CAST(L.Cena AS decimal(18,2)) AS [Cena], CAST(L.ProdajnaCena AS decimal(18,2)) AS [Prodajna cena],
+	CAST(L.Kolicina AS decimal(18,2)) AS [Količina], CAST(L.Rabat AS decimal(18,2)) AS [Rabat],
+	CAST(L.Iznos AS decimal(18,2)) AS [Iznos], L.BrojPonavljanja AS [Broj ponavljanja],
+	CASE st.Brisanje WHEN 1 THEN N'T' WHEN 0 THEN N'F' ELSE N'' END AS [Brisanje]
 FROM L
-WHERE BrojPonavljanja > 1
-ORDER BY Kasa, Broj, Rbr, SifraArtikla, Vreme, Id"
+" + BrisanjeStavki + @" st ON st.Kasa = L.Kasa AND st.Broj = L.Broj AND st.Rbr = L.Rbr AND st.SifraArtikla = L.SifraArtikla
+WHERE L.BrojPonavljanja > 1
+ORDER BY L.Kasa, L.Broj, L.Rbr, L.SifraArtikla, L.Vreme, L.Id",
+
+			// Pracenje ispravki 2: samo naknadne izmene - kasir se vratio na raniji racun i promenio ga.
+			// Naknadno = na istoj kasi je pre te promene vec stigla stavka racuna sa vecim brojem (NajveciBroj > Broj).
+			// Svaki red se poredi sa prethodnim stanjem iste stavke, pa ponovno slanje bez promene ne ulazi.
+			// Url prazan = stavka nije snimljena ni u prodavnici, takvi redovi se preskacu; status slanja nije bitan.
+			// Brisanje u logu je NULL za redove upisane pre uvodjenja kolone - tada poslednji red uzima stanje iz stavki.
+			// Dodata: racun je vec bio zapocet, a stavka je stigla odmah po unosu (ne zakasneli bekap).
+			["pracenje_ispravki2"] = @"
+WITH L AS (
+	SELECT Id, Vreme, Kasa, Broj, Rbr, SifraArtikla, NazivArtikla, Kolicina, Rabat, ProdajnaCena, Iznos, Brisanje,
+		MAX(Broj) OVER (PARTITION BY Kasa ORDER BY Id ROWS UNBOUNDED PRECEDING) AS NajveciBroj,
+		ROW_NUMBER() OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id DESC) AS OdKraja
+	FROM FRStavkeBekapLog
+	WHERE Prodavnica = @P AND ISNULL(Url, N'') <> N''
+), B AS (
+	SELECT L.*, st.VremeUnosa, COALESCE(CAST(L.Brisanje AS int), CASE WHEN L.OdKraja = 1 THEN st.Brisanje END, 0) AS Obrisana,
+		FIRST_VALUE(L.NajveciBroj) OVER (PARTITION BY L.Kasa, L.Broj ORDER BY L.Id ROWS UNBOUNDED PRECEDING) AS NajveciNaPocetku
+	FROM L
+	" + BrisanjeStavki + @" st ON st.Kasa = L.Kasa AND st.Broj = L.Broj AND st.Rbr = L.Rbr AND st.SifraArtikla = L.SifraArtikla
+), X AS (
+	SELECT B.*,
+		LAG(Id) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreId,
+		LAG(Kolicina) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreKolicina,
+		LAG(Rabat) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreRabat,
+		LAG(ProdajnaCena) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreCena,
+		LAG(Iznos) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreIznos,
+		LAG(Obrisana) OVER (PARTITION BY Kasa, Broj, Rbr, SifraArtikla ORDER BY Id) AS PreObrisana
+	FROM B
+), I AS (
+	SELECT X.*, CASE
+		WHEN PreId IS NULL AND Obrisana = 0 AND NajveciNaPocetku = Broj
+			AND ABS(DATEDIFF(MINUTE, CAST(VremeUnosa AS time), CAST(Vreme AS time))) <= 2 THEN N'Dodata'
+		WHEN PreObrisana = 0 AND Obrisana = 1 THEN N'Obrisana'
+		WHEN PreObrisana = 0 AND (ABS(Kolicina - PreKolicina) > 0.006 OR ABS(Rabat - PreRabat) > 0.006
+			OR ABS(ProdajnaCena - PreCena) > 0.006 OR ABS(Iznos - PreIznos) > 0.006) THEN N'Izmenjena' END AS Izmena
+	FROM X
+	WHERE NajveciBroj > Broj AND Vreme >= @Od AND Vreme < DATEADD(DAY, 1, @Do)
+)
+SELECT CAST(I.Vreme AS date) AS [Datum], CONVERT(varchar(8), I.Vreme, 108) AS [Vreme],
+	I.Kasa AS [Kasa], I.Broj AS [Broj], fr.Datum AS [Datum računa], ISNULL(sk.Ime, CAST(fr.Kasir AS nvarchar(20))) AS [Kasir na računu],
+	I.Rbr AS [Rb], I.SifraArtikla AS [Šifra], I.NazivArtikla AS [Artikal], I.Izmena AS [Izmena],
+	CAST(I.PreKolicina AS decimal(18,2)) AS [Količina pre], CAST(CASE WHEN I.Obrisana = 1 THEN 0 ELSE I.Kolicina END AS decimal(18,2)) AS [Količina],
+	CAST(I.PreRabat AS decimal(18,2)) AS [Rabat pre], CAST(I.Rabat AS decimal(18,2)) AS [Rabat],
+	CAST(I.PreCena AS decimal(18,2)) AS [Prodajna cena pre], CAST(I.ProdajnaCena AS decimal(18,2)) AS [Prodajna cena],
+	CAST(I.PreIznos AS decimal(18,2)) AS [Iznos pre], CAST(CASE WHEN I.Obrisana = 1 THEN 0 ELSE I.Iznos END AS decimal(18,2)) AS [Iznos],
+	CAST(CASE WHEN I.Obrisana = 1 THEN 0 ELSE I.Iznos END - ISNULL(I.PreIznos, 0) AS decimal(18,2)) AS [Razlika]
+FROM I
+LEFT JOIN FiskalniRacun fr ON fr.Prodavnica = @P AND fr.Kasa = I.Kasa AND fr.Broj = I.Broj
+LEFT JOIN SifarnikKasira sk ON sk.Prodavnica = @P AND sk.Sifra = fr.Kasir
+WHERE I.Izmena IS NOT NULL
+ORDER BY I.Kasa, I.Broj, I.Id"
 		};
 
 		public static bool Postoji(string vrsta) => Upiti.ContainsKey(vrsta);
