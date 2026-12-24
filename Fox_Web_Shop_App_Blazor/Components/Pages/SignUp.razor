@@ -4,17 +4,17 @@
 @inject NavigationManager Navigation
 @inject IConfiguration Configuration
 
-<PageTitle>Registracija</PageTitle>
+<PageTitle>@T("Registracija")</PageTitle>
 
 <div class="row justify-content-center">
     <div class="col-md-5 col-lg-4">
         <div class="card shadow-lg rounded-4 p-3">
             <div class="card-body">
-                <h4 class="text-primary text-center mb-4">Registracija</h4>
+                <h4 class="text-primary text-center mb-4">@T("Registracija")</h4>
 
                 @if (!dozvoljeno)
                 {
-                    <div class="alert alert-warning">Registracija novih korisnika nije dozvoljena. Obratite se administratoru.</div>
+                    <div class="alert alert-warning">@T("Registracija novih korisnika nije dozvoljena. Obratite se administratoru.")</div>
                 }
                 else
                 {
@@ -26,26 +26,26 @@
                     <EditForm Model="Unos" FormName="signup" OnValidSubmit="RegistrujAsync" method="post">
                         <DataAnnotationsValidator />
                         <div class="mb-3">
-                            <label for="ime" class="form-label fw-bold text-secondary">Korisničko ime</label>
+                            <label for="ime" class="form-label fw-bold text-secondary">@T("Korisničko ime")</label>
                             <InputText id="ime" @bind-Value="Unos!.Ime" class="form-control" autocomplete="username" />
                             <ValidationMessage For="() => Unos!.Ime" />
                         </div>
                         <div class="mb-3">
-                            <label for="lozinka" class="form-label fw-bold text-secondary">Lozinka</label>
+                            <label for="lozinka" class="form-label fw-bold text-secondary">@T("Lozinka")</label>
                             <InputText id="lozinka" type="password" @bind-Value="Unos!.Lozinka" class="form-control" autocomplete="new-password" />
                             <ValidationMessage For="() => Unos!.Lozinka" />
                         </div>
                         <div class="mb-3">
-                            <label for="potvrda" class="form-label fw-bold text-secondary">Potvrda lozinke</label>
+                            <label for="potvrda" class="form-label fw-bold text-secondary">@T("Potvrda lozinke")</label>
                             <InputText id="potvrda" type="password" @bind-Value="Unos!.PotvrdaLozinke" class="form-control" autocomplete="new-password" />
                             <ValidationMessage For="() => Unos!.PotvrdaLozinke" />
                         </div>
-                        <button type="submit" class="btn btn-primary w-100">Registruj se</button>
+                        <button type="submit" class="btn btn-primary w-100">@T("Registruj se")</button>
                     </EditForm>
                 }
 
                 <div class="text-center mt-3">
-                    <a href="login">Prijava</a>
+                    <a href="login">@T("Prijava")</a>
                 </div>
             </div>
         </div>
@@ -87,15 +87,15 @@
 
     private sealed class SignUpModel
     {
-        [Required(ErrorMessage = "Unesite korisničko ime.")]
-        [StringLength(50, ErrorMessage = "Korisničko ime može imati najviše 50 znakova.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteKorisnickoIme))]
+        [StringLength(50, ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.KorisnickoImeNajvise50))]
         public string Ime { get; set; } = "";
 
-        [Required(ErrorMessage = "Unesite lozinku.")]
-        [StringLength(50, ErrorMessage = "Lozinka može imati najviše 50 znakova.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteLozinku))]
+        [StringLength(50, ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.LozinkaNajvise50))]
         public string Lozinka { get; set; } = "";
 
-        [Compare(nameof(Lozinka), ErrorMessage = "Lozinke se ne poklapaju.")]
+        [Compare(nameof(Lozinka), ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.LozinkeSeNePoklapaju))]
         public string PotvrdaLozinke { get; set; } = "";
     }
 }

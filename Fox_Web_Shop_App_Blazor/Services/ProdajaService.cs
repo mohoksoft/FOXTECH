@@ -45,7 +45,9 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 			// Jedan red po računu. Vrste plaćanja računa se spajaju zarezom (račun može biti plaćen na više načina).
 			// FOR XML PATH umesto STRING_AGG radi kompatibilnosti sa SQL Serverom starijim od 2017.
-			var (kasirKolona, kasirSpoj) = await KasirSqlAsync(db);
+			var shema = await ShemaAsync(db);
+			var (kasirKolona, kasirSpoj) = KasirSql(shema);
+			var (transakcijaKolona, transakcijaGrupa) = TransakcijaSql(shema);
 			var sql = $@"
 				SELECT ISNULL(r.Kasa, 0) AS Kasa, MAX({kasirKolona}) AS Kasir, ISNULL(r.Broj, 0) AS Broj, r.Datum, r.VremeFiskalizacije,
 				       ISNULL(STUFF((
@@ -54,15 +56,17 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				           LEFT JOIN dbo.SifarnikVrstaPlacanja v ON v.Sifra = p.VrstaPlacanja
 				           WHERE p.Prodavnica = r.Prodavnica AND p.Kasa = r.Kasa AND p.Broj = r.Broj
 				           FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, ''), '') AS VrstaPlacanja,
+				       {transakcijaKolona} AS Transakcija,
 				       ISNULL(SUM(s.Iznos), 0) AS Iznos
 				FROM dbo.FiskalniRacun r
 				INNER JOIN dbo.FiskalniRacunStavke s
 					ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
 				{kasirSpoj}
-				WHERE r.Datum >= {{0}} AND r.Datum <= {{1}}
+				WHERE r.Datum >= {{0}} AND r.Datum < {{1}}
 				  AND ({{2}} = 0 OR r.Fiskalizovano = 1)
+				  AND (r.VrstaRacuna = 1 OR r.VrstaRacuna = 4)
 				  AND ISNULL(s.Brisanje, 0) = 0  -- stornirane stavke se ne računaju
-				GROUP BY r.Prodavnica, r.Kasa, r.Broj, r.Datum, r.VremeFiskalizacije
+				GROUP BY r.Prodavnica, r.Kasa, r.Broj, r.Datum, r.VremeFiskalizacije{transakcijaGrupa}
 				ORDER BY r.VremeFiskalizacije DESC";
 			return await db.Database.SqlQueryRaw<RacunPregled>(sql, od, doIskljucivo, samoFiskalizovani).ToListAsync();
 		}
@@ -73,7 +77,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			await using var db = await OtvoriBazuProdavniceAsync(korisnikId, sifraProdavnice);
 
 			// Pojedinačne stavke, uključujući i stornirane (Brisanje = 1, F2-F3), koje se prikazuju ali ne ulaze u ukupan iznos.
-			var (kasirKolona, kasirSpoj) = await KasirSqlAsync(db);
+			var (kasirKolona, kasirSpoj) = KasirSql(await ShemaAsync(db));
 			var sql = $@"
 				SELECT ISNULL(r.Kasa, 0) AS Kasa,
 				       {kasirKolona} AS Kasir,
@@ -89,7 +93,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				INNER JOIN dbo.FiskalniRacunStavke s
 					ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
 				{kasirSpoj}
-				WHERE r.Datum >= {{0}} AND r.Datum <= {{1}}
+				WHERE r.Datum >= {{0}} AND r.Datum < {{1}}
 				  AND ({{2}} = 0 OR r.Fiskalizovano = 1)
 				ORDER BY s.VremeUnosa DESC";
 			return await db.Database.SqlQueryRaw<PrometStavka>(sql, od, doIskljucivo, samoFiskalizovani).ToListAsync();
@@ -126,6 +130,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 					INNER JOIN dbo.FiskalniRacunStavke s
 						ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
 					WHERE r.Datum BETWEEN {od} AND {dO}
+					  AND (r.VrstaRacuna = 1 OR r.VrstaRacuna = 4)
 					  AND r.Fiskalizovano = 0 AND s.Brisanje = 0
 				) x
 				GROUP BY x.Kasa
@@ -134,10 +139,13 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 		/// <summary>
 		/// Lokacije: ulaz artikala po lokaciji (Nalepnica) za period nabavke, uz prodatu količinu
-		/// za period prodaje (funkcija dbo.ProdajaZaPeriod u bazi prodavnice). Prazna lokacija = sve lokacije.
+		/// za period prodaje (funkcija dbo.ProdajaZaPeriod u bazi prodavnice) i cenom iz Lager. Prazna lokacija = sve lokacije.
+		/// Prikazuju se i artikli prodati u periodu prodaje kojih nema u Nalepnici (ulaz 0, bez lokacije).
+		/// Artikal može imati više redova u Lager (više prodavnica u bazi), pa se uzima jedna cena (MAX) da se količine ne dupliraju.
 		/// </summary>
 		public async Task<List<LokacijaPregled>> LokacijeAsync(int korisnikId, int sifraProdavnice,
-			DateTime nabavkaOd, DateTime nabavkaDo, DateTime prodajaOd, DateTime prodajaDo, string? lokacija)
+			DateTime nabavkaOd, DateTime nabavkaDo, DateTime prodajaOd, DateTime prodajaDo, string? lokacija,
+			int? sifraArtikla, string? nazivArtikla)
 		{
 			await using var db = await OtvoriBazuProdavniceAsync(korisnikId, sifraProdavnice);
 
@@ -146,19 +154,63 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			var pOd = prodajaOd.Date;
 			var pDo = prodajaDo.Date;
 			var lok = lokacija?.Trim() ?? "";
+			// 0 = bez filtera po šifri; naziv se traži kao deo naziva (LIKE '%...%').
+			var sif = sifraArtikla ?? 0;
+			var naz = nazivArtikla?.Trim() ?? "";
 
+			// Artikli iz Nalepnice (sa prodajom ako je ima) + artikli prodati u periodu kojih nema u Nalepnici za period nabavke.
+			// ProdajaZaPeriod ne vraća naziv, pa se za takve artikle naziv uzima iz FiskalniRacunStavke; lokacija im je prazna.
 			return await db.Database.SqlQuery<LokacijaPregled>($@"
-				SELECT ISNULL(n.SifraArtikla, 0) AS SifraArtikla,
-				       ISNULL(n.NazivArtikla, '') AS NazivArtikla,
-				       ISNULL(n.Lokacija, '') AS Lokacija,
-				       ISNULL(SUM(n.KolicinaUlaz), 0) AS KolicinaUlaz,
-				       ISNULL(p.KolicinaProdaja, 0) AS KolicinaProdaja
-				FROM dbo.Nalepnica n
-				LEFT OUTER JOIN dbo.ProdajaZaPeriod({pOd}, {pDo}) p ON n.SifraArtikla = p.SifraArtikla
-				WHERE n.Datum BETWEEN {nOd} AND {nDo}
-				  AND ({lok} = '' OR n.Lokacija = {lok})
-				GROUP BY n.SifraArtikla, n.NazivArtikla, n.Lokacija, p.KolicinaProdaja
-				ORDER BY KolicinaUlaz DESC").ToListAsync();
+				WITH n AS (
+					SELECT SifraArtikla, NazivArtikla, Lokacija, SUM(KolicinaUlaz) AS KolicinaUlaz
+					FROM dbo.Nalepnica
+					WHERE Datum BETWEEN {nOd} AND {nDo}
+					GROUP BY SifraArtikla, NazivArtikla, Lokacija
+				),
+				p AS (
+					SELECT SifraArtikla, KolicinaProdaja FROM dbo.ProdajaZaPeriod({pOd}, {pDo})
+				),
+				spoj AS (
+					SELECT n.SifraArtikla, n.NazivArtikla, n.Lokacija, n.KolicinaUlaz, p.KolicinaProdaja
+					FROM n
+					LEFT OUTER JOIN p ON n.SifraArtikla = p.SifraArtikla
+					UNION ALL
+					SELECT p.SifraArtikla,
+					       (SELECT MAX(s.NazivArtikla) FROM dbo.FiskalniRacunStavke s WHERE s.SifraArtikla = p.SifraArtikla),
+					       '', 0, p.KolicinaProdaja
+					FROM p
+					WHERE NOT EXISTS (SELECT 1 FROM n WHERE n.SifraArtikla = p.SifraArtikla)
+				)
+				SELECT ISNULL(x.SifraArtikla, 0) AS SifraArtikla,
+				       ISNULL(x.NazivArtikla, '') AS NazivArtikla,
+				       ISNULL(x.Lokacija, '') AS Lokacija,
+				       ISNULL(x.KolicinaUlaz, 0) AS KolicinaUlaz,
+				       ISNULL(x.KolicinaProdaja, 0) AS KolicinaProdaja,
+				       (SELECT MAX(l.Cena) FROM dbo.Lager l WHERE l.SifraArtikla = x.SifraArtikla) AS Cena
+				FROM spoj x
+				WHERE ({lok} = '' OR x.Lokacija = {lok})
+				  AND ({sif} = 0 OR x.SifraArtikla = {sif})
+				  AND ({naz} = '' OR x.NazivArtikla LIKE '%' + {naz} + '%')
+				ORDER BY KolicinaUlaz DESC, KolicinaProdaja DESC").ToListAsync();
+		}
+
+		/// <summary>Šta baza prodavnice ima od kolona/tabela koje starije baze nemaju.</summary>
+		private sealed class ShemaProdavnice
+		{
+			public bool ImaKasira { get; set; }
+			public bool ImaTransakciju { get; set; }
+			public bool ImaSifarnikTransakcija { get; set; }
+		}
+
+		/// <summary>Jedna provera šeme po upitu (jedan odlazak do baze umesto posebne provere za svaku kolonu).</summary>
+		private static async Task<ShemaProdavnice> ShemaAsync(ProdavnicaDbContext db)
+		{
+			return await db.Database.SqlQuery<ShemaProdavnice>($@"
+				SELECT CAST(CASE WHEN COL_LENGTH('dbo.FiskalniRacun', 'Kasir') IS NOT NULL
+				                   AND OBJECT_ID('dbo.SifarnikKasira') IS NOT NULL THEN 1 ELSE 0 END AS bit) AS ImaKasira,
+				       CAST(CASE WHEN COL_LENGTH('dbo.FiskalniRacun', 'Transakcija') IS NOT NULL THEN 1 ELSE 0 END AS bit) AS ImaTransakciju,
+				       CAST(CASE WHEN OBJECT_ID('dbo.SifarnikTransakcija') IS NOT NULL THEN 1 ELSE 0 END AS bit) AS ImaSifarnikTransakcija")
+				.SingleAsync();
 		}
 
 		/// <summary>
@@ -166,16 +218,26 @@ namespace Fox_Web_Shop_App_Blazor.Services
 		/// Starije baze prodavnica nemaju kolonu FiskalniRacun.Kasir ili tabelu SifarnikKasira; tada je kolona prazna.
 		/// Vraćeni delovi su fiksan SQL tekst (bez korisničkog unosa); parametri upita idu kao {0}, {1}...
 		/// </summary>
-		private static async Task<(string kolona, string spoj)> KasirSqlAsync(ProdavnicaDbContext db)
-		{
-			var imaKasira = await db.Database.SqlQuery<int>($@"
-				SELECT CASE WHEN COL_LENGTH('dbo.FiskalniRacun', 'Kasir') IS NOT NULL
-				             AND OBJECT_ID('dbo.SifarnikKasira') IS NOT NULL THEN 1 ELSE 0 END AS Value")
-				.SingleAsync() == 1;
-
-			return imaKasira
+		private static (string kolona, string spoj) KasirSql(ShemaProdavnice shema)
+			=> shema.ImaKasira
 				? ("ISNULL(k.Ime, '')", "LEFT JOIN dbo.SifarnikKasira k ON k.Prodavnica = r.Prodavnica AND k.Sifra = r.Kasir AND r.Kasir <> 0")
 				: ("CAST('' AS nvarchar(50))", "");
+
+		/// <summary>
+		/// Naziv transakcije iz SifarnikTransakcija (FiskalniRacun.Transakcija); ako šifra nema naziv, prikazuje se sama šifra.
+		/// Naziv se traži podupitom jednom po računu (posle grupisanja), a ne spajanjem sa svakom stavkom računa.
+		/// Starije baze bez kolone FiskalniRacun.Transakcija dobijaju praznu kolonu, a bez šifarnika samo šifru.
+		/// Vraća izraz kolone i dodatak za GROUP BY (fiksan SQL tekst, bez korisničkog unosa).
+		/// </summary>
+		private static (string kolona, string grupa) TransakcijaSql(ShemaProdavnice shema)
+		{
+			if (!shema.ImaTransakciju)
+				return ("CAST('' AS nvarchar(50))", "");
+
+			var sifra = "ISNULL(CAST(r.Transakcija AS nvarchar(20)), '')";
+			return shema.ImaSifarnikTransakcija
+				? ($"ISNULL((SELECT TOP 1 t.Naziv FROM dbo.SifarnikTransakcija t WHERE t.Sifra = r.Transakcija), {sifra})", ", r.Transakcija")
+				: (sifra, ", r.Transakcija");
 		}
 
 		private async Task<ProdavnicaDbContext> OtvoriBazuProdavniceAsync(int korisnikId, int sifraProdavnice)

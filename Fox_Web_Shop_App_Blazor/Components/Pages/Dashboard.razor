@@ -4,7 +4,7 @@
 @inject KorisnikService Korisnici
 @inject NovaProdavnicaService NoveProdavnice
 
-<PageTitle>Dashboard</PageTitle>
+<PageTitle>@T("Dashboard")</PageTitle>
 
 @if (radi)
 {
@@ -18,28 +18,28 @@
     <div class="col-12 col-md-6">
         <div class="card shadow-sm rounded-3">
             <div class="card-body">
-                <h5 class="card-title text-primary mb-3">Promena lozinke</h5>
+                <h5 class="card-title text-primary mb-3">@T("Promena lozinke")</h5>
 
                 <Poruka Greska="@lozinkaGreska" Uspeh="@lozinkaUspeh" />
 
                 <EditForm Model="lozinka" OnValidSubmit="PromeniLozinkuAsync">
                     <DataAnnotationsValidator />
                     <div class="mb-3">
-                        <label for="trenutna" class="form-label fw-bold">Trenutna lozinka</label>
+                        <label for="trenutna" class="form-label fw-bold">@T("Trenutna lozinka")</label>
                         <InputText id="trenutna" type="password" @bind-Value="lozinka.Trenutna" class="form-control" autocomplete="current-password" />
                         <ValidationMessage For="() => lozinka.Trenutna" />
                     </div>
                     <div class="mb-3">
-                        <label for="nova" class="form-label fw-bold">Nova lozinka</label>
+                        <label for="nova" class="form-label fw-bold">@T("Nova lozinka")</label>
                         <InputText id="nova" type="password" @bind-Value="lozinka.Nova" class="form-control" autocomplete="new-password" />
                         <ValidationMessage For="() => lozinka.Nova" />
                     </div>
                     <div class="mb-3">
-                        <label for="potvrda" class="form-label fw-bold">Potvrda lozinke</label>
+                        <label for="potvrda" class="form-label fw-bold">@T("Potvrda lozinke")</label>
                         <InputText id="potvrda" type="password" @bind-Value="lozinka.Potvrda" class="form-control" autocomplete="new-password" />
                         <ValidationMessage For="() => lozinka.Potvrda" />
                     </div>
-                    <button type="submit" class="btn btn-primary w-100" disabled="@radi">Sačuvaj lozinku</button>
+                    <button type="submit" class="btn btn-primary w-100" disabled="@radi">@T("Sačuvaj lozinku")</button>
                 </EditForm>
             </div>
         </div>
@@ -49,24 +49,24 @@
     <div class="col-12 col-md-6">
         <div class="card shadow-sm rounded-3">
             <div class="card-body">
-                <h5 class="card-title text-success mb-3">Nova prodavnica</h5>
+                <h5 class="card-title text-success mb-3">@T("Nova prodavnica")</h5>
 
                 <Poruka Greska="@prodavnicaGreska" Uspeh="@prodavnicaUspeh" />
 
                 <EditForm Model="prodavnica" OnValidSubmit="DodajProdavnicuAsync">
                     <DataAnnotationsValidator />
                     <div class="mb-3">
-                        <label for="naziv" class="form-label fw-bold">Naziv</label>
+                        <label for="naziv" class="form-label fw-bold">@T("Naziv")</label>
                         <InputText id="naziv" @bind-Value="prodavnica.Naziv" class="form-control" />
                         <ValidationMessage For="() => prodavnica.Naziv" />
                     </div>
                     <div class="mb-3">
-                        <label for="mesto" class="form-label fw-bold">Mesto</label>
+                        <label for="mesto" class="form-label fw-bold">@T("Mesto")</label>
                         <InputText id="mesto" @bind-Value="prodavnica.Mesto" class="form-control" />
                         <ValidationMessage For="() => prodavnica.Mesto" />
                     </div>
                     <div class="mb-3">
-                        <label for="adresa" class="form-label fw-bold">Adresa</label>
+                        <label for="adresa" class="form-label fw-bold">@T("Adresa")</label>
                         <InputText id="adresa" @bind-Value="prodavnica.Adresa" class="form-control" />
                         <ValidationMessage For="() => prodavnica.Adresa" />
                     </div>
@@ -75,7 +75,7 @@
                         {
                             <span class="spinner-border spinner-border-sm me-2" role="status"></span>
                         }
-                        Dodaj prodavnicu
+                        @T("Dodaj prodavnicu")
                     </button>
                 </EditForm>
             </div>
@@ -106,7 +106,7 @@
             lozinkaGreska = await Korisnici.PromeniLozinkuAsync(await KorisnikIdAsync(), lozinka.Trenutna, lozinka.Nova);
             if (lozinkaGreska is null)
             {
-                lozinkaUspeh = "Lozinka je uspešno promenjena.";
+                lozinkaUspeh = T("Lozinka je uspešno promenjena.");
                 lozinka = new();
             }
         }
@@ -135,7 +135,7 @@
         }
         catch (Exception ex)
         {
-            prodavnicaGreska = "Greška pri formiranju prodavnice: " + ex.GetBaseException().Message;
+            prodavnicaGreska = T("Greška pri formiranju prodavnice: ") + ex.GetBaseException().Message;
         }
         finally
         {
@@ -145,28 +145,28 @@
 
     private sealed class LozinkaModel
     {
-        [Required(ErrorMessage = "Unesite trenutnu lozinku.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteTrenutnuLozinku))]
         public string Trenutna { get; set; } = "";
 
-        [Required(ErrorMessage = "Unesite novu lozinku.")]
-        [StringLength(50, ErrorMessage = "Lozinka može imati najviše 50 znakova.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteNovuLozinku))]
+        [StringLength(50, ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.LozinkaNajvise50))]
         public string Nova { get; set; } = "";
 
-        [Compare(nameof(Nova), ErrorMessage = "Lozinke se ne poklapaju.")]
+        [Compare(nameof(Nova), ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.LozinkeSeNePoklapaju))]
         public string Potvrda { get; set; } = "";
     }
 
     private sealed class ProdavnicaModel
     {
-        [Required(ErrorMessage = "Unesite naziv.")]
-        [StringLength(100, ErrorMessage = "Naziv može imati najviše 100 znakova.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteNaziv))]
+        [StringLength(100, ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.NazivNajvise100))]
         public string Naziv { get; set; } = "";
 
-        [Required(ErrorMessage = "Unesite mesto.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteMesto))]
         [StringLength(150)]
         public string Mesto { get; set; } = "";
 
-        [Required(ErrorMessage = "Unesite adresu.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteAdresu))]
         [StringLength(150)]
         public string Adresa { get; set; } = "";
     }

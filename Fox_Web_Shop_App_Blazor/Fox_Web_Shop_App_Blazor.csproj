@@ -13,4 +13,10 @@
     <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.140.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Prompt i primeri za AI pitanja; čitaju se pri svakom pitanju, pa se mogu menjati i na serveru bez ponovnog prevođenja. -->
+    <None Update="Prompts\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="Prompts\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

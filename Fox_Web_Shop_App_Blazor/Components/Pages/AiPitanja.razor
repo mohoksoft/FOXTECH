@@ -5,9 +5,10 @@
 @inject ProdajaService Prodaja
 @inject OllamaService Ollama
 @inject AsistentService Upiti
+@inject AiIzvestajService Izvestaji
 @inject ILogger<AiPitanja> Logger
 
-<PageTitle>AI pitanja</PageTitle>
+<PageTitle>@T("AI pitanja")</PageTitle>
 
 @if (radi)
 {
@@ -15,47 +16,105 @@
 }
 
 <SectionContent SectionName="meni">
-    <a href="izvestaj/@SifraProdavnice" class="meni-dugme text-decoration-none">Početna</a>
-    <a href="izvestaj/@SifraProdavnice?prikaz=Racuni" class="meni-dugme text-decoration-none">Računi</a>
-    <a href="izvestaj/@SifraProdavnice?prikaz=TrenutniPromet" class="meni-dugme text-decoration-none">Trenutni promet</a>
-    <a href="izvestaj/@SifraProdavnice?prikaz=Lokacije" class="meni-dugme text-decoration-none">Lokacije</a>
-    <span class="meni-dugme aktivno">AI izveštaji</span>
+    <a href="izvestaj/@SifraProdavnice" class="meni-dugme text-decoration-none">@T("Početna")</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=Racuni" class="meni-dugme text-decoration-none">@T("Računi")</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=TrenutniPromet" class="meni-dugme text-decoration-none">@T("Trenutni promet")</a>
+    <a href="izvestaj/@SifraProdavnice?prikaz=Lokacije" class="meni-dugme text-decoration-none">@T("Lokacije")</a>
+    <span class="meni-dugme aktivno">@T("AI izveštaji")</span>
 </SectionContent>
 
 <div class="card shadow-lg rounded-4 p-3">
     <div class="card-body">
         @if (!ucitano)
         {
-            <p class="text-muted">Učitavanje...</p>
+            <p class="text-muted">@T("Učitavanje...")</p>
         }
         else if (prodavnica is null)
         {
-            <div class="alert alert-danger">Prodavnica ne postoji ili vam nije dostupna.</div>
-            <a href="" class="btn btn-secondary">Nazad</a>
+            <div class="alert alert-danger">@T("Prodavnica ne postoji ili vam nije dostupna.")</div>
+            <a href="" class="btn btn-secondary">@T("Nazad")</a>
         }
         else
         {
-            <h4 class="text-primary text-center mb-3">AI pitanja za prodavnicu: @prodavnica.Naziv</h4>
+            <h4 class="text-primary text-center mb-3">@T("AI pitanja za prodavnicu: {0}", prodavnica.Naziv)</h4>
+
+            @if (greskaSpiska is not null)
+            {
+                <div class="alert alert-warning py-2">@greskaSpiska</div>
+            }
+            else if (izvestaji is { Count: > 0 })
+            {
+                <div class="mb-3">
+                    <div class="fw-bold text-secondary mb-2">@T("Sačuvani izveštaji")</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var izvestaj in izvestaji)
+                        {
+                            @if (izmenaId == izvestaj.Id)
+                            {
+                                <div class="input-group input-group-sm sacuvan-izvestaj-izmena">
+                                    <input type="text" class="form-control" maxlength="@AiIzvestajService.MaksNaziv" @bind="izmenaNaziv" @bind:event="oninput" />
+                                    <button class="btn btn-primary" disabled="@(radi || string.IsNullOrWhiteSpace(izmenaNaziv))" @onclick="() => SacuvajNazivAsync(izvestaj)">@T("Sačuvaj")</button>
+                                    <button class="btn btn-outline-secondary" @onclick="() => izmenaId = null">@T("Otkaži")</button>
+                                </div>
+                            }
+                            else if (brisanjeId == izvestaj.Id)
+                            {
+                                <div class="d-flex align-items-center gap-2 border rounded px-2">
+                                    <span class="small">@T("Obrisati izveštaj „{0}“?", izvestaj.Naziv)</span>
+                                    <button class="btn btn-danger btn-sm" disabled="@radi" @onclick="() => ObrisiAsync(izvestaj)">@T("Da")</button>
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="() => brisanjeId = null">@T("Ne")</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn @(aktivni?.Id == izvestaj.Id ? "btn-primary" : "btn-outline-primary")" disabled="@radi"
+                                            title="@izvestaj.Pitanje" @onclick="() => PokreniAsync(izvestaj)">@izvestaj.Naziv</button>
+                                    <button class="btn btn-outline-secondary" disabled="@radi" title="@T("Promeni naziv")" @onclick="() => PocniIzmenu(izvestaj)">✏️</button>
+                                    <button class="btn btn-outline-danger" disabled="@radi" title="@T("Obriši")" @onclick="() => { brisanjeId = izvestaj.Id; izmenaId = null; }">🗑</button>
+                                </div>
+                            }
+                        }
+                    </div>
+                    @if (greskaIzvestaja is not null)
+                    {
+                        <div class="text-danger small mt-1">@greskaIzvestaja</div>
+                    }
+                </div>
+            }
 
             <div class="mb-3">
-                <label for="pitanje" class="form-label fw-bold text-secondary">Pitanje</label>
+                <label for="pitanje" class="form-label fw-bold text-secondary">@T("Pitanje")</label>
                 <textarea id="pitanje" class="form-control" rows="3" maxlength="1000" disabled="@radi"
-                          placeholder="npr. Daj mi 5 najprodavanijih artikala u avgustu."
+                          placeholder="@T("npr. Daj mi 5 najprodavanijih artikala u avgustu.")"
                           @bind="pitanje" @bind:event="oninput" @onkeydown="TasterAsync"></textarea>
-                <div class="form-text">Enter šalje pitanje, Shift+Enter prelazi u novi red.</div>
+                <div class="form-text">@T("Enter šalje pitanje, Shift+Enter prelazi u novi red.")</div>
             </div>
 
             <div class="d-flex gap-2 mb-3">
-                <button class="btn btn-primary" disabled="@(radi || string.IsNullOrWhiteSpace(pitanje))" @onclick="PitajAsync">🔎 Traži</button>
+                <button class="btn btn-primary" disabled="@(radi || string.IsNullOrWhiteSpace(pitanje))" @onclick="PitajAsync">🔎 @T("Traži")</button>
                 @if (administrator && sql is not null)
                 {
-                    <button class="btn btn-outline-secondary" @onclick="() => prikaziSql = !prikaziSql">@(prikaziSql ? "Sakrij SQL" : "Prikaži SQL")</button>
+                    <button class="btn btn-outline-secondary" @onclick="() => prikaziSql = !prikaziSql">@(prikaziSql ? T("Sakrij SQL") : T("Prikaži SQL"))</button>
                 }
             </div>
 
             @if (administrator && prikaziSql && sql is not null)
             {
                 <pre class="border rounded bg-light p-2 small mb-3" style="white-space: pre-wrap;">@sql</pre>
+            }
+
+            @if (!radi && aktivni is not null)
+            {
+                <h5 class="text-secondary mb-2">@T("Izveštaj: {0}", aktivni.Naziv)</h5>
+            }
+
+            @if (!radi && neuspeli is not null)
+            {
+                <div class="mb-2">
+                    <button class="btn btn-outline-primary btn-sm" @onclick="() => NapraviPonovoAsync(neuspeli)">🔄 @T("Napravi ponovo preko AI")</button>
+                    <span class="text-muted small ms-2">@T("Sačuvani upit više ne radi; AI će napraviti novi iz istog pitanja i sačuvati ga u izveštaj.")</span>
+                </div>
             }
 
             <div class="okvir-tabela table-responsive">
@@ -72,7 +131,7 @@
                 }
                 else if (rezultat is not null && rezultat.Redovi.Count == 0)
                 {
-                    <p class="text-danger">Nema podataka za prikaz.</p>
+                    <p class="text-danger">@T("Nema podataka za prikaz.")</p>
                 }
                 else if (rezultat is not null)
                 {
@@ -103,15 +162,43 @@
             @if (!radi && rezultat is not null && rezultat.Redovi.Count > 0)
             {
                 <div class="text-muted small">
-                    Redova: @rezultat.Redovi.Count.ToString("N0")
+                    @T("Redova: {0}", rezultat.Redovi.Count.ToString("N0"))
                     @if (rezultat.Skraceno)
                     {
-                        <span> (prikazan je samo početak rezultata)</span>
+                        <span>@T(" (prikazan je samo početak rezultata)")</span>
                     }
                 </div>
             }
 
-            <a href="izvestaj/@SifraProdavnice" class="btn btn-secondary mt-3">Nazad</a>
+            @if (!radi && zaCuvanje is not null && rezultat is not null)
+            {
+                <div class="mt-2">
+                    @if (!cuvanje)
+                    {
+                        <button class="btn btn-outline-success btn-sm" @onclick="PocniCuvanje">⭐ @T("Sačuvaj izveštaj")</button>
+                    }
+                    else
+                    {
+                        <label class="form-label small text-secondary mb-1" for="naziv-izvestaja">@T("Naziv izveštaja")</label>
+                        <div class="input-group input-group-sm sacuvan-izvestaj-izmena">
+                            <input id="naziv-izvestaja" type="text" class="form-control" maxlength="@AiIzvestajService.MaksNaziv" @bind="nazivZaCuvanje" @bind:event="oninput" />
+                            <button class="btn btn-success" disabled="@string.IsNullOrWhiteSpace(nazivZaCuvanje)" @onclick="SacuvajAsync">@T("Sačuvaj")</button>
+                            <button class="btn btn-outline-secondary" @onclick="() => cuvanje = false">@T("Otkaži")</button>
+                        </div>
+                    }
+                    @if (greskaCuvanja is not null)
+                    {
+                        <div class="text-danger small mt-1">@greskaCuvanja</div>
+                    }
+                </div>
+            }
+
+            @if (!radi && poruka is not null)
+            {
+                <div class="text-success small mt-2">@poruka</div>
+            }
+
+            <a href="izvestaj/@SifraProdavnice" class="btn btn-secondary mt-3">@T("Nazad")</a>
         }
     </div>
 </div>
@@ -136,12 +223,46 @@
     private bool administrator; // samo administrator vidi SQL koji je napravio AI
     private TabelaRezultat? rezultat;
 
+    // Sačuvani izveštaji korisnika (za sve njegove prodavnice).
+    private List<AiIzvestaj>? izvestaji;
+    private string? greskaSpiska;      // spisak nije mogao da se učita
+    private string? greskaIzvestaja;   // promena naziva ili brisanje nije uspelo
+    private AiIzvestaj? aktivni;       // sačuvan izveštaj čiji je rezultat prikazan
+    private AiIzvestaj? neuspeli;      // sačuvan izveštaj čiji upit više ne radi (nudi se "Napravi ponovo preko AI")
+    private AiIzvestaj? obnova;        // izveštaj čiji se upit upravo pravi ponovo preko AI
+    private int? izmenaId;
+    private string izmenaNaziv = "";
+    private int? brisanjeId;
+
+    // Čuvanje novog izveštaja: pitanje i upit poslednjeg uspešnog AI odgovora (stanje na serveru, korisnik ga ne menja).
+    private (string Pitanje, string Upit)? zaCuvanje;
+    private bool cuvanje;
+    private string nazivZaCuvanje = "";
+    private string? greskaCuvanja;
+    private string? poruka;
+
     protected override async Task OnParametersSetAsync()
     {
         var user = (await AuthState).User;
         korisnikId = user.KorisnikId() ?? 0;
         administrator = user.JeAdministrator();
         prodavnica = await Prodaja.ProdavnicaVlasnikaAsync(korisnikId, SifraProdavnice);
+
+        if (prodavnica is not null)
+        {
+            try
+            {
+                izvestaji = await Izvestaji.SpisakAsync(korisnikId);
+                greskaSpiska = null;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Greška pri učitavanju sačuvanih AI izveštaja");
+                izvestaji = null;
+                greskaSpiska = T("Sačuvani izveštaji trenutno nisu dostupni.");
+            }
+        }
+
         ucitano = true;
     }
 
@@ -151,66 +272,275 @@
             await PitajAsync();
     }
 
-    private async Task PitajAsync()
+    /// <summary>Novi prikaz: briše rezultat i sve poruke prethodnog.</summary>
+    private void Ocisti()
     {
         greska = null;
         rezultat = null;
         sql = null;
+        aktivni = null;
+        neuspeli = null;
+        zaCuvanje = null;
+        cuvanje = false;
+        greskaCuvanja = null;
+        greskaIzvestaja = null;
+        poruka = null;
+    }
+
+    /// <summary>Sačuvan izveštaj se izvršava odmah, bez AI. Upit se pre izvršavanja ponovo proverava.</summary>
+    private async Task PokreniAsync(AiIzvestaj izvestaj)
+    {
+        Ocisti();
+        izmenaId = null;
+        brisanjeId = null;
+        aktivni = izvestaj;
+        pitanje = izvestaj.Pitanje;
+        sql = izvestaj.Upit;
+        radi = true;
+        status = T("Učitavanje podataka...");
+        try
+        {
+            if (AsistentService.ProveriUpit(izvestaj.Upit) is { } razlog)
+            {
+                greska = razlog;
+                neuspeli = izvestaj;
+                return;
+            }
+
+            rezultat = await Upiti.IzvrsiAsync(korisnikId, SifraProdavnice, izvestaj.Upit);
+            try
+            {
+                await Izvestaji.ZabeleziPokretanjeAsync(korisnikId, izvestaj.Id);
+                izvestaj.BrojPokretanja++;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Nije zabeleženo pokretanje AI izveštaja {Id}", izvestaj.Id);
+            }
+        }
+        catch (SqlException ex)
+        {
+            Logger.LogWarning(ex, "Greška u sačuvanom AI izveštaju {Id}: {Sql}", izvestaj.Id, izvestaj.Upit);
+            greska = T("Greška u SQL upitu: ") + ex.Message;
+            if (ex.Number != -2) // isteklo vreme: novi upit tu ne pomaže
+                neuspeli = izvestaj;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Greška pri izvršavanju sačuvanog AI izveštaja {Id}", izvestaj.Id);
+            greska = T("Greška pri učitavanju podataka.");
+        }
+        finally
+        {
+            radi = false;
+        }
+    }
+
+    /// <summary>Isto pitanje ide AI-ju, a uspešan novi upit zamenjuje stari u izveštaju.</summary>
+    private async Task NapraviPonovoAsync(AiIzvestaj izvestaj)
+    {
+        pitanje = izvestaj.Pitanje;
+        obnova = izvestaj;
+        await PitajAsync();
+    }
+
+    private void PocniCuvanje()
+    {
+        nazivZaCuvanje = AiIzvestajService.PredlogNaziva(zaCuvanje!.Value.Pitanje);
+        greskaCuvanja = null;
+        cuvanje = true;
+    }
+
+    private async Task SacuvajAsync()
+    {
+        if (zaCuvanje is not { } novi)
+            return;
+
+        try
+        {
+            var izvestaj = await Izvestaji.SacuvajAsync(korisnikId, nazivZaCuvanje, novi.Pitanje, novi.Upit);
+            izvestaji ??= new();
+            izvestaji.Add(izvestaj);
+            aktivni = izvestaj;
+            zaCuvanje = null;
+            cuvanje = false;
+            greskaCuvanja = null;
+            poruka = T("Izveštaj je sačuvan.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            greskaCuvanja = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Greška pri čuvanju AI izveštaja");
+            greskaCuvanja = T("Izveštaj nije sačuvan.");
+        }
+    }
+
+    private void PocniIzmenu(AiIzvestaj izvestaj)
+    {
+        izmenaId = izvestaj.Id;
+        izmenaNaziv = izvestaj.Naziv;
+        brisanjeId = null;
+        greskaIzvestaja = null;
+    }
+
+    private async Task SacuvajNazivAsync(AiIzvestaj izvestaj)
+    {
+        try
+        {
+            await Izvestaji.PromeniNazivAsync(korisnikId, izvestaj.Id, izmenaNaziv);
+            izvestaj.Naziv = izmenaNaziv.Trim();
+            izmenaId = null;
+            greskaIzvestaja = null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            greskaIzvestaja = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Greška pri promeni naziva AI izveštaja {Id}", izvestaj.Id);
+            greskaIzvestaja = T("Naziv nije promenjen.");
+        }
+    }
+
+    private async Task ObrisiAsync(AiIzvestaj izvestaj)
+    {
+        try
+        {
+            await Izvestaji.ObrisiAsync(korisnikId, izvestaj.Id);
+            izvestaji?.Remove(izvestaj);
+            if (aktivni == izvestaj) aktivni = null;
+            if (neuspeli == izvestaj) neuspeli = null;
+            brisanjeId = null;
+            greskaIzvestaja = null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Greška pri brisanju AI izveštaja {Id}", izvestaj.Id);
+            greskaIzvestaja = T("Izveštaj nije obrisan.");
+        }
+    }
+
+    /// <summary>
+    /// Pitanje → SQL → izvršavanje. Ako upit ne prođe proveru ili ga SQL Server odbije, greška se vraća modelu
+    /// da ispravi upit (najviše Asistent:MaksIspravki puta).
+    /// </summary>
+    private async Task PitajAsync()
+    {
+        // Ako je pozvano iz "Napravi ponovo preko AI", uspešan upit se upisuje u taj izveštaj.
+        var obnovaIzvestaja = obnova;
+        obnova = null;
+
+        Ocisti();
+        izmenaId = null;
+        brisanjeId = null;
         radi = true;
         try
         {
-            status = "AI priprema upit...";
-            StateHasChanged();
+            var razgovor = Ollama.NoviRazgovor(pitanje.Trim());
+            for (var pokusaj = 0; ; pokusaj++)
+            {
+                status = pokusaj == 0 ? T("AI priprema upit...") : T("AI ispravlja upit ({0}/{1})...", pokusaj, Ollama.MaksIspravki);
+                StateHasChanged();
 
-            string odgovor;
-            try
-            {
-                odgovor = await Ollama.PitajAsync(pitanje.Trim());
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError(ex, "Greška u komunikaciji sa AI serverom");
-                greska = "Greška u komunikaciji sa AI serverom: " + ex.GetBaseException().Message;
-                return;
-            }
+                string odgovor;
+                try
+                {
+                    odgovor = await Ollama.PitajAsync(razgovor);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Greška u komunikaciji sa AI serverom");
+                    greska = T("Greška u komunikaciji sa AI serverom: ") + ex.GetBaseException().Message;
+                    return;
+                }
 
-            sql = OllamaService.IzdvojiSql(odgovor);
-            if (sql.Length == 0)
-            {
-                sql = odgovor;
-                greska = "AI nije vratio SQL upit. Pokušajte da preformulišete pitanje.";
-                return;
-            }
+                string zaIspravku; // šta se javlja modelu ako upit treba ispraviti
+                sql = AsistentService.IspraviNetoProdaju(OllamaService.IzdvojiSql(odgovor));
+                if (sql.Length == 0)
+                {
+                    sql = odgovor;
+                    greska = T("AI nije vratio SQL upit. Pokušajte da preformulišete pitanje.");
+                    zaIspravku = "Odgovor nije bio JSON sa SQL upitom.";
+                }
+                else if (OllamaService.JePorukaOGresci(sql))
+                {
+                    // Model je procenio da se na pitanje ne može odgovoriti iz baze; ponavljanje tu ne pomaže.
+                    greska = sql.TrimStart().TrimStart('-').Trim();
+                    return;
+                }
+                else if (AsistentService.ProveriUpit(sql) is { } razlog)
+                {
+                    greska = razlog;
+                    zaIspravku = "Upit nije dozvoljen ili nije ispravan: " + razlog;
+                }
+                else
+                {
+                    status = T("Učitavanje podataka...");
+                    StateHasChanged();
 
-            var razlog = AsistentService.ProveriUpit(sql);
-            if (razlog is not null)
-            {
-                greska = razlog;
-                return;
-            }
+                    try
+                    {
+                        rezultat = await Upiti.IzvrsiAsync(korisnikId, SifraProdavnice, sql);
+                        greska = null;
+                        await PosleUspehaAsync(obnovaIzvestaja, sql);
+                        return;
+                    }
+                    catch (SqlException ex)
+                    {
+                        Logger.LogWarning(ex, "Greška u SQL upitu koji je vratio AI (pokušaj {Pokusaj}): {Sql}", pokusaj + 1, sql);
+                        greska = T("Greška u SQL upitu: ") + ex.Message;
+                        if (ex.Number == -2) // isteklo vreme: ispravka bi samo produžila čekanje
+                            return;
+                        zaIspravku = "SQL Server je vratio grešku: " + ex.Message;
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogError(ex, "Greška pri izvršavanju AI upita");
+                        greska = T("Greška pri učitavanju podataka.");
+                        return;
+                    }
+                }
 
-            status = "Učitavanje podataka...";
-            StateHasChanged();
+                if (pokusaj >= Ollama.MaksIspravki)
+                    return;
 
-            try
-            {
-                rezultat = await Upiti.IzvrsiAsync(korisnikId, SifraProdavnice, sql);
-            }
-            catch (SqlException ex)
-            {
-                Logger.LogWarning(ex, "Greška u SQL upitu koji je vratio AI: {Sql}", sql);
-                greska = "Greška u SQL upitu: " + ex.Message;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError(ex, "Greška pri izvršavanju AI upita");
-                greska = "Greška pri učitavanju podataka.";
+                razgovor.Add(new AiPoruka("assistant", odgovor));
+                razgovor.Add(new AiPoruka("user", zaIspravku
+                    + " Ispravi upit tako da odgovara na prvobitno pitanje i poštuje pravila, i vrati ceo ispravljeni upit u istom JSON formatu."));
             }
         }
         finally
         {
             radi = false;
             _ = Ollama.OslobodiVramAsync();
+        }
+    }
+
+    /// <summary>Uspešan AI upit: ili obnavlja sačuvan izveštaj, ili se nudi za čuvanje.</summary>
+    private async Task PosleUspehaAsync(AiIzvestaj? obnovaIzvestaja, string upit)
+    {
+        if (obnovaIzvestaja is null)
+        {
+            zaCuvanje = (pitanje.Trim(), upit);
+            return;
+        }
+
+        try
+        {
+            await Izvestaji.ZameniUpitAsync(korisnikId, obnovaIzvestaja.Id, upit);
+            obnovaIzvestaja.Upit = upit;
+            aktivni = obnovaIzvestaja;
+            poruka = T("Upit izveštaja je obnovljen.");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Greška pri obnovi upita AI izveštaja {Id}", obnovaIzvestaja.Id);
+            greskaCuvanja = T("Novi upit nije sačuvan u izveštaj.");
+            zaCuvanje = (pitanje.Trim(), upit); // može bar da se sačuva kao nov izveštaj
         }
     }
 
@@ -228,7 +558,7 @@
         float f => f.ToString("N2"),
         DateTime dt when dt.TimeOfDay == TimeSpan.Zero => dt.ToString("d"),
         DateTime dt => dt.ToString("G"),
-        bool b => b ? "Da" : "Ne",
+        bool b => b ? T("Da") : T("Ne"),
         _ => vrednost.ToString() ?? ""
     };
 }

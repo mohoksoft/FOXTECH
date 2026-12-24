@@ -3,26 +3,26 @@
 @inject ProdajaService Prodaja
 @inject NavigationManager Navigation
 
-<PageTitle>Pregled prodavnica</PageTitle>
+<PageTitle>@T("Pregled prodavnica")</PageTitle>
 
 <div class="card shadow-lg rounded-4 p-3">
     <div class="card-body">
-        <h4 class="text-center mb-4 text-primary">Pregled prodavnica</h4>
+        <h4 class="text-center mb-4 text-primary">@T("Pregled prodavnica")</h4>
 
         @if (prodavnice is null)
         {
-            <p class="text-muted">Učitavanje...</p>
+            <p class="text-muted">@T("Učitavanje...")</p>
         }
         else if (prodavnice.Count == 0)
         {
-            <p class="text-danger">Nemate nijednu prodavnicu.</p>
+            <p class="text-danger">@T("Nemate nijednu prodavnicu.")</p>
         }
         else
         {
             <div class="mb-3">
-                <label for="cmbProdavnica" class="form-label fw-bold">Izaberi prodavnicu:</label>
+                <label for="cmbProdavnica" class="form-label fw-bold">@T("Izaberi prodavnicu:")</label>
                 <select id="cmbProdavnica" class="form-select" @onchange="IzaberiProdavnicu">
-                    <option value="">-- Izaberi prodavnicu --</option>
+                    <option value="">@T("-- Izaberi prodavnicu --")</option>
                     @foreach (var p in prodavnice)
                     {
                         <option value="@p.Sifra">@(administrator ? $"{p.Naziv} ({p.NazivVlasnika})" : p.Naziv)</option>

@@ -7,12 +7,18 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Kultura (format datuma i iznosa)
+// Kultura (format datuma i iznosa). Datumi ostaju po kulturi (npr. dd.MM.yyyy), a brojevi se uvek pišu sa
+// decimalnom tačkom i zarezom između hiljada (1,234.56), bez obzira na jezik i kulturu.
 var kultura = new CultureInfo(builder.Configuration["Aplikacija:Kultura"] ?? "sr-Latn-RS");
+var brojevi = kultura.NumberFormat;
+brojevi.NumberDecimalSeparator = brojevi.CurrencyDecimalSeparator = brojevi.PercentDecimalSeparator = ".";
+brojevi.NumberGroupSeparator = brojevi.CurrencyGroupSeparator = brojevi.PercentGroupSeparator = ",";
+kultura = CultureInfo.ReadOnly(kultura);
 CultureInfo.DefaultThreadCurrentCulture = kultura;
 CultureInfo.DefaultThreadCurrentUICulture = kultura;
 
@@ -33,6 +39,12 @@ foreach (var konekcija in builder.Configuration.GetSection("ConnectionStrings").
 	builder.Configuration[konekcija.Path] = konekcija.Value.Replace("{SqlServer}", sqlServer);
 }
 
+// Adresa Ollama-e se, kao i SQL server, bira po imenu računara (Asistent:OllamaUrl je sekcija); obična adresa i dalje radi.
+var ollamaUrli = builder.Configuration.GetSection("Asistent:OllamaUrl");
+if (ollamaUrli.Value is null && ollamaUrli.GetChildren().Any())
+	builder.Configuration[ollamaUrli.Path] = ollamaUrli[Environment.MachineName] ?? ollamaUrli["*"]
+		?? throw new InvalidOperationException($"Nije podešena adresa Ollama-e za računar {Environment.MachineName} (sekcija Asistent:OllamaUrl).");
+
 // Baze: direktan pristup preko EF Core (bez API servisa), connection pooling uključen
 builder.Services.AddDbContextFactory<ChainShopDbContext>(options =>
 	options.UseSqlServer(builder.Configuration.GetConnectionString("ChainShop"))
@@ -45,6 +57,7 @@ builder.Services.AddScoped<ProdajaService>();
 builder.Services.AddScoped<NovaProdavnicaService>();
 builder.Services.AddHttpClient<OllamaService>();
 builder.Services.AddScoped<AsistentService>();
+builder.Services.AddScoped<AiIzvestajService>();
 
 // Prijava pri svakom otvaranju aplikacije (videti AktivnePrijave)
 builder.Services.AddSingleton<AktivnePrijave>();
@@ -89,6 +102,15 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
+// Jezik interfejsa iz kolačića (bira se na prijavi, videti Jezik); format datuma i iznosa ostaje iz Aplikacija:Kultura.
+app.UseRequestLocalization(options =>
+{
+	options.DefaultRequestCulture = new RequestCulture(kultura);
+	options.SupportedCultures = [kultura];
+	options.SupportedUICultures = Jezik.Podrzani.Select(j => new CultureInfo(j.Kod)).ToList();
+	options.RequestCultureProviders = [new CookieRequestCultureProvider()];
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -98,6 +120,14 @@ app.MapPost("/logout", async (HttpContext context, AktivnePrijave prijave) =>
 	prijave.Ukloni(context.User.FindFirst(AktivnePrijave.ClaimTip)?.Value);
 	await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 	return Results.Redirect("/login");
+});
+
+// Izbor jezika na stranici za prijavu: čuva jezik u kolačiću i vraća na stranicu sa koje je izabran.
+app.MapGet("/jezik", (HttpContext context, string? kod, string? povratak) =>
+{
+	Jezik.Sacuvaj(context, kod ?? Jezik.Srpski, kultura);
+	var lokalna = !string.IsNullOrEmpty(povratak) && povratak.StartsWith('/') && !povratak.StartsWith("//") && !povratak.StartsWith("/\\");
+	return Results.Redirect(lokalna ? povratak! : "/login");
 });
 
 app.MapRazorComponents<App>()

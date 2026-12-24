@@ -9,13 +9,26 @@
 @inject IWebHostEnvironment Environment
 @inject ILogger<Login> Logger
 
-<PageTitle>Prijava</PageTitle>
+<PageTitle>@T("Prijava")</PageTitle>
 
 <div class="row justify-content-center">
     <div class="col-md-5 col-lg-4">
         <div class="card shadow-lg rounded-4 p-3">
             <div class="card-body">
-                <h4 class="text-primary text-center mb-4">Prijava</h4>
+                <!-- Izbor jezika: /jezik čuva izbor u kolačiću i vraća na ovu stranicu (videti Jezik) -->
+                <form method="get" action="jezik" class="d-flex justify-content-end align-items-center gap-2 mb-2">
+                    <input type="hidden" name="povratak" value="@Povratak" />
+                    <label for="jezik" class="small text-secondary">@T("Jezik")</label>
+                    <select id="jezik" name="kod" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        @foreach (var (kod, naziv) in Podrzani)
+                        {
+                            <option value="@kod" selected="@(kod == Trenutni)">@naziv</option>
+                        }
+                    </select>
+                    <noscript><button type="submit" class="btn btn-outline-secondary btn-sm">OK</button></noscript>
+                </form>
+
+                <h4 class="text-primary text-center mb-4">@T("Prijava")</h4>
 
                 @if (greska is not null)
                 {
@@ -25,22 +38,22 @@
                 <EditForm Model="Unos" FormName="login" OnValidSubmit="PrijaviAsync" method="post">
                     <DataAnnotationsValidator />
                     <div class="mb-3">
-                        <label for="ime" class="form-label fw-bold text-secondary">Korisničko ime</label>
+                        <label for="ime" class="form-label fw-bold text-secondary">@T("Korisničko ime")</label>
                         <InputText id="ime" @bind-Value="Unos!.Ime" class="form-control" autocomplete="username" />
                         <ValidationMessage For="() => Unos!.Ime" />
                     </div>
                     <div class="mb-3">
-                        <label for="lozinka" class="form-label fw-bold text-secondary">Lozinka</label>
+                        <label for="lozinka" class="form-label fw-bold text-secondary">@T("Lozinka")</label>
                         <InputText id="lozinka" type="password" @bind-Value="Unos!.Lozinka" class="form-control" autocomplete="current-password" />
                         <ValidationMessage For="() => Unos!.Lozinka" />
                     </div>
-                    <button type="submit" class="btn btn-primary w-100">Prijavi se</button>
+                    <button type="submit" class="btn btn-primary w-100">@T("Prijavi se")</button>
                 </EditForm>
 
                 @if (Configuration.GetValue<bool>("Aplikacija:DozvoliRegistraciju"))
                 {
                     <div class="text-center mt-3">
-                        <a href="signup">Registracija novog korisnika</a>
+                        <a href="signup">@T("Registracija novog korisnika")</a>
                     </div>
                 }
             </div>
@@ -59,6 +72,8 @@
     private string? ReturnUrl { get; set; }
 
     private string? greska;
+
+    private string Povratak => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
 
     protected override void OnInitialized()
     {
@@ -89,7 +104,7 @@
         {
             // Najčešće: pogrešan server u konekcionom stringu ili nalog bez prava na SQL Serveru.
             Logger.LogError(ex, "Greška pri povezivanju sa bazom tokom prijave");
-            greska = "Prijava trenutno nije moguća: greška pri povezivanju sa bazom.";
+            greska = T("Prijava trenutno nije moguća: greška pri povezivanju sa bazom.");
             if (Environment.IsDevelopment() || Configuration.GetValue<bool>("Aplikacija:PrikaziDetaljeGreske"))
                 greska += " " + ex.GetBaseException().Message;
             return;
@@ -97,7 +112,7 @@
 
         if (korisnik is null)
         {
-            greska = "Neispravno korisničko ime ili lozinka.";
+            greska = T("Neispravno korisničko ime ili lozinka.");
             return;
         }
 
@@ -127,10 +142,10 @@
 
     private sealed class LoginModel
     {
-        [Required(ErrorMessage = "Unesite korisničko ime.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteKorisnickoIme))]
         public string Ime { get; set; } = "";
 
-        [Required(ErrorMessage = "Unesite lozinku.")]
+        [Required(ErrorMessageResourceType = typeof(Poruke), ErrorMessageResourceName = nameof(Poruke.UnesiteLozinku))]
         public string Lozinka { get; set; } = "";
     }
 }

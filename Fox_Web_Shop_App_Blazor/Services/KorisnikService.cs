@@ -68,7 +68,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			await using var db = await _dbFactory.CreateDbContextAsync();
 
 			if (await db.Korisnici.AnyAsync(k => k.Naziv == ime))
-				return "Korisnik već postoji.";
+				return Jezik.T("Korisnik već postoji.");
 
 			try
 			{
@@ -93,7 +93,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "Greška pri registraciji korisnika {Ime}", ime);
-				return "Registracija nije uspela.";
+				return Jezik.T("Registracija nije uspela.");
 			}
 
 			return null;
@@ -106,10 +106,10 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 			var korisnik = await db.Korisnici.FirstOrDefaultAsync(k => k.Sifra == korisnikId);
 			if (korisnik is null)
-				return "Korisnik nije pronađen.";
+				return Jezik.T("Korisnik nije pronađen.");
 
 			if (!ProveriLozinku(korisnik, trenutnaLozinka))
-				return "Trenutna lozinka je netačna.";
+				return Jezik.T("Trenutna lozinka je netačna.");
 
 			try
 			{
@@ -118,7 +118,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "Greška pri promeni lozinke korisnika {Sifra}", korisnikId);
-				return "Promena lozinke nije uspela.";
+				return Jezik.T("Promena lozinke nije uspela.");
 			}
 
 			return null;

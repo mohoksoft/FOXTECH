@@ -26,29 +26,29 @@ namespace Fox_Web_Shop_App_Blazor.Services
 		public async Task<(bool uspeh, string poruka)> DodajAsync(int korisnikId, string naziv, string mesto, string adresa)
 		{
 			if (korisnikId <= 0)
-				return (false, "Prodavnicu može formirati samo vlasnik.");
+				return (false, Jezik.T("Prodavnicu može formirati samo vlasnik."));
 
 			naziv = naziv.Trim();
 			var baza = "S_" + naziv.Replace(' ', '_');
 
 			// Naziv baze ide u CREATE DATABASE i u skriptu, zato su dozvoljena samo slova, brojevi i _.
 			if (!Regex.IsMatch(baza, @"^\w{3,128}$"))
-				return (false, "Naziv prodavnice može sadržati samo slova, brojeve, razmak i znak _.");
+				return (false, Jezik.T("Naziv prodavnice može sadržati samo slova, brojeve, razmak i znak _."));
 
 			var skripta = _configuration["Aplikacija:SkriptaNoveBaze"];
 			if (string.IsNullOrWhiteSpace(skripta) || !File.Exists(skripta))
-				return (false, $"Ne postoji SQL skripta za formiranje baze prodavnice: {skripta}");
+				return (false, Jezik.T("Ne postoji SQL skripta za formiranje baze prodavnice: {0}", skripta));
 
 			await using var db = await _chainShop.CreateDbContextAsync();
 
 			if (await db.Prodavnice.AnyAsync(p => p.Naziv == naziv))
-				return (false, "Prodavnica sa tim nazivom već postoji.");
+				return (false, Jezik.T("Prodavnica sa tim nazivom već postoji."));
 
 			var bazaPostoji = await db.Database
 				.SqlQuery<int>($"SELECT CASE WHEN DB_ID({baza}) IS NULL THEN 0 ELSE 1 END AS Value")
 				.SingleAsync() == 1;
 			if (bazaPostoji)
-				return (false, $"Baza {baza} već postoji na SQL serveru.");
+				return (false, Jezik.T("Baza {0} već postoji na SQL serveru.", baza));
 
 			var nazivVlasnika = await db.Korisnici.Where(k => k.Sifra == korisnikId).Select(k => k.Naziv).FirstOrDefaultAsync();
 			var adresaServera = _configuration["Aplikacija:AdresaWebServeraProdavnice"] ?? "";
@@ -61,7 +61,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "Nije moguće napraviti bazu {Baza}", baza);
-				return (false, $"Nije moguće napraviti bazu {baza} (proverite da SQL nalog ima pravo CREATE DATABASE): {ex.GetBaseException().Message}");
+				return (false, Jezik.T("Nije moguće napraviti bazu {0} (proverite da SQL nalog ima pravo CREATE DATABASE): {1}", baza, ex.GetBaseException().Message));
 			}
 
 			try
@@ -72,7 +72,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			{
 				_logger.LogError(ex, "Greška u skripti za bazu {Baza}", baza);
 				await ObrisiNovuBazuAsync(db, baza);
-				return (false, $"Formiranje objekata u bazi {baza} nije uspelo: {ex.GetBaseException().Message}");
+				return (false, Jezik.T("Formiranje objekata u bazi {0} nije uspelo: {1}", baza, ex.GetBaseException().Message));
 			}
 
 			// 2) Prodavnica u šifarniku (Sifra nije IDENTITY)
@@ -82,7 +82,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				FROM dbo.SifarnikProdavnica WITH (UPDLOCK, HOLDLOCK)");
 
 			_logger.LogInformation("Formirana prodavnica {Naziv} (baza {Baza}) za vlasnika {Vlasnik}", naziv, baza, korisnikId);
-			return (true, $"Prodavnica {naziv} sa pripadajućim objektima je formirana.");
+			return (true, Jezik.T("Prodavnica {0} sa pripadajućim objektima je formirana.", naziv));
 		}
 
 		/// <summary>Izvršava skriptu (blokovi odvojeni sa GO) nad novom bazom, u jednoj transakciji.</summary>

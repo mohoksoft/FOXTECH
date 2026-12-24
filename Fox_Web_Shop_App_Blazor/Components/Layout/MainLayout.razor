@@ -17,12 +17,12 @@
                         @* Dashboard (lozinka, nova prodavnica) je za vlasnike; administrator nema svoj zapis u bazi. *@
                         @if (!context.User.JeAdministrator())
                         {
-                            <NavLink href="dashboard" class="meni-dugme text-decoration-none" ActiveClass="aktivno">Dashboard</NavLink>
+                            <NavLink href="dashboard" class="meni-dugme text-decoration-none" ActiveClass="aktivno">@T("Dashboard")</NavLink>
                         }
                         <span class="text-secondary">@context.User.Identity?.Name</span>
                         <form method="post" action="logout" class="m-0">
                             <AntiforgeryToken />
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">Odjava</button>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">@T("Odjava")</button>
                         </form>
                     </div>
                 </Authorized>
@@ -38,7 +38,7 @@
 </div>
 
 <div id="blazor-error-ui">
-    Došlo je do greške.
-    <a href="" class="reload">Osveži stranicu</a>
+    @T("Došlo je do greške.")
+    <a href="" class="reload">@T("Osveži stranicu")</a>
     <a class="dismiss">🗙</a>
 </div>

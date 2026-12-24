@@ -56,6 +56,11 @@ html, body {
     text-decoration: line-through;
 }
 
+/* AI pitanja: polje za naziv sačuvanog izveštaja (čuvanje i promena naziva) */
+.sacuvan-izvestaj-izmena {
+    max-width: 28rem;
+}
+
 /* Dugmad izveštaja u gornjoj traci: bez okvira, samo crni naziv */
 .meni-dugme {
     background: none;

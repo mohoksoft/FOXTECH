@@ -11,6 +11,7 @@ namespace Fox_Web_Shop_App_Blazor.Models
 		public DateTime Datum { get; set; }
 		public DateTime? VremeFiskalizacije { get; set; }
 		public string VrstaPlacanja { get; set; } = "";
+		public string Transakcija { get; set; } = "";
 		public decimal Iznos { get; set; }
 	}
 
@@ -37,6 +38,8 @@ namespace Fox_Web_Shop_App_Blazor.Models
 		public string Lokacija { get; set; } = "";
 		public int KolicinaUlaz { get; set; }
 		public decimal KolicinaProdaja { get; set; }
+		/// <summary>Cena iz Lager; null ako artikla nema u Lager.</summary>
+		public decimal? Cena { get; set; }
 	}
 
 	/// <summary>Početna: promet po kasi, nefiskalizovano (NF) i po vrstama plaćanja.</summary>
