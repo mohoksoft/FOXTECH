@@ -27,6 +27,7 @@ namespace Fox_API_MP_Local.Utils
 		private const int ZaglavljenZahtevMs = 30000;
 		private const int BezMrezeMinuta = 10;
 		private const int CuvajDana = 30;
+		private const int NajviseStalnihVeza = 7;   // IIS na Windows 10/11 obradjuje najvise 10 zahteva istovremeno, a stalna veza zauzima mesto
 
 		private static readonly string logDir = Path.Combine(AppContext.BaseDirectory, "logs");
 		private static readonly string radiFajl = Path.Combine(logDir, "dijagnostika_radi.txt");
@@ -251,6 +252,7 @@ namespace Fox_API_MP_Local.Utils
 					UpisiRadiFajl();
 					ProveriNiti();
 					ProveriZahteve();
+					ProveriStalneVeze();
 					ProveriSql();
 					ProveriMrezu();
 					ProveriPort();
@@ -297,6 +299,14 @@ namespace Fox_API_MP_Local.Utils
 			var zaglavljeni = aktivni.Values.Where(z => !z.Dugotrajan && Proteklo(z.Pocetak) > ZaglavljenZahtevMs).OrderBy(z => z.Pocetak).ToList();
 			if (zaglavljeni.Count > 0)
 				Upisi("ALARM", $"ZAGLAVLJENI ZAHTEVI ({zaglavljeni.Count}): " + string.Join("; ", zaglavljeni.Take(10).Select(z => $"{z.Opis} od {z.Klijent} traje {Proteklo(z.Pocetak) / 1000} s")));
+		}
+
+		private static void ProveriStalneVeze()
+		{
+			var stalne = aktivni.Values.Where(z => z.Dugotrajan).OrderBy(z => z.Pocetak).ToList();
+			if (stalne.Count >= NajviseStalnihVeza)
+				UpisiProredjeno("stalneveze", "ALARM", $"PREVISE STALNIH VEZA: {stalne.Count} (kod 10 IIS na Windows 10/11 prestaje da prima zahteve). "
+					+ string.Join("; ", stalne.Take(20).Select(z => $"{z.Klijent} traje {Proteklo(z.Pocetak) / 60000} min")), 600);
 		}
 
 		private static bool sqlGreska;

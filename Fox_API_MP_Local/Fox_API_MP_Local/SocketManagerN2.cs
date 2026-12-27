@@ -16,6 +16,11 @@ namespace Fox_API_MP_Local
 		// mogu da se poklope, pa svaki socket ima svoju bravu za slanje.
 		private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _sendLocks = new ConcurrentDictionary<WebSocket, SemaphoreSlim>();
 
+		// Kasa salje PING svakih 5 s. Ako je na vezi vec stizao PING, pa ga nema ovoliko dugo, kasa je nestala i veza se
+		// zatvara. Bez toga stare veze ostaju zauvek, a IIS na Windows 10/11 obradjuje najvise 10 zahteva istovremeno.
+		// Klijenti koji nikad ne salju PING (program Prodavnica) se ne diraju.
+		public static TimeSpan NajduzeBezPinga { get; set; } = TimeSpan.FromSeconds(60);
+
 		// Kad se kasa ponovo poveze, nova veza uvek zamenjuje staru (ranije TryAdd nije upisivao novu vezu
 		// dok stara jos postoji, pa server kasi nije slao poruke iako je bila povezana).
 		public void AddSocket(string userId, WebSocket socket)
@@ -99,19 +104,22 @@ namespace Fox_API_MP_Local
 			return resp;
 		}
 
-		public async Task HandleSocketAsync(WebSocket socket, string userId)
+		public async Task HandleSocketAsync(WebSocket socket, string userId, Action? prekiniVezu = null)
 		{
 			var buffer = new byte[1024 * 4];
 			AddSocket(userId, socket);
 			var sat = System.Diagnostics.Stopwatch.StartNew();
 			string razlog = "veza zatvorena";
+			using var istek = new CancellationTokenSource();
+			bool saljePing = false;
 			Dijagnostika.UpisiProredjeno("wsveza|" + userId, "WEBSOCKET", $"Kasa {userId} povezana, ukupno veza {_sockets.Count}");
 
 			try
 			{
 				while (socket.State == WebSocketState.Open)
 				{
-					var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+					var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), istek.Token).WaitAsync(istek.Token);
+					if (saljePing) istek.CancelAfter(NajduzeBezPinga);
 
 					if (result.MessageType == WebSocketMessageType.Text)
 					{
@@ -131,6 +139,9 @@ namespace Fox_API_MP_Local
 
 						if (paket.MsgCode == "PING")
 						{
+							saljePing = true;
+							istek.CancelAfter(NajduzeBezPinga);
+
 							// provera veze sa kase: PONG se vraca direktno na istu vezu (ne zavisi od polja Kasa)
 							var pong = new MessageWS { MsgCode = "PONG", Prodavnica = paket.Prodavnica, Kasa = paket.Kasa };
 							var pongBytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(pong));
@@ -150,6 +161,11 @@ namespace Fox_API_MP_Local
 						razlog = "kasa je uredno zatvorila vezu";
 					}
 				}
+			}
+			catch (Exception) when (istek.IsCancellationRequested)
+			{
+				razlog = $"nema PING-a {NajduzeBezPinga.TotalSeconds:F0} s, server je zatvorio mrtvu vezu";
+				prekiniVezu?.Invoke();
 			}
 			catch (Exception ex)
 			{
