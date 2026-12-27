@@ -1,5 +1,6 @@
 ﻿using Fox_API_MP_Local.Models;
 using Fox_API_MP_Local.Responses;
+using Fox_API_MP_Local.Utils;
 using Newtonsoft.Json;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
@@ -34,6 +35,10 @@ namespace Fox_API_MP_Local
 		private async Task SendToSocketAsync(WebSocket socket, ArraySegment<byte> segment)
 		{
 			var sl = _sendLocks.GetOrAdd(socket, _ => new SemaphoreSlim(1, 1));
+			var sat = System.Diagnostics.Stopwatch.StartNew();
+			// slanje nema vremensko ogranicenje: ako kasa nestane sa mreze, moze dugo da stoji
+			using var alarm = new Timer(_ => Dijagnostika.UpisiProredjeno("wsslanje", "ALARM", "WebSocket slanje kasi stoji duze od 10 s (kasa verovatno vise nije na mrezi)"),
+				null, 10000, Timeout.Infinite);
 			await sl.WaitAsync();
 			try
 			{
@@ -42,6 +47,8 @@ namespace Fox_API_MP_Local
 			finally
 			{
 				sl.Release();
+				if (sat.ElapsedMilliseconds > 3000)
+					Dijagnostika.UpisiProredjeno("wssporo", "SPORO", $"WebSocket slanje trajalo {sat.ElapsedMilliseconds} ms");
 			}
 		}
 
@@ -96,6 +103,9 @@ namespace Fox_API_MP_Local
 		{
 			var buffer = new byte[1024 * 4];
 			AddSocket(userId, socket);
+			var sat = System.Diagnostics.Stopwatch.StartNew();
+			string razlog = "veza zatvorena";
+			Dijagnostika.UpisiProredjeno("wsveza|" + userId, "WEBSOCKET", $"Kasa {userId} povezana, ukupno veza {_sockets.Count}");
 
 			try
 			{
@@ -137,17 +147,20 @@ namespace Fox_API_MP_Local
 					{
 						await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None);
 						Console.WriteLine($"User {userId}: disconnected.");
+						razlog = "kasa je uredno zatvorila vezu";
 					}
 				}
 			}
 			catch (Exception ex)
 			{
 				Console.WriteLine($"WebSocket error ({userId}): {ex.Message}");
+				razlog = "greska: " + ex.Message;
 			}
 			finally
 			{
 				RemoveSocketIfSame(userId, socket);
 				socket.Dispose();
+				Dijagnostika.UpisiProredjeno("wsprekid|" + userId, "WEBSOCKET", $"Kasa {userId} odvezana posle {sat.Elapsed.TotalMinutes:F1} min ({razlog}), ukupno veza {_sockets.Count}");
 			}
 		}
 
@@ -173,6 +186,7 @@ namespace Fox_API_MP_Local
 					catch (Exception ex)
 					{
 						Console.WriteLine($"Broadcast error to {kvp.Key}: {ex.Message}");
+						Dijagnostika.UpisiProredjeno("wsbroadcast|" + kvp.Key, "GRESKA", $"WebSocket poruka kasi {kvp.Key} nije poslata: {ex.Message}");
 						closedSockets.Add(kvp); // označi za kasnije uklanjanje
 					}
 				}

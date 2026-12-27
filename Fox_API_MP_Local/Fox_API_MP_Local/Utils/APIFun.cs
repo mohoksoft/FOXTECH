@@ -15,6 +15,7 @@ namespace Fox_API_MP_Local.Utils
 		{
 			Response resp = new Response();
 			StringContent sc = new StringContent(sContent, Encoding.UTF8, "application/json");
+			var sat = System.Diagnostics.Stopwatch.StartNew();
 
 			try
 			{
@@ -51,12 +52,22 @@ namespace Fox_API_MP_Local.Utils
 				resp.Message = $"Unexpected error: {e.Message}";
 			}
 
+			// ovde se stize samo posle greske; zahtev sa kase za to vreme ceka i drzi nit servisa
+			LogGreske("POST", apiUrl, sat, resp.Message);
+
 			return resp;
+		}
+
+		private static void LogGreske(string metod, string apiUrl, System.Diagnostics.Stopwatch sat, string? poruka)
+		{
+			string url = Dijagnostika.SkratiUrl(apiUrl);
+			Dijagnostika.UpisiProredjeno("centrala|" + metod + url, "CENTRALA", $"{metod} {url} nije uspeo posle {sat.ElapsedMilliseconds} ms: {poruka}");
 		}
 
 		public async Task<Response> GetStatus(string apiUrl)
 		{
 			var httpClient = new HttpClient();
+			var sat = System.Diagnostics.Stopwatch.StartNew();
 			Response lp = new Response();
 			HttpResponseMessage response;
 
@@ -73,6 +84,7 @@ namespace Fox_API_MP_Local.Utils
 			{
 				lp.Status = "Error";
 				lp.Message = ex.Message;
+				LogGreske("GET", apiUrl, sat, ex.Message);
 			}
 
 			return lp;
@@ -81,6 +93,7 @@ namespace Fox_API_MP_Local.Utils
 		public async Task<Response> GetAPI(string apiUrl)
 		{
 			var httpClient = new HttpClient();
+			var sat = System.Diagnostics.Stopwatch.StartNew();
 			Response lp = new Response();
 			HttpResponseMessage response;
 
@@ -97,6 +110,7 @@ namespace Fox_API_MP_Local.Utils
 			{
 				lp.Status = "Error";
 				lp.Message = ex.Message;
+				LogGreske("GET", apiUrl, sat, ex.Message);
 			}
 
 			return lp;
@@ -126,6 +140,7 @@ namespace Fox_API_MP_Local.Utils
 		public async Task<ScriptResponse> GetScript(string apiUrl)
 		{
 			var httpClient = new HttpClient();
+			var sat = System.Diagnostics.Stopwatch.StartNew();
 			ScriptResponse lp = new ScriptResponse();
 			HttpResponseMessage response;
 
@@ -142,6 +157,7 @@ namespace Fox_API_MP_Local.Utils
 			{
 				lp.Name = "Error";
 				lp.Script = ex.Message;
+				LogGreske("GET", apiUrl, sat, ex.Message);
 			}
 
 			return lp;
