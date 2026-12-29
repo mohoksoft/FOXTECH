@@ -862,7 +862,7 @@ namespace Fox_API_MP_Local.Controllers
 
 				Console.WriteLine("User " + userId + " joined.");
 
-				await _webSocketManager.HandleSocketAsync(socket, userId);
+				await _webSocketManager.HandleSocketAsync(socket, userId, HttpContext.Abort);
 
 				return new EmptyResult();
 			}

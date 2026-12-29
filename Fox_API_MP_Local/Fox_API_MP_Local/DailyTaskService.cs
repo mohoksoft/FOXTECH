@@ -30,6 +30,7 @@ namespace Fox_API_MP_Local
 				try
 				{
 					var startTime = DateTime.Now;
+					Dijagnostika.Upisi("POSAO", "Periodicni posao (bekap) poceo");
 					_logger.LogInformation("Starting execution at {Time}", startTime);
 
 					// Perform your recurring task
@@ -38,6 +39,7 @@ namespace Fox_API_MP_Local
 					var duration = DateTime.Now - startTime;
 					_logger.LogInformation("Execution completed in {Duration}", duration);
 
+					Dijagnostika.Upisi("POSAO", $"Periodicni posao (bekap) zavrsen za {duration.TotalSeconds:F1} s");
 					Report.Status = "Execution completed in " + duration;
 					Report.StartTime = startTime.ToString();
 					Report.EndTime = DateTime.Now.ToString();
@@ -46,6 +48,12 @@ namespace Fox_API_MP_Local
 				{
 					_logger.LogError(ex, "Execution failed");
 					Report.Status = "Execution failed";
+				}
+				catch (OperationCanceledException ex) when (!stoppingToken.IsCancellationRequested)
+				{
+					// ovu gresku gornji catch ne hvata, a ona gasi ceo servis - ponasanje nije menjano, samo se belezi
+					Dijagnostika.Upisi("FATALNO", "Periodicni posao prekinut, zbog toga se gasi ceo servis: " + ex);
+					throw;
 				}
 
 				// Wait 5 minutes before next run

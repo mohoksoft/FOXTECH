@@ -12,7 +12,8 @@ namespace Fox_API_MP_Local
 
 		private static readonly string _logDir = Path.Combine(AppContext.BaseDirectory, "logs");
 
-		private static readonly string _logFile = Path.Combine(_logDir, $"update_{DateTime.Now.ToString("yyyyMMdd")}.log");
+		// ime se racuna pri svakom upisu: ranije je ostajao datum pokretanja, pa je sve islo u stari fajl
+		private static string LogFile => Path.Combine(_logDir, $"update_{DateTime.Now:yyyyMMdd}.log");
 
 		public static void Log(string message)
 		{
@@ -34,9 +35,9 @@ namespace Fox_API_MP_Local
 					Directory.CreateDirectory(_logDir);
 
 					var line =
-						$"{DateTime.Now.ToString("yyyyMMdd-HH:mm")} [{level}] {message}";
+						$"{DateTime.Now.ToString("yyyyMMdd-HH:mm:ss")} [{level}] {message}";
 
-					File.AppendAllText( _logFile, line + Environment.NewLine, Encoding.UTF8);
+					File.AppendAllText(LogFile, line + Environment.NewLine, Encoding.UTF8);
 				}
 			}
 			catch

@@ -9,6 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+// upozorenja i greske servera idu u logs\dijagnostika_*.log (Utils\Dijagnostika.cs)
+builder.Logging.AddProvider(new DijagnostikaLoggerProvider());
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -41,6 +43,9 @@ builder.Services.AddSignalR();
 
 var app = builder.Build();
 
+// pracenje rada servisa: mora da bude prvo u nizu, da obuhvati svaki zahtev
+Dijagnostika.Pokreni(app);
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -72,8 +77,9 @@ try
 
 			break;
 		}
-		catch
+		catch (Exception ex)
 		{
+			Dijagnostika.Upisi("UPOZORENJE", $"Pokretanje: baza nije dostupna, pokusaj {i + 1}/30: {ex.Message}");
 			await Task.Delay(5000);
 		}
 	}
@@ -182,6 +188,7 @@ try
 catch(Exception e)
 {
 	Console.WriteLine(e.ToString());
+	Dijagnostika.Upisi("GRESKA", "Pokretanje nije zavrseno, servis radi sa nepotpunim podesavanjima: " + e);
 }
 
 app.UseHttpsRedirection();

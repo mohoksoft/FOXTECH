@@ -2641,12 +2641,16 @@ WHEN NOT MATCHED THEN
 			using var cmd = new SqlCommand(sql, connection);
 			cmd.Parameters.AddWithValue("@kasa", kasa);
 
-			await connection.OpenAsync();
-			object? result = await cmd.ExecuteScalarAsync();
-			int total = result is not null ? Convert.ToInt32(result) : 0;
-			await connection.CloseAsync();
-
-			return total;
+			try
+			{
+				await connection.OpenAsync();
+				object? result = await cmd.ExecuteScalarAsync();
+				return result is not null ? Convert.ToInt32(result) : 0;
+			}
+			finally
+			{
+				await connection.CloseAsync();
+			}
 		}
 
 		public async IAsyncEnumerable<Artikal> DajNoveArtikleStream(int prodavnica, int kasa)
@@ -2663,27 +2667,32 @@ WHEN NOT MATCHED THEN
 					"AND(Kasa = " + kasa + ")))";
 			}
 
-			await connection.OpenAsync();
-
-			using var command = new SqlCommand(sqlUpit, connection);
-			using var reader = await command.ExecuteReaderAsync();
-
-			while (await reader.ReadAsync())
+			try
 			{
-				yield return new Artikal
-				{
-					Prodavnica = prodavnica,
-					Grupa = reader["Grupa"] != DBNull.Value ? Convert.ToInt32(reader["Grupa"]) : 0,
-					Sifra = reader["Sifra"] != DBNull.Value ? Convert.ToInt32(reader["Sifra"]) : 0,
-					NazivSrpski = reader["NazivSrpski"]?.ToString() ?? "",
-					NazivKineski = reader["NazivKineski"]?.ToString() ?? "",
-					BarCod = reader["BarCod"]?.ToString() ?? "",
-					Cena = reader["Cena"] != DBNull.Value ? Convert.ToDecimal(reader["Cena"]) : 0,
-					Zaliha = reader["Zaliha"] != DBNull.Value ? Convert.ToDecimal(reader["Zaliha"]) : 0,
-				};
-			}
+				await connection.OpenAsync();
 
-			await connection.CloseAsync();
+				using var command = new SqlCommand(sqlUpit, connection);
+				using var reader = await command.ExecuteReaderAsync();
+
+				while (await reader.ReadAsync())
+				{
+					yield return new Artikal
+					{
+						Prodavnica = prodavnica,
+						Grupa = reader["Grupa"] != DBNull.Value ? Convert.ToInt32(reader["Grupa"]) : 0,
+						Sifra = reader["Sifra"] != DBNull.Value ? Convert.ToInt32(reader["Sifra"]) : 0,
+						NazivSrpski = reader["NazivSrpski"]?.ToString() ?? "",
+						NazivKineski = reader["NazivKineski"]?.ToString() ?? "",
+						BarCod = reader["BarCod"]?.ToString() ?? "",
+						Cena = reader["Cena"] != DBNull.Value ? Convert.ToDecimal(reader["Cena"]) : 0,
+						Zaliha = reader["Zaliha"] != DBNull.Value ? Convert.ToDecimal(reader["Zaliha"]) : 0,
+					};
+				}
+			}
+			finally
+			{
+				await connection.CloseAsync();
+			}
 		}
 
 		public Response PotvrdaNovihArtikalaZaKasu(List<Artikal> artikli, int prodavnica, int kasa)
@@ -4115,7 +4124,10 @@ WHEN NOT MATCHED THEN
 				resp.Status = "Error";
 				resp.Message = e.Message;
 			}
-
+			finally
+			{
+				connection.Close();
+			}
 
 			return resp;
 		}
@@ -4145,6 +4157,10 @@ WHEN NOT MATCHED THEN
 			catch (Exception e)
 			{
 				Console.WriteLine(e.Message);
+			}
+			finally
+			{
+				connection.Close();
 			}
 
 			return resp;
@@ -4181,6 +4197,10 @@ WHEN NOT MATCHED THEN
 			{
 				Console.WriteLine(e.Message);
 			}
+			finally
+			{
+				connection.Close();
+			}
 			return resp;
 		}
 
@@ -4203,6 +4223,10 @@ WHEN NOT MATCHED THEN
 			{
 				Console.WriteLine(e.Message);
 			}
+			finally
+			{
+				connection.Close();
+			}
 
 			return resp;
 		}
@@ -4210,28 +4234,35 @@ WHEN NOT MATCHED THEN
 		public void DaLiKolonaPostoji(string schemaName, string tableName, string columnName, string columnDefinition) // npr "NVARCHAR(100) NULL"
 		{
 
-			connection.Open();
-
-			string sql = @"IF NOT EXISTS (SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
-								INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
-								WHERE t.name = @TableName
-								AND s.name = @SchemaName
-								AND c.name = @ColumnName
-					)
-					BEGIN
-						DECLARE @sql NVARCHAR(MAX)
-						SET @sql = 'ALTER TABLE [' + @SchemaName + '].[' + @TableName + '] 
-                        ADD [' + @ColumnName + '] " + columnDefinition + @"'
-						EXEC(@sql)
-						END";
-
-			using (SqlCommand cmd = new SqlCommand(sql, connection))
+			try
 			{
-				cmd.Parameters.AddWithValue("@TableName", tableName);
-				cmd.Parameters.AddWithValue("@SchemaName", schemaName);
-				cmd.Parameters.AddWithValue("@ColumnName", columnName);
+				connection.Open();
 
-				cmd.ExecuteNonQuery();
+				string sql = @"IF NOT EXISTS (SELECT 1 FROM sys.columns c INNER JOIN sys.tables t ON c.object_id = t.object_id
+									INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+									WHERE t.name = @TableName
+									AND s.name = @SchemaName
+									AND c.name = @ColumnName
+						)
+						BEGIN
+							DECLARE @sql NVARCHAR(MAX)
+							SET @sql = 'ALTER TABLE [' + @SchemaName + '].[' + @TableName + '] 
+	                        ADD [' + @ColumnName + '] " + columnDefinition + @"'
+							EXEC(@sql)
+							END";
+
+				using (SqlCommand cmd = new SqlCommand(sql, connection))
+				{
+					cmd.Parameters.AddWithValue("@TableName", tableName);
+					cmd.Parameters.AddWithValue("@SchemaName", schemaName);
+					cmd.Parameters.AddWithValue("@ColumnName", columnName);
+
+					cmd.ExecuteNonQuery();
+				}
+			}
+			finally
+			{
+				connection.Close();
 			}
 		}
 
@@ -6865,8 +6896,12 @@ WHEN NOT MATCHED THEN
 			}
 
 			await connection.OpenAsync();
+			// skript sa centrale nema vremensko ogranicenje i moze da zakljuca tabele
+			Dijagnostika.Upisi("POSAO", "Skript sa centrale poceo: " + script.Name);
+			var sat = System.Diagnostics.Stopwatch.StartNew();
 			IzvrsiSkriptSaGO(script.Script, connection);
 			await connection.CloseAsync();
+			Dijagnostika.Upisi("POSAO", $"Skript sa centrale zavrsen za {sat.ElapsedMilliseconds} ms");
 
 			resp = "Skript izvršen.";
 			return resp;
@@ -6921,6 +6956,10 @@ WHEN NOT MATCHED THEN
 				catch (SqlException sqlEx)
 				{
 					throw new Exception($"Greška u SQL sintaksi: {sqlEx.Message}");
+				}
+				finally
+				{
+					await connection.CloseAsync();
 				}
 			}
 
