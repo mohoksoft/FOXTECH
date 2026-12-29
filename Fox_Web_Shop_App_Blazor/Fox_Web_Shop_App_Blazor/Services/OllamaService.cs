@@ -8,7 +8,8 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 	/// <summary>
 	/// Lokalni Ollama model (Asistent:Model, npr. "foxtech-sql") koji na pitanje odgovara pozivom alata
-	/// {"alat": "izvrsi_sql", "argument": "SELECT ..."}.
+	/// {"alat": "izvrsi_sql", "argument": "SELECT ..."}, ili {"alat": "izvestaj", "argument": "Racuni; danas; svi"} kad
+	/// pitanju odgovara ugrađeni izveštaj (videti UgradjeniIzvestaj).
 	/// Sistemski prompt (Asistent:SistemskiPrompt) i primeri pitanje → SQL (Asistent:Primeri) čitaju se iz fajlova pri svakom
 	/// pitanju, pa se menjaju bez ponovnog pokretanja aplikacije i bez "ollama create". Ako fajla sa promptom nema,
 	/// koristi se SYSTEM iz Modelfile-a. Svako pitanje je nezavisno; razgovor služi samo za ispravku neuspelog upita.
@@ -23,7 +24,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			type = "object",
 			properties = new
 			{
-				alat = new { type = "string", @enum = new[] { "izvrsi_sql" } },
+				alat = new { type = "string", @enum = new[] { "izvrsi_sql", "izvestaj" } },
 				argument = new { type = "string" }
 			},
 			required = new[] { "alat", "argument" }
@@ -73,7 +74,9 @@ namespace Fox_Web_Shop_App_Blazor.Services
 					foreach (var primer in doc.RootElement.EnumerateArray())
 					{
 						poruke.Add(new AiPoruka("user", primer.GetProperty("pitanje").GetString() ?? ""));
-						poruke.Add(new AiPoruka("assistant", PozivAlata(primer.GetProperty("sql").GetString() ?? "")));
+						poruke.Add(new AiPoruka("assistant", primer.TryGetProperty("izvestaj", out var izvestaj)
+							? PozivAlata("izvestaj", izvestaj.GetString() ?? "")
+							: PozivAlata("izvrsi_sql", primer.GetProperty("sql").GetString() ?? "")));
 					}
 				}
 			}
@@ -87,8 +90,8 @@ namespace Fox_Web_Shop_App_Blazor.Services
 		}
 
 		/// <summary>Odgovor modela u obliku poziva alata, isti kao u primerima (JSON u jednom redu).</summary>
-		private static string PozivAlata(string sql)
-			=> JsonSerializer.Serialize(new { alat = "izvrsi_sql", argument = sql },
+		private static string PozivAlata(string alat, string argument)
+			=> JsonSerializer.Serialize(new { alat, argument },
 				new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
 		/// <summary>Šalje ceo razgovor modelu i vraća njegov sirovi odgovor.</summary>
@@ -133,7 +136,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 		/// <summary>
 		/// Izdvaja SQL iz odgovora: JSON {"alat":"izvrsi_sql","argument":"..."} (može biti u ``` blokovima),
-		/// a ako odgovor nije JSON, prihvata se direktan SELECT / WITH upit. Inače vraća prazan string.
+		/// a poziv ugrađenog izveštaja vraća kao "IZVESTAJ: ...". Ako odgovor nije JSON, prihvata se direktan SELECT / WITH upit. Inače vraća prazan string.
 		/// </summary>
 		public static string IzdvojiSql(string siroviOdgovor)
 		{
@@ -158,9 +161,15 @@ namespace Fox_Web_Shop_App_Blazor.Services
 					using var doc = JsonDocument.Parse(kandidat);
 					var koren = doc.RootElement;
 					if (koren.ValueKind == JsonValueKind.Object
-						&& koren.TryGetProperty("alat", out var alat) && alat.GetString() == "izvrsi_sql"
+						&& koren.TryGetProperty("alat", out var alat)
 						&& koren.TryGetProperty("argument", out var argument))
-						return argument.GetString()?.Trim() ?? "";
+					{
+						var vrednost = argument.GetString()?.Trim() ?? "";
+						if (alat.GetString() == "izvrsi_sql")
+							return vrednost;
+						if (alat.GetString() == "izvestaj")
+							return $"{UgradjeniIzvestaj.Prefiks} {vrednost}";
+					}
 
 					return "";
 				}

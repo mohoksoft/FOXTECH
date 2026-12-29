@@ -9,6 +9,10 @@ namespace Fox_Web_Shop_App_Blazor.Services
 		public List<string> Kolone { get; } = new();
 		public List<object?[]> Redovi { get; } = new();
 		public bool Skraceno { get; set; }
+
+		/// <summary>Samo za ugrađene izveštaje: naziv i period, i ukupan iznos svih redova (i onih koji nisu prikazani).</summary>
+		public string? Opis { get; set; }
+		public decimal? Ukupno { get; set; }
 	}
 
 	/// <summary>
@@ -54,6 +58,10 @@ namespace Fox_Web_Shop_App_Blazor.Services
 		{
 			if (string.IsNullOrWhiteSpace(sql))
 				return Jezik.T("AI nije vratio SQL upit.");
+
+			// Poziv ugrađenog izveštaja nije SQL; izvršava ga ProdajaService.
+			if (UgradjeniIzvestaj.JePoziv(sql))
+				return UgradjeniIzvestaj.Procitaj(sql, out var razlog) is null ? razlog : null;
 
 			var parser = new TSql160Parser(initialQuotedIdentifiers: true);
 			var stablo = parser.Parse(new StringReader(sql), out var greske);
@@ -105,6 +113,9 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			if (greska is not null)
 				throw new InvalidOperationException(greska);
 
+			if (UgradjeniIzvestaj.JePoziv(sql))
+				return await IzvrsiUgradjeniAsync(korisnikId, sifraProdavnice, UgradjeniIzvestaj.Procitaj(sql, out _)!);
+
 			var prodavnica = await _prodaja.ProdavnicaVlasnikaAsync(korisnikId, sifraProdavnice)
 				?? throw new UnauthorizedAccessException("Prodavnica ne postoji ili ne pripada prijavljenom korisniku.");
 			if (string.IsNullOrWhiteSpace(prodavnica.NazivBaze))
@@ -145,6 +156,67 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				// Upit samo čita; poništavanjem transakcije se odbacuje svaka eventualna izmena.
 				await transakcija.RollbackAsync(CancellationToken.None);
 			}
+		}
+
+		/// <summary>Ugrađeni izveštaj preko istih metoda kao stranica Izveštaj. Lokacije koriste isti period za nabavku i prodaju.</summary>
+		private async Task<TabelaRezultat> IzvrsiUgradjeniAsync(int korisnikId, int sifraProdavnice, UgradjeniIzvestaj izvestaj)
+		{
+			var (od, dO) = UgradjeniIzvestaj.Datumi(izvestaj.Period, DateTime.Today)!.Value;
+			var fisk = izvestaj.SamoFiskalizovani;
+			var t = new TabelaRezultat();
+			string naziv;
+
+			switch (izvestaj.Vrsta)
+			{
+				case VrstaUgradjenog.UkupnaProdaja:
+					naziv = "Ukupna prodaja";
+					Popuni(t, ["Iznos"], [await _prodaja.UkupnaProdajaAsync(korisnikId, sifraProdavnice, od, dO, fisk)], i => [i]);
+					break;
+
+				case VrstaUgradjenog.Racuni:
+					naziv = "Računi";
+					var racuni = await _prodaja.RacuniAsync(korisnikId, sifraProdavnice, od, dO, fisk);
+					Popuni(t, ["Kasa", "Kasir", "Broj", "Datum", "Vreme fiskalizacije", "Vrsta plaćanja", "Transakcija", "Iznos"], racuni,
+						r => [r.Kasa, r.Kasir, r.Broj, r.Datum, r.VremeFiskalizacije, r.VrstaPlacanja, r.Transakcija, r.Iznos]);
+					t.Ukupno = racuni.Sum(r => r.Iznos);
+					break;
+
+				case VrstaUgradjenog.TrenutniPromet:
+					naziv = "Trenutni promet";
+					var promet = await _prodaja.TrenutniPrometAsync(korisnikId, sifraProdavnice, od, dO, fisk);
+					Popuni(t, ["Kasa", "Kasir", "Vreme unosa", "Šifra", "Naziv", "Količina", "Cena", "F2-F3", "Fiskalizovano"], promet,
+						s => [s.Kasa, s.Kasir, s.VremeUnosa, s.SifraArtikla, s.NazivArtikla, s.Kolicina, s.ProdajnaCena, s.Brisanje, s.Fiskalizovano]);
+					t.Ukupno = promet.Where(s => !s.Brisanje).Sum(s => s.Iznos);
+					break;
+
+				case VrstaUgradjenog.Pocetna:
+					naziv = "Početna";
+					var placanja = await _prodaja.PlacanjaAsync(korisnikId, sifraProdavnice, od, dO);
+					Popuni(t, ["Kasa", "Nefiskalizovano", "Gotovina", "Kartica", "Čekovi", "Ostalo", "Ukupno za kasu"], placanja,
+						p => [p.Kasa, p.NF, p.Gotovina, p.Kartica, p.Cekovi, p.Ostalo, p.UkupnoZaKasu]);
+					t.Ukupno = placanja.Sum(p => p.UkupnoZaKasu);
+					break;
+
+				case VrstaUgradjenog.Lokacije:
+					naziv = "Lokacije";
+					var lokacije = await _prodaja.LokacijeAsync(korisnikId, sifraProdavnice, od, dO, od, dO, null, null, null);
+					Popuni(t, ["Šifra", "Naziv", "Lokacija", "Količina ulaz", "Količina prodaja", "Cena"], lokacije,
+						l => [l.SifraArtikla, l.NazivArtikla, l.Lokacija, l.KolicinaUlaz, l.KolicinaProdaja, l.Cena]);
+					break;
+
+				default:
+					throw new InvalidOperationException(izvestaj.Vrsta.ToString());
+			}
+
+			t.Opis = $"{Jezik.T(naziv)}: {od:d}" + (od == dO ? "" : $" - {dO:d}") + (fisk ? $" ({Jezik.T("Fiskalizovano")})" : "");
+			return t;
+		}
+
+		private void Popuni<TRed>(TabelaRezultat tabela, string[] kolone, IReadOnlyCollection<TRed> redovi, Func<TRed, object?[]> red)
+		{
+			tabela.Kolone.AddRange(kolone.Select(k => Jezik.T(k)));
+			tabela.Redovi.AddRange(redovi.Take(_maksRedova).Select(red));
+			tabela.Skraceno = redovi.Count > _maksRedova;
 		}
 
 		/// <summary>

@@ -7,6 +7,9 @@ namespace Fox_Web_Shop_App_Blazor.Services
 	/// <summary>
 	/// Pregled prodavnica i izveštaji o prodaji. Svaka metoda proverava da prodavnica pripada
 	/// prijavljenom vlasniku, pa nijedan vlasnik ne može da vidi tuđe podatke.
+	/// U sve izveštaje ulaze samo računi VrstaRacuna = 1 (promet), i prodaja i refundacija (Transakcija 1 i 2). Refundacije su
+	/// upisane sa negativnim iznosom i količinom, pa ih zbir oduzima. Predračuni, avansi, kopije i obuka ne ulaze.
+	/// Ista pravila važe za AI pitanja (Prompts/FoxSql-sistem.txt); menjati ih zajedno.
 	/// </summary>
 	public class ProdajaService
 	{
@@ -64,11 +67,28 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				{kasirSpoj}
 				WHERE r.Datum >= {{0}} AND r.Datum < {{1}}
 				  AND ({{2}} = 0 OR r.Fiskalizovano = 1)
-				  AND (r.VrstaRacuna = 1 OR r.VrstaRacuna = 4)
+				  AND r.VrstaRacuna = 1
 				  AND ISNULL(s.Brisanje, 0) = 0  -- stornirane stavke se ne računaju
 				GROUP BY r.Prodavnica, r.Kasa, r.Broj, r.Datum, r.VremeFiskalizacije{transakcijaGrupa}
 				ORDER BY r.VremeFiskalizacije DESC";
 			return await db.Database.SqlQueryRaw<RacunPregled>(sql, od, doIskljucivo, samoFiskalizovani).ToListAsync();
+		}
+
+		/// <summary>Ukupna prodaja za period: isti uslovi kao Računi, pa je jednaka zbiru tog izveštaja.</summary>
+		public async Task<decimal> UkupnaProdajaAsync(int korisnikId, int sifraProdavnice, DateTime datumOd, DateTime datumDo, bool samoFiskalizovani)
+		{
+			var (od, doIskljucivo) = Period(datumOd, datumDo);
+			await using var db = await OtvoriBazuProdavniceAsync(korisnikId, sifraProdavnice);
+
+			return await db.Database.SqlQuery<decimal>($@"
+				SELECT ISNULL(SUM(s.Iznos), 0) AS Value
+				FROM dbo.FiskalniRacun r
+				INNER JOIN dbo.FiskalniRacunStavke s
+					ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
+				WHERE r.Datum >= {od} AND r.Datum < {doIskljucivo}
+				  AND ({samoFiskalizovani} = 0 OR r.Fiskalizovano = 1)
+				  AND r.VrstaRacuna = 1
+				  AND ISNULL(s.Brisanje, 0) = 0").SingleAsync();
 		}
 
 		public async Task<List<PrometStavka>> TrenutniPrometAsync(int korisnikId, int sifraProdavnice, DateTime datumOd, DateTime datumDo, bool samoFiskalizovani)
@@ -95,6 +115,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				{kasirSpoj}
 				WHERE r.Datum >= {{0}} AND r.Datum < {{1}}
 				  AND ({{2}} = 0 OR r.Fiskalizovano = 1)
+				  AND r.VrstaRacuna = 1
 				ORDER BY s.VremeUnosa DESC";
 			return await db.Database.SqlQueryRaw<PrometStavka>(sql, od, doIskljucivo, samoFiskalizovani).ToListAsync();
 		}
@@ -124,13 +145,16 @@ namespace Fox_Web_Shop_App_Blazor.Services
 					       CASE WHEN p.VrstaPlacanja NOT IN (1, 2, 3) THEN ISNULL(p.Iznos, 0) ELSE 0 END AS Ostalo
 					FROM dbo.FiskalniRacunVrstePlacanja p
 					WHERE p.Datum BETWEEN {od} AND {dO}
+					  -- plaćanja drugih vrsta računa (avans, predračun...) ne ulaze; plaćanja bez računa ostaju
+					  AND NOT EXISTS (SELECT 1 FROM dbo.FiskalniRacun v
+					                  WHERE v.Prodavnica = p.Prodavnica AND v.Kasa = p.Kasa AND v.Broj = p.Broj AND v.VrstaRacuna <> 1)
 					UNION ALL
 					SELECT ISNULL(r.Kasa, 0), ISNULL(s.Iznos, 0), 0, 0, 0, 0
 					FROM dbo.FiskalniRacun r
 					INNER JOIN dbo.FiskalniRacunStavke s
 						ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
 					WHERE r.Datum BETWEEN {od} AND {dO}
-					  AND (r.VrstaRacuna = 1 OR r.VrstaRacuna = 4)
+					  AND r.VrstaRacuna = 1
 					  AND r.Fiskalizovano = 0 AND s.Brisanje = 0
 				) x
 				GROUP BY x.Kasa
@@ -139,7 +163,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 
 		/// <summary>
 		/// Lokacije: ulaz artikala po lokaciji (Nalepnica) za period nabavke, uz prodatu količinu
-		/// za period prodaje (funkcija dbo.ProdajaZaPeriod u bazi prodavnice) i cenom iz Lager. Prazna lokacija = sve lokacije.
+		/// za period prodaje (kao funkcija dbo.ProdajaZaPeriod u bazi prodavnice, ali samo VrstaRacuna = 1) i cenom iz Lager. Prazna lokacija = sve lokacije.
 		/// Prikazuju se i artikli prodati u periodu prodaje kojih nema u Nalepnici (ulaz 0, bez lokacije).
 		/// Artikal može imati više redova u Lager (više prodavnica u bazi), pa se uzima jedna cena (MAX) da se količine ne dupliraju.
 		/// </summary>
@@ -159,7 +183,7 @@ namespace Fox_Web_Shop_App_Blazor.Services
 			var naz = nazivArtikla?.Trim() ?? "";
 
 			// Artikli iz Nalepnice (sa prodajom ako je ima) + artikli prodati u periodu kojih nema u Nalepnici za period nabavke.
-			// ProdajaZaPeriod ne vraća naziv, pa se za takve artikle naziv uzima iz FiskalniRacunStavke; lokacija im je prazna.
+			// Prodaja (p) se sabira samo po šifri, bez naziva, pa se za takve artikle naziv uzima iz FiskalniRacunStavke; lokacija im je prazna.
 			return await db.Database.SqlQuery<LokacijaPregled>($@"
 				WITH n AS (
 					SELECT SifraArtikla, NazivArtikla, Lokacija, SUM(KolicinaUlaz) AS KolicinaUlaz
@@ -168,7 +192,12 @@ namespace Fox_Web_Shop_App_Blazor.Services
 					GROUP BY SifraArtikla, NazivArtikla, Lokacija
 				),
 				p AS (
-					SELECT SifraArtikla, KolicinaProdaja FROM dbo.ProdajaZaPeriod({pOd}, {pDo})
+					SELECT s.SifraArtikla, SUM(s.Kolicina) AS KolicinaProdaja
+					FROM dbo.FiskalniRacun r
+					INNER JOIN dbo.FiskalniRacunStavke s
+						ON r.Prodavnica = s.Prodavnica AND r.Kasa = s.Kasa AND r.Broj = s.Broj
+					WHERE r.Datum BETWEEN {pOd} AND {pDo} AND r.VrstaRacuna = 1
+					GROUP BY s.SifraArtikla
 				),
 				spoj AS (
 					SELECT n.SifraArtikla, n.NazivArtikla, n.Lokacija, n.KolicinaUlaz, p.KolicinaProdaja
@@ -191,7 +220,8 @@ namespace Fox_Web_Shop_App_Blazor.Services
 				WHERE ({lok} = '' OR x.Lokacija = {lok})
 				  AND ({sif} = 0 OR x.SifraArtikla = {sif})
 				  AND ({naz} = '' OR x.NazivArtikla LIKE '%' + {naz} + '%')
-				ORDER BY KolicinaUlaz DESC, KolicinaProdaja DESC").ToListAsync();
+				ORDER BY KolicinaUlaz DESC, KolicinaProdaja DESC
+				OPTION (RECOMPILE)  -- plan napravljen za jedan dan je prespor za ceo mesec (isteklo vreme)").ToListAsync();
 		}
 
 		/// <summary>Šta baza prodavnice ima od kolona/tabela koje starije baze nemaju.</summary>

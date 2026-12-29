@@ -1,23 +1,19 @@
 [
   {
-    "pitanje": "daj prodaju za avgust",
+    "pitanje": "prodaja u avgustu bez refundacija",
     "sql": "SELECT SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 8, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 8, 1))"
   },
   {
-    "pitanje": "daj mi 5 najprodavanijih artikala u aprilu",
-    "sql": "SELECT TOP 5 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 4, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 4, 1)) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
-  },
-  {
     "pitanje": "koji artikal je prodat u najviše komada prošlog meseca",
-    "sql": "SELECT TOP 1 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Kolicina) DESC"
+    "sql": "SELECT TOP 1 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Kolicina) DESC"
   },
   {
     "pitanje": "prodaja po danima za ovaj mesec",
-    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Datum ORDER BY fr.Datum"
+    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Datum ORDER BY fr.Datum"
   },
   {
     "pitanje": "koliko je juče prodato po kasama",
-    "sql": "SELECT fr.Kasa AS [Kasa], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum = DATEADD(DAY, -1, CAST(GETDATE() AS date)) GROUP BY fr.Kasa ORDER BY fr.Kasa"
+    "sql": "SELECT fr.Kasa AS [Kasa], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum = DATEADD(DAY, -1, CAST(GETDATE() AS date)) GROUP BY fr.Kasa ORDER BY fr.Kasa"
   },
   {
     "pitanje": "promet po vrstama plaćanja za prošlu nedelju",
@@ -33,59 +29,55 @@
   },
   {
     "pitanje": "koliko je danas bilo računa i koliki je prosečan račun",
-    "sql": "SELECT COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum = CAST(GETDATE() AS date)"
+    "sql": "SELECT COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum = CAST(GETDATE() AS date)"
   },
   {
     "pitanje": "koliki je iznos nefiskalizovanih računa ovog meseca",
-    "sql": "SELECT SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 0 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)"
+    "sql": "SELECT SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 0 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)"
   },
   {
     "pitanje": "prikaži ukupnu prodaju vikendom u januaru 2026, samo fiskalizovani računi",
-    "sql": "SELECT SUM(frs.Iznos) AS [Ukupno] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= '2026-01-01' AND fr.Datum < '2026-02-01' AND (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1)"
+    "sql": "SELECT SUM(frs.Iznos) AS [Ukupno] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 1 AND frs.Brisanje = 0 AND fr.Datum >= '2026-01-01' AND fr.Datum < '2026-02-01' AND (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1)"
   },
   {
     "pitanje": "prodaja fiskalnih računa po artiklima za oktobar",
-    "sql": "SELECT frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 10, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 10, 1)) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
+    "sql": "SELECT frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND fr.Fiskalizovano = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 10, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 10, 1)) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
   },
   {
     "pitanje": "koliko je ovog meseca prodato fiskalizovano, a koliko nefiskalizovano",
-    "sql": "SELECT CASE WHEN fr.Fiskalizovano = 1 THEN N'Fiskalizovano' ELSE N'Nefiskalizovano' END AS [Vrsta], COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Fiskalizovano ORDER BY fr.Fiskalizovano DESC"
+    "sql": "SELECT CASE WHEN fr.Fiskalizovano = 1 THEN N'Fiskalizovano' ELSE N'Nefiskalizovano' END AS [Vrsta], COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Fiskalizovano ORDER BY fr.Fiskalizovano DESC"
   },
   {
     "pitanje": "daj mi samo naziv i iznos za prodaju od 01.03.2026 do 15.03.2026",
-    "sql": "SELECT frs.NazivArtikla AS [Naziv], frs.Iznos AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= '2026-03-01' AND fr.Datum < '2026-03-16'"
+    "sql": "SELECT frs.NazivArtikla AS [Naziv], frs.Iznos AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= '2026-03-01' AND fr.Datum < '2026-03-16'"
   },
   {
     "pitanje": "prodaja po kasirima ovog meseca",
-    "sql": "SELECT ISNULL(k.Ime, CAST(fr.Kasir AS nvarchar(20))) AS [Kasir], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj LEFT JOIN dbo.SifarnikKasira AS k ON k.Prodavnica = fr.Prodavnica AND k.Sifra = fr.Kasir WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Kasir, k.Ime ORDER BY SUM(frs.Iznos) DESC"
+    "sql": "SELECT ISNULL(k.Ime, CAST(fr.Kasir AS nvarchar(20))) AS [Kasir], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj LEFT JOIN dbo.SifarnikKasira AS k ON k.Prodavnica = fr.Prodavnica AND k.Sifra = fr.Kasir WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Kasir, k.Ime ORDER BY SUM(frs.Iznos) DESC"
   },
   {
     "pitanje": "u kojim satima se najviše prodaje u poslednjih 30 dana",
-    "sql": "SELECT DATEPART(HOUR, frs.VremeUnosa) AS [Sat], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum > DATEADD(DAY, -30, CAST(GETDATE() AS date)) GROUP BY DATEPART(HOUR, frs.VremeUnosa) ORDER BY SUM(frs.Iznos) DESC"
+    "sql": "SELECT DATEPART(HOUR, frs.VremeUnosa) AS [Sat], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum > DATEADD(DAY, -30, CAST(GETDATE() AS date)) GROUP BY DATEPART(HOUR, frs.VremeUnosa) ORDER BY SUM(frs.Iznos) DESC"
   },
   {
     "pitanje": "show the top 3 products by quantity sold last month",
-    "sql": "SELECT TOP 3 frs.SifraArtikla AS [Code], frs.NazivArtikla AS [Product], SUM(frs.Kolicina) AS [Quantity] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Kolicina) DESC"
+    "sql": "SELECT TOP 3 frs.SifraArtikla AS [Code], frs.NazivArtikla AS [Product], SUM(frs.Kolicina) AS [Quantity] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Kolicina) DESC"
   },
   {
     "pitanje": "koliko je prodato artikla jogurt u maju",
-    "sql": "SELECT SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND frs.NazivArtikla LIKE N'%jogurt%' AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 5, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 5, 1))"
+    "sql": "SELECT SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.NazivArtikla LIKE N'%jogurt%' AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 5, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 5, 1))"
   },
   {
     "pitanje": "prosečna vrednost računa po danima ovog meseca",
-    "sql": "SELECT fr.Datum AS [Datum], COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Datum ORDER BY fr.Datum"
-  },
-  {
-    "pitanje": "prodaja subotom u septembru",
-    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 9, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 9, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1 = 6 GROUP BY fr.Datum ORDER BY fr.Datum"
+    "sql": "SELECT fr.Datum AS [Datum], COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)) AS [Broj računa], SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY fr.Datum ORDER BY fr.Datum"
   },
   {
     "pitanje": "koliki je prosečan račun u junu",
-    "sql": "SELECT SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 6, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 6, 1))"
+    "sql": "SELECT SUM(frs.Iznos) / NULLIF(COUNT(DISTINCT CONCAT(fr.Prodavnica, '-', fr.Kasa, '-', fr.Broj)), 0) AS [Prosečan račun] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 6, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 6, 1))"
   },
   {
     "pitanje": "prodaja nedeljom u julu",
-    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 7, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 7, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1 = 7 GROUP BY fr.Datum ORDER BY fr.Datum"
+    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 7, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 7, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1 = 7 GROUP BY fr.Datum ORDER BY fr.Datum"
   },
   {
     "pitanje": "prikaži račune od 02.11.2026 do 04.11.2026 sa načinom plaćanja",
@@ -105,7 +97,7 @@
   },
   {
     "pitanje": "koliko smo prodali na akciji i na lojalnost prošlog meseca i koliki je bio popust",
-    "sql": "SELECT frs.IzvorRabata AS [Izvor popusta], SUM(frs.Iznos) AS [Iznos], SUM((frs.Cena - frs.ProdajnaCena) * frs.Kolicina) AS [Popust] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.Iznos > 0 AND frs.IzvorRabata IN (N'Akcija', N'Lojalnost') AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.IzvorRabata"
+    "sql": "SELECT frs.IzvorRabata AS [Izvor popusta], SUM(frs.Iznos) AS [Iznos], SUM((frs.Cena - frs.ProdajnaCena) * frs.Kolicina) AS [Popust] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND frs.IzvorRabata IN (N'Akcija', N'Lojalnost') AND fr.Datum >= DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) AND fr.Datum < DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1) GROUP BY frs.IzvorRabata"
   },
   {
     "pitanje": "kolika je zaliha tanjira",
@@ -130,5 +122,61 @@
   {
     "pitanje": "kolika je plata kasira Marka",
     "sql": "-- Greška: Baza ne sadrži podatke o platama."
+  },
+  {
+    "pitanje": "kolika je prodaja za danas",
+    "izvestaj": "UkupnaProdaja; danas; svi"
+  },
+  {
+    "pitanje": "prikaži račune od 02.11.2026 do 04.11.2026",
+    "izvestaj": "Racuni; 2026-11-02..2026-11-04; svi"
+  },
+  {
+    "pitanje": "prikaži račune za juče, samo fiskalizovane",
+    "izvestaj": "Racuni; juce; fiskalizovani"
+  },
+  {
+    "pitanje": "trenutni promet",
+    "izvestaj": "TrenutniPromet; danas; svi"
+  },
+  {
+    "pitanje": "prodaja subotom u septembru",
+    "sql": "SELECT fr.Datum AS [Datum], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 9, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 9, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1 = 6 GROUP BY fr.Datum ORDER BY fr.Datum"
+  },
+  {
+    "pitanje": "trenutni promet za 05.11.2026 samo fiskalizovani",
+    "izvestaj": "TrenutniPromet; 2026-11-05; fiskalizovani"
+  },
+  {
+    "pitanje": "prikaži početnu za prošlu sedmicu",
+    "izvestaj": "Pocetna; prosla_sedmica; svi"
+  },
+  {
+    "pitanje": "plaćanja po kasama ovog meseca",
+    "izvestaj": "Pocetna; ovaj_mesec; svi"
+  },
+  {
+    "pitanje": "lokacije artikala za mart",
+    "izvestaj": "Lokacije; mart; svi"
+  },
+  {
+    "pitanje": "daj mi 5 najprodavanijih artikala u aprilu",
+    "sql": "SELECT TOP 5 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 4, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 4, 1)) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
+  },
+  {
+    "pitanje": "koliki je promet 05.11.2026",
+    "izvestaj": "UkupnaProdaja; 2026-11-05; svi"
+  },
+  {
+    "pitanje": "kolika je prodaja od 01.03.2026 do 15.03.2026",
+    "izvestaj": "UkupnaProdaja; 2026-03-01..2026-03-15; svi"
+  },
+  {
+    "pitanje": "prikaži lokacije za 05.11.2026",
+    "izvestaj": "Lokacije; 2026-11-05; svi"
+  },
+  {
+    "pitanje": "total sales for last month",
+    "izvestaj": "UkupnaProdaja; prosli_mesec; svi"
   }
 ]
