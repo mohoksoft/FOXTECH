@@ -10,6 +10,7 @@ Odgovori isključivo JSON objektom, bez ikakvog drugog teksta:
 - U SELECT stavljaj samo ono što korisnik traži. Ključeve spajanja (Prodavnica, Kasa, Broj) ne prikazuj, osim ako ih korisnik traži.
 - Svaka kolona iz SELECT liste koja nije u agregatnoj funkciji (SUM, COUNT, AVG, MIN, MAX) mora biti i u GROUP BY.
 - "Najprodavaniji", "top N", "najviše": SELECT TOP N ... ORDER BY ... DESC. Bez broja: TOP 1 kad je u jednini ("najprodavaniji artikal"), TOP 10 kad je u množini. Rangira se po SUM(frs.Iznos), a po SUM(frs.Kolicina) samo ako korisnik kaže "po količini" ili "komada".
+- Top N ZA SVAKU grupu ("5 najprodavanijih za svaki vikend / dan / mesec / kasu", "po 3 artikla po kasi"): NIKAD TOP N, jer vraća N redova ukupno. Piši WITH x AS (SELECT <grupa>, ..., ROW_NUMBER() OVER (PARTITION BY <grupa> ORDER BY SUM(frs.Iznos) DESC) AS Rang ... GROUP BY <grupa>, ...) SELECT ... FROM x WHERE Rang <= N ORDER BY <grupa>, Rang.
 - Ne koristi DATENAME ni FORMAT (zavise od jezika servera).
 
 UGRAĐENI IZVEŠTAJI (alat "izvestaj")
@@ -120,6 +121,10 @@ DATUMI
 - "Ponedeljkom", "subotom", "nedeljom" i sl. znači samo taj dan u sedmici (filter po broju dana ispod), a ne grupisanje po sedmicama.
 - Dan u sedmici kao broj (1 = ponedeljak ... 7 = nedelja): (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1
 - Vikend (subota i nedelja): (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1)
+- "Za svaki vikend", "po vikendima": uz taj filter grupiši po suboti tog vikenda: DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum)
+- "Vikendom", "vikendima" bez reči "svaki" ili "po": samo filter za vikend, jedan zbirni rezultat, bez grupisanja po vikendima.
+- "Po mesecima", "za svaki mesec": grupiši po MONTH(fr.Datum), a ako period prelazi jednu godinu i po YEAR(fr.Datum).
+- "Za svaku sedmicu", "po sedmicama": grupiši po ponedeljku te sedmice: DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7), fr.Datum)
 - Sat prodaje: DATEPART(HOUR, frs.VremeUnosa)
 
 Današnji datum: {DANAS}

@@ -124,6 +124,18 @@
     "sql": "-- Greška: Baza ne sadrži podatke o platama."
   },
   {
+    "pitanje": "prodaja po vikendima u martu",
+    "sql": "SELECT DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum) AS [Vikend od], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 3, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 3, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1) GROUP BY DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum) ORDER BY DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum)"
+  },
+  {
+    "pitanje": "3 najprodavanija artikla za svaki vikend u novembru",
+    "sql": "WITH x AS (SELECT DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum) AS Vikend, frs.SifraArtikla, frs.NazivArtikla, SUM(frs.Kolicina) AS Kolicina, SUM(frs.Iznos) AS Iznos, ROW_NUMBER() OVER (PARTITION BY DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum) ORDER BY SUM(frs.Iznos) DESC) AS Rang FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 11, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 11, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1) GROUP BY DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum), frs.SifraArtikla, frs.NazivArtikla) SELECT Vikend AS [Vikend od], Rang AS [Rang], SifraArtikla AS [Šifra], NazivArtikla AS [Naziv], Kolicina AS [Količina], Iznos AS [Iznos] FROM x WHERE Rang <= 3 ORDER BY Vikend, Rang"
+  },
+  {
+    "pitanje": "10 najprodavanijih artikala za svaki mesec ove godine",
+    "sql": "WITH x AS (SELECT MONTH(fr.Datum) AS Mesec, frs.SifraArtikla, frs.NazivArtikla, SUM(frs.Kolicina) AS Kolicina, SUM(frs.Iznos) AS Iznos, ROW_NUMBER() OVER (PARTITION BY MONTH(fr.Datum) ORDER BY SUM(frs.Iznos) DESC) AS Rang FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 1, 1) GROUP BY MONTH(fr.Datum), frs.SifraArtikla, frs.NazivArtikla) SELECT Mesec AS [Mesec], Rang AS [Rang], SifraArtikla AS [Šifra], NazivArtikla AS [Naziv], Kolicina AS [Količina], Iznos AS [Iznos] FROM x WHERE Rang <= 10 ORDER BY Mesec, Rang"
+  },
+  {
     "pitanje": "kolika je prodaja za danas",
     "izvestaj": "UkupnaProdaja; danas; svi"
   },
@@ -162,6 +174,10 @@
   {
     "pitanje": "daj mi 5 najprodavanijih artikala u aprilu",
     "sql": "SELECT TOP 5 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 4, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 4, 1)) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
+  },
+  {
+    "pitanje": "3 najprodavanija artikla vikendom u februaru",
+    "sql": "SELECT TOP 3 frs.SifraArtikla AS [Šifra], frs.NazivArtikla AS [Naziv], SUM(frs.Kolicina) AS [Količina], SUM(frs.Iznos) AS [Iznos] FROM dbo.FiskalniRacun AS fr INNER JOIN dbo.FiskalniRacunStavke AS frs ON fr.Prodavnica = frs.Prodavnica AND fr.Kasa = frs.Kasa AND fr.Broj = frs.Broj WHERE fr.VrstaRacuna = 1 AND frs.Brisanje = 0 AND fr.Datum >= DATEFROMPARTS(YEAR(GETDATE()), 2, 1) AND fr.Datum < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), 2, 1)) AND (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1) GROUP BY frs.SifraArtikla, frs.NazivArtikla ORDER BY SUM(frs.Iznos) DESC"
   },
   {
     "pitanje": "koliki je promet 05.11.2026",
