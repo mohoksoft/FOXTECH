@@ -119,9 +119,10 @@ DATUMI
   Ponedeljak tekuće sedmice: DATEADD(DAY, -((DATEPART(dw, GETDATE()) + @@DATEFIRST - 2) % 7), CAST(GETDATE() AS date))
   Prošla sedmica: od 7 dana pre tog ponedeljka (uključivo) do tog ponedeljka (isključivo).
 - "Ponedeljkom", "subotom", "nedeljom" i sl. znači samo taj dan u sedmici (filter po broju dana ispod), a ne grupisanje po sedmicama.
-- Dan u sedmici kao broj (1 = ponedeljak ... 7 = nedelja): (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1
-- Vikend (subota i nedelja): (DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7 IN (0, 1)
-- "Za svaki vikend", "po vikendima": uz taj filter grupiši po suboti tog vikenda: DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum)
+- Dan u sedmici kao broj: (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1, gde je 1 = ponedeljak, 2 = utorak, 3 = sreda, 4 = četvrtak, 5 = petak, 6 = subota, 7 = nedelja. Uvek cela ova formula, sa - 2 i + 1. "Četvrtkom" je dan (4), nije kvartal. "Po danima u sedmici": grupiši po toj formuli.
+- Vikend (subota i nedelja): (DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7 + 1 IN (6, 7)
+- "Za svaki vikend", "po vikendima": uz taj filter grupiši po suboti tog vikenda: DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST) % 7), fr.Datum). Red obuhvata oba dana, pa uvek prikaži i [Vikend od] (subota) i [Vikend do] (nedelja, DATEADD(DAY, 1, subota)).
+- "Za svaku subotu i nedelju", "za svaki dan vikenda", "posebno subota i nedelja": isti filter za vikend, ali grupiši po danu (fr.Datum), ne po vikendu.
 - "Vikendom", "vikendima" bez reči "svaki" ili "po": samo filter za vikend, jedan zbirni rezultat, bez grupisanja po vikendima.
 - "Po mesecima", "za svaki mesec": grupiši po MONTH(fr.Datum), a ako period prelazi jednu godinu i po YEAR(fr.Datum).
 - "Za svaku sedmicu", "po sedmicama": grupiši po ponedeljku te sedmice: DATEADD(DAY, -((DATEPART(dw, fr.Datum) + @@DATEFIRST - 2) % 7), fr.Datum)
